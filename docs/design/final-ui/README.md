@@ -3,8 +3,8 @@
 本目录沉淀 C 端微信小程序高保真 UI 设计稿。页面清单以 `miniprogram/app.json`
 注册表为准。
 
-> 迁移状态（WX-REPO-001）：权威切换（任务 6）公告前，平台仓库 `wangjia-sh` 的
-> `docs/product/prototypes/final-ui/` 仍是设计基线入口，本目录为迁移候选副本。
+> 自 2026-08-11（WX-REPO-001 任务 6）起，本目录为设计稿唯一维护入口；平台仓库
+> `wangjia-sh` 的同名目录仅保留历史语义。
 >
 > 注意：当前 PNG 设计稿仅覆盖早期页面，不包含 floorplan-confirm、layout-confirm、
 > render-space 等现行主链路页面，**仅作历史视觉风格参考**；交互流程与页面结构以

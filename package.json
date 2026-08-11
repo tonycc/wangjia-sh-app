@@ -1,6 +1,6 @@
 {
   "name": "@ai-interior/wechat-miniapp",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "private": true,
   "scripts": {
     "dev": "echo \"Open apps/wechat-miniapp in WeChat DevTools\"",

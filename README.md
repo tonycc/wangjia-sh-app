@@ -24,8 +24,9 @@ npm ci
 npm run typecheck && npm run lint && npm test && npm run check:ai-render-retired-paths
 ```
 
-详见 [本地开发说明](docs/local-development.md) 与
-[发布检查手册](docs/wechat-miniapp-release-checklist.md)。
+详见 [本地开发说明](docs/local-development.md)、
+[发布检查手册](docs/wechat-miniapp-release-checklist.md) 与
+[发布流程与版本约定](docs/release-process.md)。
 
 ## 关键约定
 

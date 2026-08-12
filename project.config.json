@@ -44,10 +44,6 @@
         "type": "suffix"
       },
       {
-        "value": "assets/images/login-hero.jpg",
-        "type": "file"
-      },
-      {
         "value": "pages/model-orient",
         "type": "folder"
       }

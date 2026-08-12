@@ -4,7 +4,6 @@ import { join } from "node:path";
 const root = process.cwd();
 
 const requiredAssets = [
-  "miniprogram/assets/images/login-hero.jpg",
   "miniprogram/assets/images/interior-modern.jpg",
   "miniprogram/assets/images/interior-natural.jpg",
   "miniprogram/assets/images/interior-urban.jpg",

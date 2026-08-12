@@ -324,9 +324,9 @@ export class ApiError extends Error {
 }
 
 function performRequest<TResponse>(options: ApiRequestOptions): Promise<TResponse> {
-  const header: Record<string, string> = {
-    "content-type": "application/json",
-  };
+  // content-type 仅在有 body 时设置,GET 等无 body 请求不携带
+  const header: Record<string, string> =
+    options.body === undefined ? {} : { "content-type": "application/json" };
   const data = options.body as WechatMiniprogram.IAnyObject | string | ArrayBuffer | undefined;
 
   if (options.auth) {
@@ -342,6 +342,7 @@ function performRequest<TResponse>(options: ApiRequestOptions): Promise<TRespons
       data,
       header,
       method: options.method,
+      timeout: env.requestTimeoutMs,
       url: buildUrl(options.path, options.query),
       fail(error) {
         reject(new Error(error.errMsg || "网络请求失败"));
@@ -415,8 +416,9 @@ function silentRelogin(): Promise<AuthSession | null> {
 
 async function doSilentRelogin(): Promise<AuthSession | null> {
   try {
-    if (wx.getAccountInfoSync().miniProgram.envVersion === "develop") {
-      return await devLogin();
+    // dev-login 判断与 login-sheet 同口径:env.devLoginOpenid 非空即走 dev-login
+    if (env.devLoginOpenid) {
+      return await devLogin(env.devLoginOpenid, env.devLoginPhone || undefined);
     }
     return await wechatLogin(await wxLoginCode());
   } catch {
@@ -437,7 +439,7 @@ export async function wechatLogin(code: string): Promise<AuthSession> {
 }
 
 export async function devLogin(
-  openid = "dev-test-user",
+  openid: string,
   phone?: string,
 ): Promise<AuthSession> {
   const session = await request<WechatLoginResponse>({

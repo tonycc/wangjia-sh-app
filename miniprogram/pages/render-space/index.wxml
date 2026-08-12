@@ -72,7 +72,6 @@
           mode="aspectFit"
           lazy-load="{{false}}"
           show-menu-by-longpress
-          bindload="handleStageImageLoad"
           binderror="handleStageImageError"
         ></image>
       </view>

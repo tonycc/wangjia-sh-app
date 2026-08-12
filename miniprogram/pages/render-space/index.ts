@@ -442,12 +442,6 @@ Page({
     throw lastError;
   },
 
-  // 大图加载结果(定位「预览区空白」用,确认后移除)
-  handleStageImageLoad(e: { detail: { width: number; height: number } }): void {
-    console.log("[stage-image] load ok", e.detail.width, "x", e.detail.height,
-      "url=", this.data.active?.imageUrl);
-  },
-
   handleStageImageError(e: { detail: { errMsg: string } }): void {
     console.warn("[stage-image] load failed", e.detail.errMsg,
       "url=", this.data.active?.imageUrl);

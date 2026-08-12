@@ -19,7 +19,7 @@
 ```text
 登录首页 -> 绑定手机号 -> 户型搜索（plan-search）-> 户型确认（floorplan-confirm）
 -> 风格选择（style-select）-> 布局确认（layout-confirm）
--> 逐空间渲染（render-space，页内出图）-> 分享 -> 提交咨询 -> 咨询成功
+-> 逐空间渲染（render-space，页内出图）-> 提交咨询 -> 咨询成功
 ```
 
 渲染等待页（render-wait）与渲染结果页（render-result）已退出主流程，

@@ -16,6 +16,7 @@ function rectangle(x0: number, y0: number, x1: number, y1: number) {
 describe("2D floorplan door symbols", () => {
   it("does not infer a double door from a wide provider span", () => {
     const structure = toConfirmStructure({
+      edit_revision: 0,
       id: "snapshot-1",
       floor_plan_snapshot_id: "floorplan-1",
       rooms: [
@@ -46,6 +47,7 @@ describe("2D floorplan door symbols", () => {
 
   it("aligns a provider door span with its vertical host wall", () => {
     const structure = toConfirmStructure({
+      edit_revision: 0,
       id: "snapshot-vertical-door",
       floor_plan_snapshot_id: "floorplan-vertical-door",
       rooms: [
@@ -77,6 +79,7 @@ describe("2D floorplan door symbols", () => {
 
   it("aligns a provider door span with its horizontal host wall", () => {
     const structure = toConfirmStructure({
+      edit_revision: 0,
       id: "snapshot-horizontal-door",
       floor_plan_snapshot_id: "floorplan-horizontal-door",
       rooms: [
@@ -107,6 +110,7 @@ describe("2D floorplan door symbols", () => {
 
   it("opens toward the adjacent wall when the provider omits openSide", () => {
     const buildStructure = (openSide?: string) => toConfirmStructure({
+      edit_revision: 0,
       id: `snapshot-door-wall-fallback-${openSide ?? "missing"}`,
       floor_plan_snapshot_id: `floorplan-door-wall-fallback-${openSide ?? "missing"}`,
       rooms: [
@@ -149,6 +153,7 @@ describe("2D floorplan door symbols", () => {
 
   it("prefers the interior side for balcony and bathroom doors", () => {
     const buildStructure = (upperName: string, lowerName: string) => toConfirmStructure({
+      edit_revision: 0,
       id: `snapshot-${upperName}-${lowerName}`,
       floor_plan_snapshot_id: `floorplan-${upperName}-${lowerName}`,
       rooms: [
@@ -184,6 +189,7 @@ describe("2D floorplan door symbols", () => {
 
   it("uses roomType when a structure room has no display name", () => {
     const structure = toConfirmStructure({
+      edit_revision: 0,
       id: "snapshot-room-type-door",
       floor_plan_snapshot_id: "floorplan-room-type-door",
       rooms: [

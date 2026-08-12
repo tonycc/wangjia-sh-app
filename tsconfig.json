@@ -9,5 +9,5 @@
     "types": ["miniprogram-api-typings"],
     "baseUrl": "."
   },
-  "include": ["miniprogram/**/*.ts"]
+  "include": ["miniprogram/**/*.ts", "tests/**/*.ts"]
 }

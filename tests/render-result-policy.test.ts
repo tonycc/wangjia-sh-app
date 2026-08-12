@@ -40,7 +40,7 @@ function buildScene(
     room_type: "living_room",
     status: "FAILED",
     ...overrides,
-  };
+  } as RenderScene;
 }
 
 function buildJob(
@@ -91,13 +91,24 @@ describe("render result asset policy", () => {
       camera_viewport: {
         camera_hash: "a".repeat(64),
         camera_preset_id: "preset-1",
-        eye_x_mm: 100,
-        eye_y_mm: 100,
+        crop_policy: "none",
+        display_size: { height: 667, width: 375 },
+        eye_mm: { x: 100, y: 100, z: 1600 },
+        far_mm: 20000,
+        fov_horizontal_deg: 70,
+        hash_version: "camera-viewport-hash-v1",
+        layout_revision: 1,
+        logical_viewport: { height: 667, width: 375 },
+        near_mm: 100,
         preview_asset_id: "client-preview:hash",
         preview_content_hash: "b".repeat(64),
-        target_x_mm: 200,
-        target_y_mm: 200,
-        viewport_contract_version: "camera_viewport_v2",
+        provider_input: { height: 1024, width: 1024 },
+        requested_output: { height: 1024, width: 1024 },
+        resize_policy_version: "resize-v1",
+        structure_hash: "c".repeat(64),
+        target_mm: { x: 200, y: 200, z: 1200 },
+        up: { x: 0, y: 1, z: 0 },
+        version: "camera-viewport-v2",
       },
       result_state: "preview_only",
       status: "PENDING",

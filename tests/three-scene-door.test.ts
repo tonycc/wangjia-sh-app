@@ -16,6 +16,7 @@ function rectangle(x0: number, y0: number, x1: number, y1: number) {
 describe("3D floorplan door openings", () => {
   it("projects a provider span along the vertical host wall", () => {
     const scene = toThreeSceneData({
+      edit_revision: 0,
       id: "snapshot-3d-door",
       floor_plan_snapshot_id: "floorplan-3d-door",
       rooms: [
@@ -41,9 +42,10 @@ describe("3D floorplan door openings", () => {
       element_mesh_summary: [],
     });
 
+    const openings = scene?.walls[0].openings ?? [];
     expect(scene).not.toBeNull();
     expect(scene?.walls).toHaveLength(1);
-    expect(scene?.walls[0].openings).toHaveLength(1);
-    expect(scene?.walls[0].openings[0].t1 - scene?.walls[0].openings[0].t0).toBeCloseTo(1200);
+    expect(openings).toHaveLength(1);
+    expect(openings[0].t1 - openings[0].t0).toBeCloseTo(1200);
   });
 });

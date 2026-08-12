@@ -20,6 +20,7 @@ import {
   toStructureElementPoints,
 } from "../floorplan/parse";
 import { getSelectedSceneAsset } from "../../models/render";
+import { env } from "../../config/env";
 import type {
   getRenderJob,
   getStructureLayout,
@@ -219,6 +220,7 @@ export function waitMs(ms: number): Promise<void> {
 export function downloadImageToTemp(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
     wx.downloadFile({
+      timeout: env.requestTimeoutMs,
       url,
       success: (res) => {
         if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {

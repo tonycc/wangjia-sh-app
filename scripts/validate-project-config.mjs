@@ -110,7 +110,6 @@ const mediaExtensions = new Set([
   ".webp",
 ]);
 const productionPackageIgnores = [
-  { value: "assets/images/login-hero.jpg", type: "file" },
   { value: "pages/model-orient", type: "folder" },
 ];
 

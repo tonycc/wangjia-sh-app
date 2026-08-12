@@ -78,15 +78,15 @@ describe("wall editing local draft", () => {
     };
 
     const result = applyWallEditOperationsLocally(source, [operation]);
-    const shared = result.snapshot.walls.find((wall) => wall.id === "shared")!;
-    const leftRoom = result.snapshot.rooms.find((room) => room.roomId === "left")!;
-    const opening = result.snapshot.openings[0];
+    const shared = (result.snapshot.walls ?? []).find((wall) => wall.id === "shared")!;
+    const leftRoom = (result.snapshot.rooms ?? []).find((room) => room.roomId === "left")!;
+    const opening = (result.snapshot.openings ?? [])[0];
 
     expect(toWallPoints(shared)[0].x).toBe(4500);
     expect(leftRoom.area).toBe(18);
     expect(toRoomPoints(leftRoom)).toContainEqual({ x: 4500, y: 4000 });
     expect(toOpeningPoints(opening)[0].x).toBe(4500);
-    expect(source.rooms[0].area).toBe(16);
+    expect(source.rooms?.[0]?.area).toBe(16);
   });
 
   it("deletes a shared wall, hosted opening and merges the two rooms", () => {
@@ -100,10 +100,11 @@ describe("wall editing local draft", () => {
       wall_id: "shared",
     }]);
 
-    expect(result.snapshot.rooms).toHaveLength(1);
-    expect(result.snapshot.rooms[0].roomId).toMatch(/^merged-local-/);
-    expect(result.snapshot.rooms[0].area).toBe(32);
-    expect(result.snapshot.walls.some((wall) => wall.id === "shared")).toBe(false);
+    const mergedRooms = result.snapshot.rooms ?? [];
+    expect(mergedRooms).toHaveLength(1);
+    expect(mergedRooms[0].roomId).toMatch(/^merged-local-/);
+    expect(mergedRooms[0].area).toBe(32);
+    expect((result.snapshot.walls ?? []).some((wall) => wall.id === "shared")).toBe(false);
     expect(result.snapshot.openings).toHaveLength(0);
     expect(result.removedRoomIds).toEqual(["left", "right"]);
   });
@@ -117,7 +118,7 @@ describe("wall editing local draft", () => {
       type: "MOVE_WALL",
       wall_id: "shared",
     }])).toThrowError(WallDraftError);
-    expect(source.rooms[0].area).toBe(16);
+    expect(source.rooms?.[0]?.area).toBe(16);
   });
 
   it("rejects a move that pushes one room across the opposite outer wall", () => {

@@ -29,6 +29,7 @@ describe("floorplan wall thickness", () => {
 
   it("uses semantic 2D thickness while retaining distinct bearing-wall styling", () => {
     const structure = toConfirmStructure({
+      edit_revision: 0,
       id: "snapshot-wall-semantics",
       floor_plan_snapshot_id: "floorplan-wall-semantics",
       rooms: [
@@ -80,6 +81,7 @@ describe("floorplan wall thickness", () => {
 
   it("keeps the provider thickness in the 3D structure", () => {
     const scene = toThreeSceneData({
+      edit_revision: 0,
       id: "snapshot-wall-3d-source",
       floor_plan_snapshot_id: "floorplan-wall-3d-source",
       rooms: [

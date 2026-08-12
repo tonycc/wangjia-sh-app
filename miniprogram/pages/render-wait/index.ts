@@ -305,6 +305,13 @@ Page({
     }
   },
 
+  startPolling() {
+    this.stopPolling();
+    this.pollingTimer = setInterval(() => {
+      void this.pollJob();
+    }, env.pollingIntervalMs);
+  },
+
   onLoad(options: Record<string, string | undefined>) {
     const jobId = options.jobId ? decodeURIComponent(options.jobId) : getLatestRenderJob()?.id ?? "";
     this.hasRedirected = false;
@@ -317,10 +324,7 @@ Page({
 
     this.setData({ jobId });
     void this.pollJob();
-    this.stopPolling();
-    this.pollingTimer = setInterval(() => {
-      void this.pollJob();
-    }, env.pollingIntervalMs);
+    this.startPolling();
   },
 
   onUnload() {
@@ -349,10 +353,7 @@ Page({
       waitBudgetExceeded: false,
     });
     void this.pollJob();
-    this.stopPolling();
-    this.pollingTimer = setInterval(() => {
-      void this.pollJob();
-    }, env.pollingIntervalMs);
+    this.startPolling();
   },
 
   handleOpenTaskCenter() {

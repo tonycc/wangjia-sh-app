@@ -7,45 +7,49 @@ type EnvConfig = {
   furnitureModelBaseUrl: string;
   pollingIntervalMs: number;
   renderWaitBudgetMs: number;
+  // wx.request / wx.downloadFile 超时;不设置时微信默认 60s,弱网下用户长时间无反馈
+  requestTimeoutMs: number;
   subscribeMessageEnabled: boolean;
   subscribeMessageTemplateRenderDone: string;
 };
 
+const FURNITURE_MODEL_BASE_URL =
+  "https://wj-control-pic-1255807932.cos.ap-guangzhou.myqcloud.com/models/";
+
+// trial/release 共享线上配置,仅订阅消息开关等少量项有差异;差异在下方显式覆盖
+const onlineBase: EnvConfig = {
+  apiBaseUrl: "https://gzzyai.com",
+  devLoginOpenid: "",
+  devLoginPhone: "",
+  furnitureModelBaseUrl: FURNITURE_MODEL_BASE_URL,
+  pollingIntervalMs: 3000,
+  renderWaitBudgetMs: 120000,
+  requestTimeoutMs: 15000,
+  subscribeMessageEnabled: false,
+  subscribeMessageTemplateRenderDone: "",
+};
+
 const configs: Record<string, EnvConfig> = {
   develop: {
+    ...onlineBase,
     apiBaseUrl: "http://127.0.0.1:8001",
     devLoginOpenid: "dev-test-user",
     devLoginPhone: "13800138000",
-    furnitureModelBaseUrl:
-      "https://wj-control-pic-1255807932.cos.ap-guangzhou.myqcloud.com/models/",
-    pollingIntervalMs: 3000,
-    renderWaitBudgetMs: 120000,
-    subscribeMessageEnabled: false,
-    subscribeMessageTemplateRenderDone: "",
   },
-  trial: {
-    apiBaseUrl: "https://gzzyai.com",
-    devLoginOpenid: "",
-    devLoginPhone: "",
-    furnitureModelBaseUrl:
-      "https://wj-control-pic-1255807932.cos.ap-guangzhou.myqcloud.com/models/",
-    pollingIntervalMs: 3000,
-    renderWaitBudgetMs: 120000,
-    subscribeMessageEnabled: false,
-    subscribeMessageTemplateRenderDone: "",
-  },
+  trial: onlineBase,
   release: {
-    apiBaseUrl: "https://gzzyai.com",
-    devLoginOpenid: "",
-    devLoginPhone: "",
-    furnitureModelBaseUrl:
-      "https://wj-control-pic-1255807932.cos.ap-guangzhou.myqcloud.com/models/",
-    pollingIntervalMs: 3000,
-    renderWaitBudgetMs: 120000,
+    ...onlineBase,
     subscribeMessageEnabled: true,
-    subscribeMessageTemplateRenderDone: "",
   },
 };
 
-const envVersion: string = wx.getAccountInfoSync().miniProgram.envVersion ?? "develop";
-export const env: EnvConfig = configs[envVersion] ?? configs.develop;
+// 非小程序运行时(如 Vitest 的 Node 环境)没有 wx 全局,回退 develop 让纯函数可被单测直接引用
+function resolveEnvVersion(): string {
+  try {
+    return wx.getAccountInfoSync().miniProgram.envVersion ?? "develop";
+  } catch {
+    return "develop";
+  }
+}
+
+export const env: EnvConfig = configs[resolveEnvVersion()] ?? configs.develop;

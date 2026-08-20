@@ -1,24 +1,56 @@
-type TabKey = "home" | "designs" | "profile";
+type TabKey = "design" | "supply" | "smart" | "profile";
 
 const TAB_URLS: Record<TabKey, string> = {
-  home: "/pages/home/index",
-  designs: "/pages/task-list/index",
+  design: "/pages/home/index",
+  supply: "/pages/supply-chain/index",
+  smart: "/pages/smart-home/index",
   profile: "/pages/profile/index",
+};
+
+// 落地页路径 -> tab 归属，组件按当前页面路径自动推断激活项
+const PAGE_TAB_MAP: Record<string, TabKey> = {
+  "pages/home/index": "design",
+  "pages/supply-chain/index": "supply",
+  "pages/smart-home/index": "smart",
+  "pages/profile/index": "profile",
 };
 
 Component({
   properties: {
     active: {
       type: String,
-      value: "home",
+      value: "",
+    },
+  },
+
+  data: {
+    currentTab: "design" as TabKey,
+  },
+
+  lifetimes: {
+    attached() {
+      this.resolveActive();
+    },
+  },
+
+  pageLifetimes: {
+    show() {
+      this.resolveActive();
     },
   },
 
   methods: {
-    handleTap(event: WechatMiniprogram.TouchEvent) {
-      const key = String(event.currentTarget.dataset.key ?? "home") as TabKey;
+    resolveActive() {
+      const pages = getCurrentPages();
+      const route = pages.length > 0 ? pages[pages.length - 1].route : "";
+      const inferred = PAGE_TAB_MAP[route] ?? "design";
+      this.setData({ currentTab: inferred });
+    },
 
-      if (key === this.properties.active) {
+    handleTap(event: WechatMiniprogram.TouchEvent) {
+      const key = String(event.currentTarget.dataset.key ?? "design") as TabKey;
+
+      if (key === this.data.currentTab) {
         return;
       }
 

@@ -12,7 +12,7 @@
     "urlCheck": false,
     "compileWorklet": false,
     "uglifyFileName": false,
-    "uploadWithSourceMap": true,
+    "uploadWithSourceMap": false,
     "packNpmManually": true,
     "packNpmRelationList": [
       {
@@ -31,7 +31,11 @@
     "swc": false,
     "disableSWC": true,
     "babelSetting": {
-      "ignore": [],
+      "ignore": [
+        "miniprogram_npm/threejs-miniprogram/index.js",
+        "miniprogram_npm/threejs-miniprogram/index.min.js",
+        "pkg-design/vendor/threejs-miniprogram.min.js"
+      ],
       "disablePlugins": [],
       "outputPath": ""
     }
@@ -44,7 +48,11 @@
         "type": "suffix"
       },
       {
-        "value": "pages/model-orient",
+        "value": ".map",
+        "type": "suffix"
+      },
+      {
+        "value": "miniprogram_npm/threejs-miniprogram",
         "type": "folder"
       }
     ],

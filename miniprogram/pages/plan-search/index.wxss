@@ -1,5 +1,5 @@
 .plan-page {
-  padding: 24rpx 24rpx calc(320rpx + env(safe-area-inset-bottom));
+  padding: 24rpx 24rpx calc(196rpx + env(safe-area-inset-bottom));
   background: #ffffff;
 }
 
@@ -12,7 +12,7 @@
   align-items: center;
   height: 88rpx;
   padding: 0 10rpx 0 22rpx;
-  background: #f6f6f6;
+  background: #FCF6ED;
   border-radius: 44rpx;
 }
 
@@ -65,14 +65,14 @@
 }
 
 .location-trigger:active {
-  background: rgba(255, 173, 47, 0.16);
+  background: rgba(208, 110, 68, 0.16);
 }
 
 .location-icon {
   position: relative;
   width: 22rpx;
   height: 22rpx;
-  border: 4rpx solid #e79019;
+  border: 4rpx solid #D06E44;
   border-radius: 50% 50% 50% 0;
   box-sizing: border-box;
   transform: rotate(-45deg);
@@ -84,7 +84,7 @@
   left: 4rpx;
   width: 4rpx;
   height: 4rpx;
-  background: #e79019;
+  background: #D06E44;
   border-radius: 50%;
   content: "";
 }
@@ -108,7 +108,7 @@
   width: 8rpx;
   height: 8rpx;
   margin-right: 10rpx;
-  background: #e9a034;
+  background: #E08A5C;
   border-radius: 50%;
 }
 
@@ -161,7 +161,7 @@
   height: 68rpx;
   margin-left: 10rpx;
   padding: 0 24rpx;
-  background: #ffad2f;
+  background: #D06E44;
   border-radius: 34rpx;
   color: #fff;
   font-size: 26rpx;
@@ -268,8 +268,8 @@
 }
 
 .plan-card-selected .plan-image-shell {
-  border-color: #c2603f;
-  box-shadow: 0 10rpx 24rpx rgba(194, 96, 63, 0.14);
+  border-color: #D06E44;
+  box-shadow: 0 10rpx 24rpx rgba(208, 110, 68, 0.14);
 }
 
 .plan-image-shell {
@@ -331,20 +331,20 @@
   justify-content: center;
   width: 38rpx;
   height: 38rpx;
-  background: #c2603f;
+  background: #D06E44;
   border-radius: 50%;
   color: #ffffff;
   font-size: 23rpx;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0 6rpx 14rpx rgba(168, 68, 44, 0.25);
+  box-shadow: 0 6rpx 14rpx rgba(208, 110, 68, 0.25);
 }
 
 .next-button {
   position: fixed;
   left: 28rpx;
   right: 28rpx;
-  bottom: calc(150rpx + env(safe-area-inset-bottom));
+  bottom: calc(28rpx + env(safe-area-inset-bottom));
   width: auto;
   margin-top: 0;
 }

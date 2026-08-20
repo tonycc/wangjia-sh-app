@@ -1,0 +1,24 @@
+<view class="structure-stage">
+  <canvas
+    id="structure-webgl"
+    class="structure-webgl"
+    type="webgl"
+    disable-scroll="true"
+    bindtouchstart="handleViewportTouchStart"
+    catchtouchmove="handleViewportTouchMove"
+    bindtouchend="handleViewportTouchEnd"
+    bindtouchcancel="handleViewportTouchEnd"
+  ></canvas>
+  <cover-view
+    wx:if="{{coverActive}}"
+    class="structure-cover"
+    style="width: {{coverWidthPx}}px; height: {{coverHeightPx}}px; background-color: #eeece7;"
+  >
+    <cover-image
+      wx:if="{{coverSrc}}"
+      class="structure-cover-img"
+      src="{{coverSrc}}"
+      style="width: {{coverWidthPx}}px; height: {{coverHeightPx}}px;"
+    ></cover-image>
+  </cover-view>
+</view>

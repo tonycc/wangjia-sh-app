@@ -434,7 +434,7 @@ Page({
 
     saveSelectedPlan(plan);
     wx.navigateTo({
-      url: "/pages/floorplan-confirm/index",
+      url: "/pkg-design/floorplan-confirm/index",
     });
   },
 });

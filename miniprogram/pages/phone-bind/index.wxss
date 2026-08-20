@@ -35,7 +35,7 @@
 .status-dot {
   width: 18rpx;
   height: 18rpx;
-  background: #0f5c45;
+  background: #D06E44;
   border-radius: 50%;
 }
 
@@ -53,9 +53,9 @@
   min-height: 72rpx;
   margin-top: 28rpx;
   padding: 0 24rpx;
-  background: #eef4f0;
+  background: #FCECD8;
   border-radius: 12rpx;
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 25rpx;
   font-weight: 700;
 }
@@ -86,7 +86,7 @@
   height: 16rpx;
   margin-right: 12rpx;
   border-radius: 50%;
-  background: #d7e7df;
+  background: #FCECD8;
 }
 
 .agree-row {
@@ -95,5 +95,5 @@
 }
 
 .agree-dot {
-  background: #0f5c45;
+  background: #D06E44;
 }

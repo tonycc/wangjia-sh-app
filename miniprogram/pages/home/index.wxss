@@ -4,68 +4,27 @@
   padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
-/* ── Immersive Hero ── */
-.hero {
-  position: relative;
-  height: 568rpx;
-  overflow: hidden;
+/* ── 自定义导航 / 品牌栏 ── */
+.home-nav {
+  padding-left: 32rpx;
+  background: #F7F3EC;
 }
 
-.hero-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(145deg, #E4B074, #CD954E 50%, #9A6A34);
-}
-
-.hero-stripes {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 8rpx,
-    rgba(38, 34, 29, 0.06) 8rpx,
-    rgba(38, 34, 29, 0.06) 10rpx
-  );
-}
-
-.hero-scrim-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 180rpx;
-  background: linear-gradient(180deg, rgba(26, 18, 10, 0.34), transparent);
-}
-
-.hero-scrim-bot {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 280rpx;
-  background: linear-gradient(0deg, rgba(26, 18, 10, 0.7), transparent);
-}
-
-/* brand row */
 .brand-row {
-  position: relative;
-  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  padding: 16rpx 36rpx 0;
+  gap: 12rpx;
 }
 
 .brand-logo {
-  width: 48rpx;
-  height: 48rpx;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
-  border-radius: 10rpx;
+  width: 52rpx;
+  height: 52rpx;
+  flex-shrink: 0;
+  background: #D4A068;
+  border-radius: 12rpx;
   color: #FFFFFF;
-  font-size: 26rpx;
-  font-weight: 900;
+  font-size: 28rpx;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -73,315 +32,327 @@
 
 .brand-name {
   flex: 1;
-  color: #FFFFFF;
-  font-size: 24rpx;
-  font-weight: 500;
+  min-width: 0;
+  color: #534C40;
+  font-size: 28rpx;
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .brand-bell {
   width: 56rpx;
   height: 56rpx;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 50%;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .ico-bell {
-  width: 18rpx;
-  height: 18rpx;
-  border: 3rpx solid #FFFFFF;
-  border-radius: 50% 50% 0 0;
+  width: 22rpx;
+  height: 22rpx;
+  border: 3rpx solid #534C40;
+  border-radius: 12rpx 12rpx 4rpx 4rpx;
   position: relative;
 }
 
-.ico-bell::after {
-  content: '';
+.ico-bell::before {
+  content: "";
   position: absolute;
-  bottom: -6rpx;
+  top: -8rpx;
   left: 50%;
   transform: translateX(-50%);
   width: 8rpx;
-  height: 4rpx;
-  background: #FFFFFF;
-  border-radius: 0 0 4rpx 4rpx;
+  height: 8rpx;
+  border: 3rpx solid #534C40;
+  border-bottom: none;
+  border-radius: 8rpx 8rpx 0 0;
 }
 
-/* placeholder label */
-.hero-placeholder {
+.ico-bell::after {
+  content: "";
   position: absolute;
-  top: 120rpx;
-  right: 24rpx;
-  z-index: 2;
-  padding: 6rpx 14rpx;
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 6rpx;
-  color: rgba(255, 255, 255, 0.6);
-  font: 600 19rpx/1 monospace;
-  letter-spacing: 0.1em;
+  bottom: -8rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10rpx;
+  height: 6rpx;
+  background: #534C40;
+  border-radius: 0 0 6rpx 6rpx;
 }
 
-/* hero content */
+/* ── 页面主体 ── */
+.home-body {
+  padding: 0 32rpx;
+}
+
+/* ── 主视觉通栏 ── */
+.hero-wrap {
+  width: 100%;
+  padding: 0;
+}
+
+.hero-card {
+  position: relative;
+  width: 100%;
+  height: 420rpx;
+  border-radius: 40rpx;
+  overflow: hidden;
+}
+
+.hero-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 68%;
+  height: 100%;
+}
+
+.hero-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #F8C894 0%,
+    #F4C08C 32%,
+    #F0AC78 48%,
+    rgba(240, 172, 120, 0.38) 66%,
+    rgba(248, 200, 148, 0.06) 82%,
+    transparent 100%
+  );
+}
+
 .hero-content {
-  position: absolute;
-  left: 36rpx;
-  bottom: 56rpx;
-  z-index: 2;
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  padding: 48rpx 40rpx 44rpx;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-}
-
-.hero-mono {
-  color: rgba(255, 255, 255, 0.7);
-  font: 600 19rpx/1 monospace;
-  letter-spacing: 0.1em;
-  margin-bottom: 12rpx;
+  justify-content: center;
 }
 
 .hero-title {
   color: #FFFFFF;
-  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
-  font-size: 60rpx;
-  font-weight: 900;
-  letter-spacing: 4rpx;
+  font-size: 56rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
   line-height: 1.15;
+  text-shadow: 0 4rpx 16rpx rgba(120, 50, 20, 0.25);
 }
 
 .hero-sub {
-  margin-top: 10rpx;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 26rpx;
+  margin-top: 16rpx;
+  max-width: 400rpx;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 24rpx;
+  line-height: 1.5;
+  text-shadow: 0 2rpx 10rpx rgba(120, 50, 20, 0.28);
 }
 
 .hero-cta {
-  display: flex;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  margin-top: 28rpx;
-  width: 240rpx;
-  height: 80rpx;
-  background: #C2603F;
-  border-radius: 48rpx;
+  gap: 12rpx;
+  margin: 44rpx 0 0;
+  padding: 0 56rpx;
+  height: 88rpx;
+  background: #D06E44;
+  border-radius: 88rpx;
   color: #FFFFFF;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
-  line-height: 1;
-  border: none;
-  box-shadow: 0 12rpx 22rpx -8rpx rgba(168, 68, 44, 0.75);
-}
-
-.hero-cta::after {
-  border: none;
+  line-height: 88rpx;
+  box-shadow: 0 8rpx 18rpx -8rpx rgba(208, 110, 68, 0.45);
 }
 
 .cta-play {
   width: 0;
   height: 0;
-  border-top: 9rpx solid transparent;
-  border-bottom: 9rpx solid transparent;
-  border-left: 14rpx solid #FFFFFF;
+  border-top: 10rpx solid transparent;
+  border-bottom: 10rpx solid transparent;
+  border-left: 16rpx solid #FFFFFF;
 }
 
-/* ── Sheet ── */
-.sheet {
-  position: relative;
-  margin-top: -40rpx;
-  border-radius: 44rpx 44rpx 0 0;
-  background: #F7F3EC;
-  padding: 28rpx 36rpx 0;
-  z-index: 3;
-}
-
-/* ── Quick Actions (no card) ── */
-.actions-row {
+/* ── 四宫格服务 ── */
+.services-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 8rpx 0 20rpx;
+  gap: 16rpx;
+  margin-top: 36rpx;
 }
 
-.action-item {
+.service-card {
+  background: #FCF6ED;
+  border-radius: 28rpx;
+  padding: 28rpx 8rpx 24rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10rpx;
+  box-shadow: 0 8rpx 20rpx -12rpx rgba(180, 130, 80, 0.12);
 }
 
-.action-icon {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 32rpx;
-  background: #F6E8E1;
-  color: #C2603F;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.action-label {
-  color: #3A342B;
-  font-size: 22rpx;
-  font-weight: 600;
-}
-
-/* action icons */
-.ico-cam {
-  width: 32rpx;
-  height: 24rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 4rpx;
+.service-icon {
+  width: 56rpx;
+  height: 56rpx;
+  color: #94806C;
   position: relative;
+  margin-bottom: 12rpx;
 }
 
-.ico-cam::before {
-  content: '';
+.service-title {
+  color: #534C40;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.service-sub {
+  margin-top: 6rpx;
+  color: #A39484;
+  font-size: 20rpx;
+  line-height: 1.3;
+}
+
+/* 户型图：房屋 */
+.ico-house::before {
+  content: "";
   position: absolute;
-  top: -8rpx;
+  top: 6rpx;
   left: 50%;
   transform: translateX(-50%);
-  width: 14rpx;
-  height: 6rpx;
-  background: currentColor;
-  border-radius: 2rpx 2rpx 0 0;
+  width: 0;
+  height: 0;
+  border-left: 20rpx solid transparent;
+  border-right: 20rpx solid transparent;
+  border-bottom: 16rpx solid currentColor;
 }
 
-.ico-cam::after {
-  content: '';
+.ico-house::after {
+  content: "";
   position: absolute;
-  top: 50%;
+  bottom: 8rpx;
   left: 50%;
-  transform: translate(-50%, -50%);
-  width: 12rpx;
-  height: 12rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 50%;
-}
-
-.ico-pin {
-  position: relative;
-  width: 18rpx;
+  transform: translateX(-50%);
+  width: 26rpx;
   height: 18rpx;
   border: 3rpx solid currentColor;
-  border-radius: 50%;
+  border-top: none;
+  border-radius: 0 0 4rpx 4rpx;
+}
+
+/* 免费量房：定位针 */
+.ico-pin::before {
+  content: "";
+  position: absolute;
+  top: 8rpx;
+  left: 50%;
+  width: 22rpx;
+  height: 22rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 50% 50% 50% 0;
+  transform: translateX(-50%) rotate(-45deg);
 }
 
 .ico-pin::after {
-  content: '';
+  content: "";
   position: absolute;
-  bottom: -10rpx;
+  top: 16rpx;
   left: 50%;
   transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 6rpx solid transparent;
-  border-right: 6rpx solid transparent;
-  border-top: 10rpx solid currentColor;
-}
-
-.ico-list {
-  width: 28rpx;
-  height: 3rpx;
+  width: 7rpx;
+  height: 7rpx;
   background: currentColor;
-  border-radius: 2rpx;
-  position: relative;
+  border-radius: 50%;
 }
 
+/* 装修清单：横线列表 */
 .ico-list::before {
-  content: '';
+  content: "";
   position: absolute;
-  top: -9rpx;
-  left: 0;
-  width: 100%;
-  height: 3rpx;
+  left: 12rpx;
+  top: 16rpx;
+  width: 32rpx;
+  height: 4rpx;
   background: currentColor;
   border-radius: 2rpx;
+  box-shadow: 0 12rpx 0 currentColor, 0 24rpx 0 currentColor;
 }
 
-.ico-list::after {
-  content: '';
+/* 智能家居：房屋 */
+.ico-smart::before {
+  content: "";
   position: absolute;
-  bottom: -9rpx;
-  left: 0;
-  width: 100%;
-  height: 3rpx;
-  background: currentColor;
-  border-radius: 2rpx;
-}
-
-.ico-smarthome {
-  position: relative;
-  width: 28rpx;
-  height: 28rpx;
-}
-
-.ico-smarthome::before {
-  content: '';
-  position: absolute;
-  top: 0;
+  top: 6rpx;
   left: 50%;
   transform: translateX(-50%);
   width: 0;
   height: 0;
-  border-left: 16rpx solid transparent;
-  border-right: 16rpx solid transparent;
+  border-left: 18rpx solid transparent;
+  border-right: 18rpx solid transparent;
   border-bottom: 14rpx solid currentColor;
 }
 
-.ico-smarthome::after {
-  content: '';
+.ico-smart::after {
+  content: "";
   position: absolute;
-  bottom: 0;
+  bottom: 8rpx;
   left: 50%;
   transform: translateX(-50%);
-  width: 20rpx;
-  height: 14rpx;
+  width: 24rpx;
+  height: 18rpx;
   border: 3rpx solid currentColor;
   border-top: none;
+  border-radius: 0 0 4rpx 4rpx;
+  background: radial-gradient(circle at 50% 55%, currentColor 3.5rpx, transparent 4.5rpx);
 }
 
-/* ── Section Header ── */
+/* ── 分区标题 ── */
 .section-head {
   display: flex;
   align-items: center;
-  margin: 16rpx 0 18rpx;
+  margin: 36rpx 0 20rpx;
 }
 
 .section-bar {
   width: 8rpx;
-  height: 30rpx;
-  background: #C2603F;
+  height: 28rpx;
+  background: #D06E44;
   border-radius: 4rpx;
   margin-right: 12rpx;
 }
 
 .section-label {
-  color: #26221D;
-  font-size: 30rpx;
+  color: #403C38;
+  font-size: 32rpx;
   font-weight: 700;
   flex: 1;
 }
 
 .section-more {
-  color: #C2603F;
+  color: #A8A49C;
   font-size: 24rpx;
-  font-weight: 500;
 }
 
-/* ── Immersive Case Cards ── */
+/* ── 案例卡片 ── */
 .case-list {
   display: flex;
   flex-direction: column;
-  gap: 26rpx;
+  gap: 24rpx;
 }
 
 .case-card {
   position: relative;
-  height: 304rpx;
+  height: 368rpx;
   border-radius: 32rpx;
   overflow: hidden;
-  box-shadow: 0 14rpx 28rpx -16rpx rgba(60, 42, 28, 0.4);
+  box-shadow: 0 14rpx 28rpx -16rpx rgba(60, 42, 28, 0.28);
 }
 
 .case-bg {
@@ -395,16 +366,15 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, transparent 40%, rgba(26, 18, 10, 0.65) 100%),
-    linear-gradient(0deg, transparent 60%, rgba(26, 18, 10, 0.25) 100%);
+    linear-gradient(180deg, transparent 42%, rgba(26, 18, 10, 0.62) 100%),
+    linear-gradient(0deg, transparent 62%, rgba(26, 18, 10, 0.22) 100%);
 }
 
-/* case top row */
 .case-top {
   position: absolute;
-  top: 16rpx;
-  left: 16rpx;
-  right: 16rpx;
+  top: 20rpx;
+  left: 20rpx;
+  right: 20rpx;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -413,22 +383,22 @@
 
 .case-top-left {
   display: flex;
-  gap: 8rpx;
+  gap: 10rpx;
 }
 
 .case-style-tag {
-  padding: 6rpx 14rpx;
-  background: #C2603F;
-  border-radius: 6rpx;
+  padding: 6rpx 16rpx;
+  background: #D06E44;
+  border-radius: 10rpx;
   color: #FFFFFF;
   font-size: 20rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .case-area-tag {
-  padding: 6rpx 14rpx;
-  background: rgba(26, 18, 10, 0.45);
-  border-radius: 6rpx;
+  padding: 6rpx 16rpx;
+  background: rgba(26, 18, 10, 0.42);
+  border-radius: 10rpx;
   color: #FFFFFF;
   font-size: 20rpx;
   font-weight: 500;
@@ -438,12 +408,12 @@
   display: flex;
   align-items: center;
   gap: 6rpx;
-  padding: 6rpx 14rpx;
-  background: rgba(26, 18, 10, 0.45);
+  padding: 6rpx 16rpx;
+  background: rgba(26, 18, 10, 0.42);
   border-radius: 28rpx;
   color: #FFFFFF;
   font-size: 20rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .likes-heart-sm {
@@ -454,7 +424,7 @@
 
 .likes-heart-sm::before,
 .likes-heart-sm::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   width: 9rpx;
@@ -475,44 +445,31 @@
   transform-origin: bottom left;
 }
 
-/* case bottom row */
 .case-bot {
   position: absolute;
-  bottom: 16rpx;
-  left: 16rpx;
-  right: 16rpx;
+  bottom: 20rpx;
+  left: 24rpx;
+  right: 24rpx;
   z-index: 1;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
 }
 
-.case-bot-left {
+.case-title {
   min-width: 0;
   flex: 1;
-}
-
-.case-title {
-  display: block;
   color: #FFFFFF;
-  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
-}
-
-.case-mono {
-  display: block;
-  margin-top: 6rpx;
-  color: rgba(255, 255, 255, 0.55);
-  font: 600 19rpx/1 monospace;
-  letter-spacing: 0.1em;
+  text-shadow: 0 2rpx 10rpx rgba(20, 12, 6, 0.5);
 }
 
 .case-price {
   color: #FFFFFF;
-  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
-  font-size: 30rpx;
-  font-weight: 900;
+  font-size: 28rpx;
+  font-weight: 700;
   white-space: nowrap;
   margin-left: 16rpx;
+  text-shadow: 0 2rpx 10rpx rgba(20, 12, 6, 0.5);
 }

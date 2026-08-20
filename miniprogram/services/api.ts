@@ -81,6 +81,10 @@ type GetStructureSnapshotResponse =
   paths["/api/v1/structure-snapshots/{snapshot_id}"]["get"]["responses"][200]["content"]["application/json"];
 type CreateConsultLeadResponse =
   paths["/api/v1/leads"]["post"]["responses"][201]["content"]["application/json"];
+type RoomPreviewArtifactPost =
+  paths["/api/v1/structure-snapshots/{structure_snapshot_id}/preview-artifact"]["post"];
+type ScenePreviewArtifactPut =
+  paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/preview-artifact"]["put"];
 
 type HttpMethod = "GET" | "POST" | "PUT";
 
@@ -345,7 +349,12 @@ function performRequest<TResponse>(options: ApiRequestOptions): Promise<TRespons
       timeout: env.requestTimeoutMs,
       url: buildUrl(options.path, options.query),
       fail(error) {
-        reject(new Error(error.errMsg || "网络请求失败"));
+        const message = error.errMsg || "网络请求失败";
+        if (/CONNECTION_REFUSED|fail connect/i.test(message)) {
+          reject(new Error("无法连接服务器，请稍后重试"));
+          return;
+        }
+        reject(new Error(message));
       },
       success(response) {
         if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -461,6 +470,15 @@ export function bindWechatPhone(code: string): Promise<BindWechatPhoneResponse> 
   });
 }
 
+/** 退出登录：服务端撤销 session；成功为 204。调用方无论成败都应再 clearSession。 */
+export function consumerLogout(): Promise<void> {
+  return request<void>({
+    auth: true,
+    method: "POST",
+    path: "/api/v1/auth/consumer-logout",
+  });
+}
+
 export function getTodayQuota(): Promise<QuotaSummary> {
   return request<QuotaSummary>({
     auth: true,
@@ -532,6 +550,7 @@ export type StructureLayout =
   paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["get"]["responses"][200]["content"]["application/json"];
 export type StructureRoomLayout = StructureLayout["rooms"][number];
 export type FurnitureItemView = StructureRoomLayout["items"][number];
+export type LayoutAssetBinding = components["schemas"]["LayoutAssetBinding"];
 export type SaveLayoutOverrideRequest =
   paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["put"]["requestBody"]["content"]["application/json"];
 
@@ -619,16 +638,35 @@ export function getRenderJob(jobId: string): Promise<GetRenderJobResponse> {
   });
 }
 
-/** COMPILER-001 preview artifact（feature flag 关闭时后端 404，调用方应吞掉）。 */
+/** 场景 / 免费房间 3D preview artifact 响应（两端点共用 CompiledPreviewArtifactResponse schema）。 */
 export type CompiledPreviewArtifactResponse =
-  paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/preview-artifact"]["put"]["responses"][200]["content"]["application/json"];
+  RoomPreviewArtifactPost["responses"][200]["content"]["application/json"];
+export type RoomPreviewArtifactRequest =
+  RoomPreviewArtifactPost["requestBody"]["content"]["application/json"];
 export type PreviewManifestV1 = components["schemas"]["PreviewManifestV1"];
 
+/**
+ * 免费 3D 预览：不建 RenderJob、不扣额度、不触发 AI。
+ */
+export function postRoomPreviewArtifact(
+  structureSnapshotId: string,
+  roomId: string,
+): Promise<CompiledPreviewArtifactResponse> {
+  const body: RoomPreviewArtifactRequest = { room_id: roomId };
+  return request<CompiledPreviewArtifactResponse>({
+    auth: true,
+    body,
+    method: "POST",
+    path: `/api/v1/structure-snapshots/${encodeURIComponent(structureSnapshotId)}/preview-artifact`,
+  });
+}
+
+/** 已建渲染任务后的场景 3D 资产（幂等编译/复用）。 */
 export function putScenePreviewArtifact(
   jobId: string,
   sceneId: string,
-): Promise<CompiledPreviewArtifactResponse> {
-  return request<CompiledPreviewArtifactResponse>({
+): Promise<ScenePreviewArtifactPut["responses"][200]["content"]["application/json"]> {
+  return request<ScenePreviewArtifactPut["responses"][200]["content"]["application/json"]>({
     auth: true,
     method: "PUT",
     path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}/preview-artifact`,

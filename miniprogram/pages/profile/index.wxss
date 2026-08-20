@@ -18,7 +18,7 @@
   right: -60rpx;
   width: 260rpx;
   height: 260rpx;
-  background: radial-gradient(circle, rgba(194, 96, 63, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(208, 110, 68, 0.22) 0%, transparent 70%);
   border-radius: 50%;
 }
 
@@ -33,7 +33,7 @@
 }
 
 .page-title {
-  color: #26221D;
+  color: #534C40;
   font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 36rpx;
   font-weight: 900;
@@ -51,7 +51,7 @@
   position: relative;
   width: 26rpx;
   height: 26rpx;
-  border: 3rpx solid #857F76;
+  border: 3rpx solid #A39484;
   border-radius: 50%;
 }
 
@@ -63,7 +63,7 @@
   transform: translate(-50%, -50%);
   width: 8rpx;
   height: 8rpx;
-  background: #857F76;
+  background: #A39484;
   border-radius: 50%;
 }
 
@@ -75,16 +75,16 @@
   transform: translateX(-50%);
   width: 6rpx;
   height: 6rpx;
-  background: #857F76;
+  background: #A39484;
   border-radius: 2rpx;
   box-shadow:
-    0 32rpx 0 0 #857F76,
-    16rpx 0 0 0 #857F76,
-    -16rpx 0 0 0 #857F76,
-    11rpx -11rpx 0 0 #857F76,
-    -11rpx 11rpx 0 0 #857F76,
-    11rpx 11rpx 0 0 #857F76,
-    -11rpx -11rpx 0 0 #857F76;
+    0 32rpx 0 0 #A39484,
+    16rpx 0 0 0 #A39484,
+    -16rpx 0 0 0 #A39484,
+    11rpx -11rpx 0 0 #A39484,
+    -11rpx 11rpx 0 0 #A39484,
+    11rpx 11rpx 0 0 #A39484,
+    -11rpx -11rpx 0 0 #A39484;
 }
 
 /* ── User Row ── */
@@ -99,7 +99,7 @@
 .user-avatar {
   width: 116rpx;
   height: 116rpx;
-  background: linear-gradient(135deg, #C2603F, #A8442C);
+  background: #D06E44;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -120,7 +120,7 @@
 
 .user-name {
   display: block;
-  color: #26221D;
+  color: #534C40;
   font-size: 34rpx;
   font-weight: 700;
 }
@@ -129,7 +129,7 @@
   display: inline-flex;
   margin-top: 8rpx;
   padding: 4rpx 14rpx;
-  background: #C2603F;
+  background: #D06E44;
   border-radius: 20rpx;
   color: #FFFFFF;
   font-size: 20rpx;
@@ -139,7 +139,7 @@
 .login-hint {
   display: block;
   margin-top: 8rpx;
-  color: #857F76;
+  color: #A39484;
   font-size: 22rpx;
 }
 
@@ -160,7 +160,7 @@
   justify-content: space-between;
   padding: 24rpx 28rpx;
   background: rgba(255, 255, 255, 0.65);
-  border: 1rpx solid #EFE7DA;
+  border: 1rpx solid #E8DFD0;
   border-radius: 26rpx;
   margin-bottom: 20rpx;
 }
@@ -171,19 +171,19 @@
 
 .quota-label {
   display: block;
-  color: #857F76;
+  color: #A39484;
   font-size: 24rpx;
 }
 
 .quota-value {
   margin-top: 6rpx;
-  color: #26221D;
+  color: #534C40;
   font-size: 28rpx;
   font-weight: 700;
 }
 
 .quota-num {
-  color: #C2603F;
+  color: #D06E44;
   font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 36rpx;
   font-weight: 900;
@@ -193,7 +193,7 @@
   height: 64rpx;
   padding: 0 28rpx;
   margin: 0;
-  background: linear-gradient(95deg, #C2603F, #A8442C);
+  background: #D06E44;
   border-radius: 32rpx;
   color: #FFFFFF;
   font-size: 24rpx;
@@ -213,7 +213,7 @@
   align-items: center;
   padding: 28rpx 0;
   background: #FFFFFF;
-  border: 1rpx solid #EFE7DA;
+  border: 1rpx solid #E8DFD0;
   border-radius: 28rpx;
   margin-bottom: 20rpx;
 }
@@ -227,7 +227,7 @@
 }
 
 .stat-num {
-  color: #26221D;
+  color: #534C40;
   font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 38rpx;
   font-weight: 900;
@@ -238,7 +238,7 @@
 }
 
 .stat-label {
-  color: #857F76;
+  color: #A39484;
   font-size: 22rpx;
 }
 
@@ -252,7 +252,7 @@
 .menu-card {
   padding: 8rpx 0;
   background: #FFFFFF;
-  border: 1rpx solid #EFE7DA;
+  border: 1rpx solid #E8DFD0;
   border-radius: 28rpx;
 }
 
@@ -271,7 +271,7 @@
 .menu-ico-wrap {
   width: 60rpx;
   height: 60rpx;
-  background: #F6E8E1;
+  background: #FCECD8;
   border-radius: 14rpx;
   display: flex;
   align-items: center;
@@ -288,9 +288,9 @@
 .ico-m-grid {
   width: 10rpx;
   height: 10rpx;
-  background: #C2603F;
+  background: #D06E44;
   border-radius: 2rpx;
-  box-shadow: 14rpx 0 0 0 #C2603F, 0 14rpx 0 0 #C2603F, 14rpx 14rpx 0 0 #C2603F;
+  box-shadow: 14rpx 0 0 0 #D06E44, 0 14rpx 0 0 #D06E44, 14rpx 14rpx 0 0 #D06E44;
 }
 
 /* Heart icon (favorites) */
@@ -306,7 +306,7 @@
   top: 0;
   width: 11rpx;
   height: 11rpx;
-  background: #C2603F;
+  background: #D06E44;
   border-radius: 50% 50% 0 0;
 }
 
@@ -326,7 +326,7 @@
 .ico-m-cal {
   width: 22rpx;
   height: 20rpx;
-  border: 3rpx solid #C2603F;
+  border: 3rpx solid #D06E44;
   border-radius: 3rpx;
 }
 
@@ -337,14 +337,14 @@
   left: 3rpx;
   right: 3rpx;
   height: 3rpx;
-  background: #C2603F;
+  background: #D06E44;
 }
 
 /* Document icon (quotes) */
 .ico-m-doc {
   width: 18rpx;
   height: 22rpx;
-  border: 3rpx solid #C2603F;
+  border: 3rpx solid #D06E44;
   border-radius: 3rpx;
 }
 
@@ -355,7 +355,7 @@
   left: 3rpx;
   width: 8rpx;
   height: 3rpx;
-  background: #C2603F;
+  background: #D06E44;
 }
 
 .ico-m-doc::after {
@@ -365,12 +365,12 @@
   left: 3rpx;
   width: 12rpx;
   height: 3rpx;
-  background: #C2603F;
+  background: #D06E44;
 }
 
 .menu-text {
   flex: 1;
-  color: #26221D;
+  color: #534C40;
   font-size: 28rpx;
   font-weight: 500;
 }
@@ -387,7 +387,7 @@
   margin-top: 28rpx;
   padding: 26rpx 0;
   background: #FFFFFF;
-  border: 1rpx solid #EFE7DA;
+  border: 1rpx solid #E8DFD0;
   border-radius: 28rpx;
   display: flex;
   align-items: center;

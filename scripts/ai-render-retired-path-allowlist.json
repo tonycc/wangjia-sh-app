@@ -25,12 +25,17 @@
       "reason": "小程序 WXSS 的 box-shadow/text-shadow 是界面样式。"
     },
     {
-      "path_pattern": "^miniprogram/(types/threejs-miniprogram\\.d\\.ts|components/structure-viewer-3d/index\\.ts)$",
+      "path_pattern": "^miniprogram/(types/threejs-miniprogram\\.d\\.ts|pkg-design/components/structure-viewer-3d/index\\.ts)$",
       "terms": ["shadow"],
       "reason": "Three.js 光照阴影属于小程序实时预览，不是已删除的渲染生产链。"
     },
     {
-      "path_pattern": "^miniprogram/lib/gltf/mini-gltf\\.ts$",
+      "path_pattern": "^miniprogram/pkg-design/vendor/threejs-miniprogram\\.min\\.js$",
+      "terms": ["shadow", "wireframe", "pbr"],
+      "reason": "threejs 官方运行时包含光照阴影、线框与 PBR 材质字段，用于客户端实时预览，不是已删除的渲染生产链。"
+    },
+    {
+      "path_pattern": "^miniprogram/pkg-design/lib/gltf/mini-gltf\\.ts$",
       "terms": ["pbr"],
       "reason": "glTF 2.0 标准 PBR 材质字段用于客户端模型预览。"
     },

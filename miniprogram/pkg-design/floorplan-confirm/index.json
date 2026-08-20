@@ -1,0 +1,8 @@
+{
+  "enablePullDownRefresh": true,
+  "navigationBarTitleText": "确认户型图",
+  "usingComponents": {
+    "plan-viewer-2d": "/pkg-design/components/plan-viewer-2d/index",
+    "structure-viewer-3d": "/pkg-design/components/structure-viewer-3d/index"
+  }
+}

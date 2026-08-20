@@ -6,8 +6,8 @@ import {
   countHostedOpenings,
   projectWallMove,
   WallDraftError,
-} from "../miniprogram/lib/floorplan/wall-editing";
-import { toOpeningPoints, toRoomPoints, toWallPoints } from "../miniprogram/lib/floorplan/parse";
+} from "../miniprogram/pkg-design/lib/floorplan/wall-editing";
+import { toOpeningPoints, toRoomPoints, toWallPoints } from "../miniprogram/pkg-design/lib/floorplan/parse";
 
 function loop(points: Array<[number, number]>) {
   return {

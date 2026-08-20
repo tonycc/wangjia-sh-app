@@ -5,11 +5,11 @@
   bottom: 0;
   left: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: 124rpx;
   padding: 10rpx 18rpx calc(10rpx + env(safe-area-inset-bottom));
   background: #FFFFFF;
-  border-top: 1rpx solid #ECE4D8;
+  border-top: 1rpx solid #E8DFD0;
 }
 
 .tab-item {
@@ -25,7 +25,7 @@
 }
 
 .tab-active {
-  color: #C2603F;
+  color: #D06E44;
 }
 
 .tab-icon-wrap {
@@ -34,41 +34,98 @@
   height: 44rpx;
 }
 
-.ico-home-roof {
+/* 设计：铅笔 */
+.design-pen {
   position: absolute;
-  top: 2rpx;
   left: 50%;
+  top: 50%;
+  width: 30rpx;
+  height: 6rpx;
+  background: currentColor;
+  border-radius: 3rpx;
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.design-tip {
+  position: absolute;
+  left: 5rpx;
+  bottom: 6rpx;
+  width: 0;
+  height: 0;
+  border-top: 6rpx solid transparent;
+  border-bottom: 6rpx solid transparent;
+  border-right: 10rpx solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.design-eraser {
+  position: absolute;
+  right: 5rpx;
+  top: 5rpx;
+  width: 9rpx;
+  height: 9rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 50%;
+}
+
+/* 供应链：包装箱 */
+.supply-lid {
+  position: absolute;
+  left: 6rpx;
+  top: 7rpx;
+  width: 28rpx;
+  height: 10rpx;
+  border: 3rpx solid currentColor;
+  border-bottom: none;
+  border-radius: 4rpx 4rpx 0 0;
+}
+
+.supply-box {
+  position: absolute;
+  left: 6rpx;
+  top: 17rpx;
+  width: 28rpx;
+  height: 20rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 4rpx;
+}
+
+/* 智能家居：房屋 + 信号点 */
+.smart-roof {
+  position: absolute;
+  left: 50%;
+  top: 5rpx;
   transform: translateX(-50%);
   width: 0;
   height: 0;
-  border-left: 18rpx solid transparent;
-  border-right: 18rpx solid transparent;
-  border-bottom: 16rpx solid currentColor;
+  border-left: 16rpx solid transparent;
+  border-right: 16rpx solid transparent;
+  border-bottom: 13rpx solid currentColor;
 }
 
-.ico-home-body {
+.smart-body {
   position: absolute;
-  bottom: 2rpx;
   left: 50%;
+  top: 20rpx;
   transform: translateX(-50%);
   width: 22rpx;
-  height: 18rpx;
+  height: 17rpx;
   border: 3rpx solid currentColor;
-  border-top: none;
-}
-
-.ico-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5rpx;
-  padding: 7rpx;
-}
-
-.grid-dot {
-  background: currentColor;
   border-radius: 3rpx;
 }
 
+.smart-dot {
+  position: absolute;
+  left: 50%;
+  top: 26rpx;
+  transform: translateX(-50%);
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 我的：用户 */
 .ico-user-head {
   position: absolute;
   top: 4rpx;

@@ -12,7 +12,20 @@
 
 ## 当前基准
 
+- 底部四 Tab 设计稿（设计 / 供应链 / 智能家居 / 我的）: [tab-redesign-v2.png](tab-redesign-v2.png)
 - 设计稿（历史视觉风格参考）: [wechat-miniapp-final-ui.png](wechat-miniapp-final-ui.png)
+
+## 底部 Tab 信息架构
+
+- 四个落地页 tab：`设计`（首页重构）、`供应链`、`智能家居`（均为本地静态内容列表）、`我的`。
+- 任务中心（task-list）不再是 tab 落地页，入口并入「我的 · 我的设计方案」，
+  通过 `wx.navigateTo` 进入。
+- 流程页（plan-search / floorplan-confirm / style-select / layout-confirm /
+  render-wait / lead-submit / lead-success）不再展示底部 tab，减少漏斗跳出。
+- 底部导航继续使用自定义 `bottom-tab` 组件（不使用原生 tabBar）；tab 激活态
+  由组件按当前页面路径自动推断，页面侧不再传 `active`。
+- 图标规范：22px 线稿双态，默认 `#B3AA9D`，激活 `#D06E44`，设计稿第 5 屏为
+  完整 tab 栏规范。
 
 ## 页面流程
 

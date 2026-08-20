@@ -1,0 +1,81 @@
+<view class="smart-page" style="padding-top: {{statusBarHeight}}px;">
+  <view class="page-head">
+    <view class="page-title">智能家居</view>
+    <view class="head-status {{status.hubOnline ? 'head-status-online' : ''}}">{{status.hubOnline ? '中控在线' : '中控离线'}}</view>
+  </view>
+
+  <!-- 全屋状态 -->
+  <view class="home-banner">
+    <view class="hb-top">
+      <view class="hb-name">{{status.homeName}}</view>
+      <view class="hb-env">
+        <text>{{status.temperatureText}}</text>
+        <text>{{status.humidityText}}</text>
+      </view>
+    </view>
+    <view class="hb-metrics">
+      <view class="hb-metric">
+        <view class="hb-val">{{deviceTotal}}<text class="hb-unit"> 台</text></view>
+        <view class="hb-key">已安装设备</view>
+      </view>
+      <view class="hb-metric">
+        <view class="hb-val">{{deviceRunning}}<text class="hb-unit"> 台</text></view>
+        <view class="hb-key">运行中</view>
+      </view>
+      <view class="hb-metric">
+        <view class="hb-val">{{sceneTotal}}<text class="hb-unit"> 个</text></view>
+        <view class="hb-key">快捷场景</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 快捷场景 -->
+  <view class="scene-row">
+    <view
+      wx:for="{{scenes}}"
+      wx:key="key"
+      class="scene-item {{activeScene === item.key ? 'scene-item-on' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="handleSceneTap"
+    >
+      <view class="scene-ico scene-ico-{{item.icon}}"></view>
+      <view class="scene-label">{{item.label}}</view>
+    </view>
+  </view>
+
+  <!-- 房间设备 -->
+  <view wx:for="{{rooms}}" wx:key="key" wx:for-item="room">
+    <view class="room-head">
+      <view class="room-name">{{room.name}}</view>
+      <view class="room-count">{{room.summaryText}}</view>
+    </view>
+    <view class="dev-grid">
+      <view
+        wx:for="{{room.devices}}"
+        wx:key="id"
+        wx:for-item="device"
+        class="dev-card {{device.on ? '' : 'dev-card-off'}}"
+      >
+        <view class="dev-top">
+          <view class="dev-ico dev-ico-{{device.icon}}"></view>
+          <view
+            class="switch {{device.on ? 'switch-on' : ''}}"
+            data-room="{{room.key}}"
+            data-id="{{device.id}}"
+            bindtap="handleDeviceToggle"
+          ></view>
+        </view>
+        <view class="dev-name">{{device.name}}</view>
+        <view class="dev-state {{device.on ? 'dev-state-on' : ''}}">{{device.stateText}}</view>
+        <view class="dimmer" wx:if="{{device.dimmerPercent}}">
+          <view class="dimmer-track">
+            <view class="dimmer-fill" style="width: {{device.dimmerPercent}}%;"></view>
+          </view>
+          <view class="dimmer-val">{{device.dimmerText}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <bottom-tab />
+</view>

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { SpaceState } from "../miniprogram/lib/render-space";
+import type { SpaceState } from "../miniprogram/pkg-design/lib/render-space";
 import {
   cameraFromSceneParams,
   cameraKeyOf,
   isResultEligible,
-} from "../miniprogram/lib/render-space";
-import type { UserCamera } from "../miniprogram/lib/floorplan/camera-navigation";
+} from "../miniprogram/pkg-design/lib/render-space";
+import type { UserCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 
 const CAMERA_A: UserCamera = {
   eyeXMm: 3400,

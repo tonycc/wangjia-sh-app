@@ -10,6 +10,14 @@ const requiredAssets = [
   "miniprogram/assets/images/floorplan-a2.png",
   "miniprogram/assets/images/floorplan-b1.png",
   "miniprogram/assets/images/floorplan-c3.png",
+  "miniprogram/assets/images/products/product-tile-marble.jpg",
+  "miniprogram/assets/images/products/product-floor-oak.jpg",
+  "miniprogram/assets/images/products/product-bath-shower.jpg",
+  "miniprogram/assets/images/products/product-bath-toilet.jpg",
+  "miniprogram/assets/images/products/product-wardrobe.jpg",
+  "miniprogram/assets/images/products/product-door.jpg",
+  "miniprogram/assets/images/products/product-water.jpg",
+  "miniprogram/assets/images/products/product-hood.jpg",
 ];
 
 const requiredGlobalClasses = [
@@ -23,9 +31,26 @@ const requiredGlobalClasses = [
 
 const requiredPageSnippets = {
   "miniprogram/components/bottom-tab/index.wxml": [
-    "首页",
-    "我的设计",
+    "设计",
+    "供应链",
+    "智能家居",
     "我的",
+  ],
+  "miniprogram/pages/supply-chain/index.wxml": [
+    "供应链",
+    "严选主材",
+    "更多 ›",
+  ],
+  "miniprogram/pages/smart-home/index.wxml": [
+    "智能家居",
+    "已安装设备",
+    "运行中",
+    "快捷场景",
+  ],
+  "miniprogram/pages/product-detail/index.wxml": [
+    "产品亮点",
+    "服务保障",
+    "咨询报价",
   ],
   "miniprogram/pages/lead-submit/index.wxml": [
     "为您提供更专业的设计建议",
@@ -38,7 +63,6 @@ const requiredPageSnippets = {
     "我们已收到您的咨询",
     "预计联系时间",
     "返回首页",
-    "<bottom-tab",
   ],
   "miniprogram/components/login-sheet/index.wxml": [
     "微信登录",
@@ -72,7 +96,7 @@ const requiredPageSnippets = {
     "最新户型",
     "下一步",
   ],
-  "miniprogram/pages/floorplan-confirm/index.wxml": [
+  "miniprogram/pkg-design/floorplan-confirm/index.wxml": [
     "2D",
     "鸟瞰",
     "准确的空间名称生成的效果图精准度更高",
@@ -108,7 +132,7 @@ const requiredPageSnippets = {
     "选择您喜欢的装修风格",
     "下一步：查看户型布局",
   ],
-  "miniprogram/pages/layout-confirm/index.wxml": [
+  "miniprogram/pkg-design/layout-confirm/index.wxml": [
     "户型布局图",
     "布局",
     "空间",
@@ -117,7 +141,6 @@ const requiredPageSnippets = {
     "渲染",
     "geo-stage",
     "createRenderJob",
-    "<bottom-tab",
   ],
   "miniprogram/pages/task-list/index.wxml": [
     "任务中心",
@@ -165,9 +188,9 @@ const coreScriptFiles = [
   "miniprogram/components/login-sheet/index.ts",
   "miniprogram/pages/phone-bind/index.ts",
   "miniprogram/pages/plan-search/index.ts",
-  "miniprogram/pages/floorplan-confirm/index.ts",
+  "miniprogram/pkg-design/floorplan-confirm/index.ts",
   "miniprogram/pages/style-select/index.ts",
-  "miniprogram/pages/layout-confirm/index.ts",
+  "miniprogram/pkg-design/layout-confirm/index.ts",
   "miniprogram/pages/render-wait/index.ts",
   "miniprogram/pages/render-result/index.ts",
   "miniprogram/pages/lead-submit/index.ts",
@@ -210,7 +233,7 @@ for (const [file, snippets] of Object.entries(requiredPageSnippets)) {
   }
 }
 
-const layoutConfirmWxmlPath = "miniprogram/pages/layout-confirm/index.wxml";
+const layoutConfirmWxmlPath = "miniprogram/pkg-design/layout-confirm/index.wxml";
 if (existsSync(join(root, layoutConfirmWxmlPath))) {
   const layoutConfirmWxml = readText(layoutConfirmWxmlPath);
   if (/<button[\s>][\s\S]*class="render-action"/.test(layoutConfirmWxml)) {
@@ -293,7 +316,7 @@ if (existsSync(join(root, renderResultWxmlPath))) {
 
 const renderModelScript = readText("miniprogram/models/render.ts");
 const renderResultD4Script = readText("miniprogram/pages/render-result/index.ts");
-const renderSpaceD4Script = readText("miniprogram/pages/render-space/index.ts");
+const renderSpaceD4Script = readText("miniprogram/pkg-design/render-space/index.ts");
 const renderWaitD4Script = readText("miniprogram/pages/render-wait/index.ts");
 const taskDetailD4Script = readText("miniprogram/pages/task-detail/index.ts");
 for (const snippet of [
@@ -318,7 +341,7 @@ for (const snippet of [
   "getSelectedSceneAsset",
   "confirmRegeneration",
   "当前结果会保留",
-  "/pages/render-space/index",
+  "/pkg-design/render-space/index",
 ]) {
   if (!renderResultD4Script.includes(snippet)) {
     failures.push(`渲染结果页缺少 D4 结果或重新生成边界: ${snippet}`);
@@ -401,18 +424,13 @@ if (!appJson.includes('"bottom-tab"')) {
 }
 
 for (const file of [
-  "miniprogram/pages/plan-search/index.wxml",
-  "miniprogram/pages/floorplan-confirm/index.wxml",
-  "miniprogram/pages/style-select/index.wxml",
-  "miniprogram/pages/layout-confirm/index.wxml",
-  "miniprogram/pages/render-wait/index.wxml",
-  "miniprogram/pages/lead-submit/index.wxml",
-  "miniprogram/pages/lead-success/index.wxml",
-  "miniprogram/pages/task-list/index.wxml",
-  "miniprogram/pages/task-detail/index.wxml",
+  "miniprogram/pages/home/index.wxml",
+  "miniprogram/pages/supply-chain/index.wxml",
+  "miniprogram/pages/smart-home/index.wxml",
   "miniprogram/pages/profile/index.wxml",
 ]) {
   if (!existsSync(join(root, file))) {
+    failures.push(`缺少 tab 落地页文件: ${file}`);
     continue;
   }
 
@@ -421,9 +439,30 @@ for (const file of [
   }
 }
 
+// 流程页与任务页不再展示底部 tab，避免跳出设计漏斗；此处防止回归
+for (const file of [
+  "miniprogram/pages/plan-search/index.wxml",
+  "miniprogram/pkg-design/floorplan-confirm/index.wxml",
+  "miniprogram/pages/style-select/index.wxml",
+  "miniprogram/pkg-design/layout-confirm/index.wxml",
+  "miniprogram/pages/render-wait/index.wxml",
+  "miniprogram/pages/lead-submit/index.wxml",
+  "miniprogram/pages/lead-success/index.wxml",
+  "miniprogram/pages/task-list/index.wxml",
+  "miniprogram/pages/task-detail/index.wxml",
+]) {
+  if (!existsSync(join(root, file))) {
+    continue;
+  }
+
+  if (readText(file).includes("<bottom-tab")) {
+    failures.push(`${file} 不应保留底部导航组件（非 tab 落地页）`);
+  }
+}
+
 for (const page of [
   "miniprogram/pages/plan-search",
-  "miniprogram/pages/floorplan-confirm",
+  "miniprogram/pkg-design/floorplan-confirm",
   "miniprogram/pages/style-select",
   "miniprogram/pages/render-wait",
   "miniprogram/pages/render-result",
@@ -449,6 +488,20 @@ for (const page of [
   }
   if (!pageScript.includes("wx.stopPullDownRefresh")) {
     failures.push(`${page} 下拉刷新结束后必须停止系统刷新动画`);
+  }
+}
+
+// 供应链 / 智能家居 tab 内容来自本地静态数据，锁定数据契约避免运营位被清空
+const supplyDataScript = readText("miniprogram/data/supply-products.ts");
+for (const snippet of ["全部", "瓷砖地板", "卫浴洁具", "家具定制", "厨电净水"]) {
+  if (!supplyDataScript.includes(snippet)) {
+    failures.push(`供应链数据缺少分类: ${snippet}`);
+  }
+}
+const smartHomeDataScript = readText("miniprogram/data/smart-home.ts");
+for (const snippet of ["我的家", "回家", "离家布防", "观影", "睡眠"]) {
+  if (!smartHomeDataScript.includes(snippet)) {
+    failures.push(`智能家居数据缺少场景: ${snippet}`);
   }
 }
 
@@ -484,20 +537,20 @@ for (const snippet of ["{{item.name}}", "{{item.description}}"]) {
   }
 }
 const miniappApiScript = readText("miniprogram/services/api.ts");
-const floorplanConfirmMarkup = readText("miniprogram/pages/floorplan-confirm/index.wxml");
-const floorplanConfirmScript = readText("miniprogram/pages/floorplan-confirm/index.ts");
-const floorplanConfirmStyle = readText("miniprogram/pages/floorplan-confirm/index.wxss");
-const floorplanConfirmConfig = readText("miniprogram/pages/floorplan-confirm/index.json");
-const planViewer2dScript = readText("miniprogram/components/plan-viewer-2d/index.ts");
-const planViewer2dMarkup = readText("miniprogram/components/plan-viewer-2d/index.wxml");
-const planViewer2dStyle = readText("miniprogram/components/plan-viewer-2d/index.wxss");
-const structureViewer3dScript = readText("miniprogram/components/structure-viewer-3d/index.ts");
-const structureViewer3dMarkup = readText("miniprogram/components/structure-viewer-3d/index.wxml");
-const structureViewer3dStyle = readText("miniprogram/components/structure-viewer-3d/index.wxss");
-const floorplanGestureLib = readText("miniprogram/lib/floorplan/gesture.ts");
-const floorplanParseLib = readText("miniprogram/lib/floorplan/parse.ts");
-const floorplanPlanViewLib = readText("miniprogram/lib/floorplan/plan-view.ts");
-const floorplanThreeSceneLib = readText("miniprogram/lib/floorplan/three-scene.ts");
+const floorplanConfirmMarkup = readText("miniprogram/pkg-design/floorplan-confirm/index.wxml");
+const floorplanConfirmScript = readText("miniprogram/pkg-design/floorplan-confirm/index.ts");
+const floorplanConfirmStyle = readText("miniprogram/pkg-design/floorplan-confirm/index.wxss");
+const floorplanConfirmConfig = readText("miniprogram/pkg-design/floorplan-confirm/index.json");
+const planViewer2dScript = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.ts");
+const planViewer2dMarkup = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxml");
+const planViewer2dStyle = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxss");
+const structureViewer3dScript = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.ts");
+const structureViewer3dMarkup = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.wxml");
+const structureViewer3dStyle = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.wxss");
+const floorplanGestureLib = readText("miniprogram/pkg-design/lib/floorplan/gesture.ts");
+const floorplanParseLib = readText("miniprogram/pkg-design/lib/floorplan/parse.ts");
+const floorplanPlanViewLib = readText("miniprogram/pkg-design/lib/floorplan/plan-view.ts");
+const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/three-scene.ts");
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
@@ -572,7 +625,7 @@ for (const snippet of [
     failures.push(`小程序 API 存储缺少布局确认链路: ${snippet}`);
   }
 }
-for (const snippet of ["saveSelectedStyleTemplate", "/pages/layout-confirm/index"]) {
+for (const snippet of ["saveSelectedStyleTemplate", "/pkg-design/layout-confirm/index"]) {
   if (!styleSelectScript.includes(snippet)) {
     failures.push(`风格选择页必须保存风格并进入布局确认页: ${snippet}`);
   }
@@ -580,7 +633,7 @@ for (const snippet of ["saveSelectedStyleTemplate", "/pages/layout-confirm/index
 if (styleSelectScript.includes("createRenderJob")) {
   failures.push("风格选择页不应直接创建渲染任务，应先进入户型布局确认页");
 }
-const layoutConfirmScriptPath = "miniprogram/pages/layout-confirm/index.ts";
+const layoutConfirmScriptPath = "miniprogram/pkg-design/layout-confirm/index.ts";
 if (existsSync(join(root, layoutConfirmScriptPath))) {
   const layoutConfirmScript = readText(layoutConfirmScriptPath);
   for (const snippet of [
@@ -588,7 +641,7 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
     "getStructureSnapshot",
     "getSelectedStyleTemplate",
     "getSelectedRoomNameOverrides",
-    "/pages/render-space/index?snapshotId=",
+    "/pkg-design/render-space/index?snapshotId=",
   ]) {
     if (!layoutConfirmScript.includes(snippet)) {
       failures.push(`户型布局确认页应携参进入逐空间效果页: ${snippet}`);
@@ -604,12 +657,12 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
     failures.push("户型布局确认页不得按 plan_id 重新创建原始快照覆盖墙体编辑结果");
   }
 }
-const renderSpaceScriptPath = "miniprogram/pages/render-space/index.ts";
+const renderSpaceScriptPath = "miniprogram/pkg-design/render-space/index.ts";
 if (existsSync(join(root, renderSpaceScriptPath))) {
   const renderSpaceScript = readText(renderSpaceScriptPath);
-  const renderSpaceMarkup = readText("miniprogram/pages/render-space/index.wxml");
-  const renderSpaceStyles = readText("miniprogram/pages/render-space/index.wxss");
-  const renderSpaceConfig = readText("miniprogram/pages/render-space/index.json");
+  const renderSpaceMarkup = readText("miniprogram/pkg-design/render-space/index.wxml");
+  const renderSpaceStyles = readText("miniprogram/pkg-design/render-space/index.wxss");
+  const renderSpaceConfig = readText("miniprogram/pkg-design/render-space/index.json");
   // 用户当前完整相机必须随 room_cameras 提交渲染。
   for (const snippet of [
     "buildSpaceCores",
@@ -623,6 +676,8 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "snapshotView",
     "waitFurnitureSettled",
     "toThreeFurnitureItems",
+    "furnitureLoading",
+    "handleFurnitureSettled",
   ]) {
     if (!renderSpaceScript.includes(snippet)) {
       failures.push(`逐空间效果页缺少机位选择渲染链路: ${snippet}`);
@@ -638,6 +693,10 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "thumbnailBatchActive",
     "item.defaultThumbnailUrl",
     "{{renderButtonText}}",
+    'defer-placeholders="{{true}}"',
+    "stage-model-loading",
+    "加载 3D 模型",
+    'bind:furnituresettled="handleFurnitureSettled"',
   ]) {
     if (!renderSpaceMarkup.includes(snippet)) {
       failures.push(`逐空间效果页缺少 3D 机位预览 UI: ${snippet}`);
@@ -880,8 +939,8 @@ for (const snippet of ["rotationBaseX", "rotationBaseY", "deltaY"]) {
   }
 }
 for (const [viewerFile, viewerMarkup] of [
-  ["miniprogram/components/plan-viewer-2d/index.wxml", planViewer2dMarkup],
-  ["miniprogram/components/structure-viewer-3d/index.wxml", structureViewer3dMarkup],
+  ["miniprogram/pkg-design/components/plan-viewer-2d/index.wxml", planViewer2dMarkup],
+  ["miniprogram/pkg-design/components/structure-viewer-3d/index.wxml", structureViewer3dMarkup],
 ]) {
   for (const snippet of [
     'bindtouchstart="handleViewportTouchStart"',
@@ -1048,7 +1107,7 @@ const renderWaitStyleBlocks = [
   {
     selector: ".wait-page",
     snippets: [
-      "padding: 70rpx 0 calc(190rpx + env(safe-area-inset-bottom));",
+      "padding: 70rpx 0 calc(66rpx + env(safe-area-inset-bottom));",
       "background: radial-gradient(circle at 50% 18%, rgba(245, 232, 206, 0.82) 0%, rgba(251, 250, 247, 0) 43%), linear-gradient(180deg, #fbfaf7 0%, #f1f0e8 100%);",
     ],
   },
@@ -1057,7 +1116,7 @@ const renderWaitStyleBlocks = [
     snippets: [
       "font-family: \"Songti SC\", \"STSong\", serif;",
       "font-size: 46rpx;",
-      "color: #0c4b35;",
+      "color: #403C38;",
     ],
   },
   {

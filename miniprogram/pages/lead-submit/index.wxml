@@ -39,5 +39,4 @@
     <view wx:if="{{errorMessage}}" class="error-text">{{errorMessage}}</view>
     <view class="privacy-note">我们将严格保护您的隐私信息，仅用于提供设计服务</view>
   </view>
-  <bottom-tab active="home" />
-</view>
+  </view>

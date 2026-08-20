@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { toConfirmStructure } from "../miniprogram/lib/floorplan/plan-view";
-import { toThreeSceneData } from "../miniprogram/lib/floorplan/three-scene";
-import { resolveWallThicknessMm } from "../miniprogram/lib/floorplan/wall-thickness";
+import { toConfirmStructure } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
+import { toThreeSceneData } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
+import { resolveWallThicknessMm } from "../miniprogram/pkg-design/lib/floorplan/wall-thickness";
 
 function rectangle(x0: number, y0: number, x1: number, y1: number) {
   return {

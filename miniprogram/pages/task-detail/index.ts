@@ -110,7 +110,9 @@ Page({
   },
 
   handleBackToTasks() {
-    wx.reLaunch({ url: "/pages/task-list/index" });
+    wx.navigateBack({
+      fail: () => wx.reLaunch({ url: "/pages/task-list/index" }),
+    });
   },
 
   async loadJob() {

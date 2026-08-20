@@ -1,7 +1,7 @@
 .wait-page {
   position: relative;
   min-height: 100vh;
-  padding: 70rpx 0 calc(190rpx + env(safe-area-inset-bottom));
+  padding: 70rpx 0 calc(66rpx + env(safe-area-inset-bottom));
   overflow: hidden;
   background: radial-gradient(circle at 50% 18%, rgba(245, 232, 206, 0.82) 0%, rgba(251, 250, 247, 0) 43%), linear-gradient(180deg, #fbfaf7 0%, #f1f0e8 100%);
 }
@@ -31,7 +31,7 @@
 
 .wait-title {
   min-width: 0;
-  color: #0c4b35;
+  color: #403C38;
   font-family: "Songti SC", "STSong", serif;
   font-size: 46rpx;
   font-weight: 800;
@@ -120,8 +120,8 @@
   left: 21rpx;
   width: 52rpx;
   height: 52rpx;
-  border-top: 8rpx solid #0f5c45;
-  border-left: 8rpx solid #0f5c45;
+  border-top: 8rpx solid #D06E44;
+  border-left: 8rpx solid #D06E44;
   border-radius: 6rpx 0 0 0;
   transform: rotate(45deg);
 }
@@ -132,7 +132,7 @@
   bottom: 6rpx;
   left: 14rpx;
   height: 42rpx;
-  border: 8rpx solid #0f5c45;
+  border: 8rpx solid #D06E44;
   border-top: 0;
   border-radius: 0 0 8rpx 8rpx;
 }
@@ -143,7 +143,7 @@
   bottom: -8rpx;
   width: 20rpx;
   height: 28rpx;
-  border-left: 6rpx solid #0f5c45;
+  border-left: 6rpx solid #D06E44;
   border-radius: 4rpx;
 }
 
@@ -159,7 +159,7 @@
 }
 
 .status-title {
-  color: #0a4b34;
+  color: #403C38;
   font-family: "Songti SC", "STSong", serif;
   font-size: 52rpx;
   font-weight: 800;
@@ -264,7 +264,7 @@
 .stage-progress-fill {
   width: 18%;
   height: 100%;
-  background: linear-gradient(90deg, #0f5c45 0%, #2c7a61 100%);
+  background: #D06E44;
   border-radius: inherit;
 }
 
@@ -298,14 +298,14 @@
 }
 
 .stage-done .stage-node {
-  background: #0f5c45;
-  border-color: #0f5c45;
+  background: #D06E44;
+  border-color: #D06E44;
 }
 
 .stage-active .stage-node {
-  background: #0f5c45;
+  background: #D06E44;
   border: 10rpx solid rgba(15, 92, 69, 0.18);
-  box-shadow: inset 0 0 0 10rpx #0f5c45;
+  box-shadow: inset 0 0 0 10rpx #D06E44;
 }
 
 .stage-check {
@@ -344,7 +344,7 @@
 
 .stage-done .stage-step-label,
 .stage-active .stage-step-label {
-  color: #0f5c45;
+  color: #D06E44;
   font-weight: 700;
 }
 
@@ -377,7 +377,7 @@
   left: 28rpx;
   width: 42rpx;
   height: 48rpx;
-  border: 6rpx solid #0f5c45;
+  border: 6rpx solid #D06E44;
   border-radius: 8rpx;
 }
 
@@ -387,7 +387,7 @@
   left: 10rpx;
   width: 18rpx;
   height: 4rpx;
-  background: #0f5c45;
+  background: #D06E44;
   border-radius: 999rpx;
   content: "";
 }
@@ -399,7 +399,7 @@
   width: 38rpx;
   height: 26rpx;
   background: #f7f2e8;
-  border: 5rpx solid #0f5c45;
+  border: 5rpx solid #D06E44;
   border-radius: 8rpx;
 }
 
@@ -410,7 +410,7 @@
 
 .stage-summary {
   overflow: hidden;
-  color: #0c4b35;
+  color: #403C38;
   font-family: "Songti SC", "STSong", serif;
   font-size: 31rpx;
   font-weight: 800;
@@ -439,9 +439,9 @@
   margin: 46rpx auto 0;
   gap: 12rpx;
   background: rgba(255, 255, 255, 0.44);
-  border: 2rpx solid #0f5c45;
+  border: 2rpx solid #D06E44;
   border-radius: 999rpx;
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 29rpx;
   font-weight: 700;
   box-shadow: 0 12rpx 32rpx rgba(34, 44, 38, 0.06);

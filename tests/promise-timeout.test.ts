@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withTimeout } from "../miniprogram/lib/render-space";
+import { withTimeout } from "../miniprogram/pkg-design/lib/render-space";
 
 describe("render-space promise timeout", () => {
   it("returns a settled value before the deadline", async () => {

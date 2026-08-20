@@ -11,13 +11,13 @@
   width: 76rpx;
   height: 76rpx;
   margin: 0 auto 22rpx;
-  background: #0f5c45;
-  border: 8rpx solid #dceee6;
+  background: #D06E44;
+  border: 8rpx solid #FCECD8;
   border-radius: 50%;
 }
 
 .success-title {
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 34rpx;
   font-weight: 700;
 }
@@ -32,7 +32,7 @@
 .time-panel {
   margin-top: 26rpx;
   padding: 22rpx;
-  background: #f1f6ef;
+  background: #FCECD8;
   border-radius: 14rpx;
 }
 

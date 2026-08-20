@@ -5,19 +5,40 @@
     "pages/privacy-policy/index",
     "pages/phone-bind/index",
     "pages/plan-search/index",
-    "pages/floorplan-confirm/index",
     "pages/style-select/index",
-    "pages/layout-confirm/index",
     "pages/render-wait/index",
     "pages/render-result/index",
-    "pages/render-space/index",
     "pages/case-detail/index",
     "pages/task-list/index",
     "pages/task-detail/index",
     "pages/profile/index",
+    "pages/supply-chain/index",
+    "pages/smart-home/index",
+    "pages/product-detail/index",
     "pages/lead-submit/index",
     "pages/lead-success/index"
   ],
+  "subPackages": [
+    {
+      "root": "pkg-design",
+      "name": "design",
+      "pages": [
+        "floorplan-confirm/index",
+        "layout-confirm/index",
+        "render-space/index"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/plan-search/index": {
+      "network": "all",
+      "packages": ["design"]
+    },
+    "pages/style-select/index": {
+      "network": "all",
+      "packages": ["design"]
+    }
+  },
   "window": {
     "backgroundColor": "#F7F3EC",
     "navigationBarBackgroundColor": "#F7F3EC",

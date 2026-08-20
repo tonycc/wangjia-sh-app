@@ -1,0 +1,62 @@
+<view class="detail-page" wx:if="{{product}}">
+  <!-- 大图 -->
+  <view class="hero-img-wrap">
+    <image class="hero-img" src="{{product.image}}" mode="aspectFill" />
+    <view class="back-btn" style="top: {{statusBarHeight + 8}}px;" bindtap="handleBack">‹</view>
+    <view class="hero-tag">{{product.categoryTag}}</view>
+  </view>
+
+  <!-- 信息卡 -->
+  <view class="info-sheet">
+    <view class="price-row">
+      <view class="price-main">
+        <text class="price-symbol">¥</text>
+        <text class="price-num">{{product.price}}</text>
+        <text class="price-unit">{{product.priceUnit}}</text>
+      </view>
+      <view class="brand-pill">{{product.brand}}</view>
+    </view>
+    <view class="prod-name">{{product.name}}</view>
+    <view class="prod-spec">{{product.spec}}</view>
+
+    <!-- 卖点 -->
+    <view class="sec-head">
+      <view class="sec-bar"></view>
+      <view class="sec-label">产品亮点</view>
+    </view>
+    <view class="hl-item" wx:for="{{product.highlights}}" wx:key="*this">
+      <view class="hl-dot"></view>
+      <text class="hl-text">{{item}}</text>
+    </view>
+
+    <!-- 服务 -->
+    <view class="sec-head">
+      <view class="sec-bar"></view>
+      <view class="sec-label">服务保障</view>
+    </view>
+    <view class="svc-row">
+      <view class="svc-pill" wx:for="{{product.services}}" wx:key="*this">{{item}}</view>
+    </view>
+  </view>
+
+  <!-- 底部 CTA -->
+  <view class="cta-bar">
+    <view class="cta-price">
+      <text class="cta-price-symbol">¥</text>
+      <text class="cta-price-num">{{product.price}}</text>
+      <text class="cta-price-unit">{{product.priceUnit}}</text>
+    </view>
+    <view class="cta-btn" bindtap="handleConsult">咨询报价</view>
+  </view>
+</view>
+
+<view class="detail-empty" wx:else>
+  <view class="empty-text">未找到该产品</view>
+  <view class="empty-back" bindtap="handleBack">返回供应链</view>
+</view>
+
+<login-sheet
+  visible="{{showLoginSheet}}"
+  bind:close="handleLoginClose"
+  bind:success="handleLoginSuccess"
+/>

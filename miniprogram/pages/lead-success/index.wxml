@@ -15,5 +15,4 @@
   </view>
 
   <button class="forest-button" bindtap="handleBackHome">返回首页</button>
-  <bottom-tab active="home" />
-</view>
+  </view>

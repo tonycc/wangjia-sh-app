@@ -1,0 +1,7 @@
+{
+  "disableScroll": true,
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "structure-viewer-3d": "/pkg-design/components/structure-viewer-3d/index"
+  }
+}

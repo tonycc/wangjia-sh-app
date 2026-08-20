@@ -29,34 +29,40 @@ const expectedPages = [
   "pages/privacy-policy/index",
   "pages/phone-bind/index",
   "pages/plan-search/index",
-  "pages/floorplan-confirm/index",
   "pages/style-select/index",
-  "pages/layout-confirm/index",
   "pages/render-wait/index",
   "pages/render-result/index",
-  "pages/render-space/index",
   "pages/case-detail/index",
   "pages/task-list/index",
   "pages/task-detail/index",
   "pages/profile/index",
+  "pages/supply-chain/index",
+  "pages/smart-home/index",
+  "pages/product-detail/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
+  "pkg-design/floorplan-confirm/index",
+  "pkg-design/layout-confirm/index",
+  "pkg-design/render-space/index",
 ];
 const publicPages = [
   "pages/user-agreement/index",
   "pages/privacy-policy/index",
   "pages/phone-bind/index",
   "pages/profile/index",
+  "pages/supply-chain/index",
+  "pages/smart-home/index",
+  "pages/product-detail/index",
 ];
 const protectedPages = [
   "pages/home/index",
   "pages/plan-search/index",
-  "pages/floorplan-confirm/index",
   "pages/style-select/index",
-  "pages/layout-confirm/index",
+  "pkg-design/floorplan-confirm/index",
+  "pkg-design/layout-confirm/index",
   "pages/render-wait/index",
   "pages/render-result/index",
-  "pages/render-space/index",
+  "pkg-design/render-space/index",
   "pages/case-detail/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
@@ -73,29 +79,28 @@ const releaseChecklistPath = path.join(
   "docs",
   "wechat-miniapp-release-checklist.md",
 );
+// 仅 4 个 tab 落地页展示底部导航；流程页与任务页不再展示，避免跳出漏斗
 const bottomTabPages = [
   "pages/home/index",
+  "pages/supply-chain/index",
+  "pages/smart-home/index",
+  "pages/profile/index",
+];
+const noBottomTabPages = [
   "pages/plan-search/index",
-  "pages/floorplan-confirm/index",
+  "pkg-design/floorplan-confirm/index",
   "pages/style-select/index",
-  "pages/layout-confirm/index",
+  "pkg-design/layout-confirm/index",
   "pages/render-wait/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
   "pages/task-list/index",
   "pages/task-detail/index",
-  "pages/profile/index",
 ];
 const allowedTabIconExtensions = new Set([".png", ".jpg", ".jpeg"]);
 const bottomTabComponentPath = path.join(miniprogramRoot, "components/bottom-tab/index");
-const tabIconPaths = [
-  "assets/tabbar/home.png",
-  "assets/tabbar/home-active.png",
-  "assets/tabbar/tasks.png",
-  "assets/tabbar/tasks-active.png",
-  "assets/tabbar/profile.png",
-  "assets/tabbar/profile-active.png",
-];
+// bottom-tab 图标为组件内纯 CSS 线稿，不再依赖 PNG 资源
+const tabIconPaths = [];
 const maxMediaBytes = 200 * 1024;
 const mediaExtensions = new Set([
   ".aac",
@@ -110,7 +115,8 @@ const mediaExtensions = new Set([
   ".webp",
 ]);
 const productionPackageIgnores = [
-  { value: "pages/model-orient", type: "folder" },
+  { type: "suffix", value: ".map" },
+  { type: "folder", value: "miniprogram_npm/threejs-miniprogram" },
 ];
 
 function readText(filePath) {
@@ -177,6 +183,22 @@ for (const requiredIgnore of productionPackageIgnores) {
   }
 }
 
+if (projectConfig.setting?.uploadWithSourceMap) {
+  errors.push(
+    "project.config.json: 上传不得携带 sourceMap，threejs 等编译产物的 map 会超过微信单文件 2MB 限制（错误码 80051）",
+  );
+}
+const babelIgnore = projectConfig.setting?.babelSetting?.ignore ?? [];
+if (!babelIgnore.some((pattern) => String(pattern).includes("miniprogram_npm"))) {
+  errors.push(
+    "project.config.json: babelSetting.ignore 必须跳过 miniprogram_npm，避免二次转译 threejs 撑爆单文件体积",
+  );
+}
+const vendorThree = path.join(miniprogramRoot, "pkg-design/vendor/threejs-miniprogram.min.js");
+if (!existsSync(vendorThree)) {
+  errors.push("缺少 pkg-design/vendor/threejs-miniprogram.min.js，请运行 npm run prepare:wechat-npm");
+}
+
 // 微信小程序编译器会原样保留 CommonJS require 路径，不保证像 TypeScript/Node
 // 一样把目录导入补成 /index。目录省略写法会让页面脚本在 Page 注册前加载失败，
 // 最终只显示一个无任何内容的空白页。
@@ -192,7 +214,12 @@ for (const sourcePath of sourceFilesUnder(miniprogramRoot)) {
   }
 }
 
-const actualPages = appJson.pages ?? [];
+const actualPages = [
+  ...(appJson.pages ?? []),
+  ...(appJson.subPackages ?? []).flatMap((sub) =>
+    (sub.pages ?? []).map((page) => `${sub.root}/${page}`),
+  ),
+];
 if (actualPages.length !== expectedPages.length) {
   errors.push("app.json 页面数量与微信端发布清单不一致");
 }
@@ -210,6 +237,10 @@ for (const page of actualPages) {
   }
 }
 
+if (!Array.isArray(appJson.subPackages) || appJson.subPackages.length === 0) {
+  errors.push("app.json: 3D 与家具资源必须放入 subPackages，避免主包超过体验评分 1.5MB");
+}
+
 if (!Array.isArray(appJson.requiredPrivateInfos) ||
     !appJson.requiredPrivateInfos.includes("getFuzzyLocation")) {
   errors.push("app.json: 户型城市定位必须声明 requiredPrivateInfos.getFuzzyLocation");
@@ -219,7 +250,7 @@ if (!existsSync(releaseChecklistPath)) {
   errors.push("缺少微信端发布检查手册: docs/wechat-miniapp-release-checklist.md");
 }
 
-for (const page of appJson.pages ?? []) {
+for (const page of actualPages) {
   const pagePath = path.join(miniprogramRoot, page);
   const jsExists = existsSync(`${pagePath}.js`);
   const tsExists = existsSync(`${pagePath}.ts`);
@@ -340,12 +371,24 @@ for (const extension of [".json", ".ts", ".wxml", ".wxss"]) {
 for (const page of bottomTabPages) {
   const pageMarkupPath = path.join(miniprogramRoot, `${page}.wxml`);
   if (!existsSync(pageMarkupPath)) {
+    errors.push(`${page}.wxml: 缺少 tab 落地页文件`);
     continue;
   }
 
   const pageMarkup = readText(pageMarkupPath);
   if (!pageMarkup.includes("<bottom-tab")) {
     errors.push(`${page}.wxml: 缺少全页面底部导航组件`);
+  }
+}
+
+for (const page of noBottomTabPages) {
+  const pageMarkupPath = path.join(miniprogramRoot, `${page}.wxml`);
+  if (!existsSync(pageMarkupPath)) {
+    continue;
+  }
+
+  if (readText(pageMarkupPath).includes("<bottom-tab")) {
+    errors.push(`${page}.wxml: 不应保留底部导航组件（非 tab 落地页）`);
   }
 }
 

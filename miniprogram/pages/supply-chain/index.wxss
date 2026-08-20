@@ -1,0 +1,150 @@
+.supply-page {
+  min-height: 100vh;
+  background: #F7F3EC;
+  padding-left: 36rpx;
+  padding-right: 36rpx;
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
+.page-head {
+  padding: 12rpx 0 20rpx;
+}
+
+.page-title {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 44rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+  color: #534C40;
+}
+
+.page-sub {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #8A8074;
+}
+
+/* 一级分类 */
+.cat-scroll {
+  white-space: nowrap;
+  margin: 0 -36rpx;
+  padding: 4rpx 36rpx 20rpx;
+  box-sizing: border-box;
+}
+
+.cat-pill {
+  display: inline-block;
+  padding: 12rpx 26rpx;
+  margin-right: 16rpx;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E8DFD0;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #534C40;
+}
+
+.cat-pill-on {
+  background: #D06E44;
+  border-color: #D06E44;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* 分组 */
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12rpx 0 16rpx;
+}
+
+.group-name {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #534C40;
+}
+
+.group-more {
+  font-size: 22rpx;
+  color: #D06E44;
+  font-weight: 500;
+}
+
+/* 产品卡片 */
+.prod-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+  padding-bottom: 20rpx;
+}
+
+.prod-card {
+  background: #FFFFFF;
+  border-radius: 28rpx;
+  overflow: hidden;
+  box-shadow: 0 8rpx 20rpx -12rpx rgba(60, 42, 28, 0.25);
+}
+
+.prod-img {
+  position: relative;
+  height: 184rpx;
+  overflow: hidden;
+}
+
+.prod-img-pic {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.prod-cat-tag {
+  position: absolute;
+  top: 12rpx;
+  left: 12rpx;
+  padding: 4rpx 14rpx;
+  background: rgba(26, 18, 10, 0.5);
+  border-radius: 8rpx;
+  color: #FFFFFF;
+  font-size: 18rpx;
+  font-weight: 500;
+}
+
+.prod-body {
+  padding: 16rpx 20rpx 20rpx;
+}
+
+.prod-name {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #534C40;
+}
+
+.prod-spec {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #8A8074;
+}
+
+.prod-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 10rpx;
+}
+
+.prod-brand {
+  font-size: 20rpx;
+  color: #8A8074;
+}
+
+.prod-price {
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #D06E44;
+}
+
+.prod-price-unit {
+  font-size: 18rpx;
+  font-weight: 500;
+}

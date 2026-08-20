@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { UserCamera } from "../miniprogram/lib/floorplan/camera-navigation";
+import type { UserCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 import {
   CAMERA_STORAGE_PREFIX,
   cameraStorageScope,
@@ -8,7 +8,7 @@ import {
   selectedCameraForSpace,
   type SpaceCore,
   type StructureLayoutResult,
-} from "../miniprogram/lib/render-space";
+} from "../miniprogram/pkg-design/lib/render-space";
 
 const roomPolygon = [
   { x: 0, y: 0 },

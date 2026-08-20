@@ -8,7 +8,7 @@ import {
   roomNavigationStartCamera,
   sightlineStaysInsidePolygon,
   visibleBathroomFixtureKinds,
-} from "../miniprogram/lib/floorplan/camera-navigation";
+} from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 
 const room = [
   { x: 0, y: 0 },

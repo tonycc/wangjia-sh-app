@@ -14,7 +14,7 @@
 
 .detail-state {
   margin-top: 14rpx;
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 28rpx;
   font-weight: 700;
 }
@@ -68,7 +68,7 @@
 .scene-dot {
   width: 16rpx;
   height: 16rpx;
-  background: #0f5c45;
+  background: #D06E44;
   border-radius: 50%;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .scene-status {
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 23rpx;
   font-weight: 700;
 }

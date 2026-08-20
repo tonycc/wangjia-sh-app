@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { rayPolygonIntersection } from "../miniprogram/lib/floorplan/geometry";
-import type { Point2D } from "../miniprogram/lib/floorplan/geometry";
+import { rayPolygonIntersection } from "../miniprogram/pkg-design/lib/floorplan/geometry";
+import type { Point2D } from "../miniprogram/pkg-design/lib/floorplan/geometry";
 
 // 4000×3000mm 矩形,原点左下
 const RECT: Point2D[] = [

@@ -82,6 +82,8 @@ docker compose -f infra/docker/docker-compose.local.yml down
 - 开启不校验合法域名、web-view、TLS 版本以及 HTTPS 证书。
 - API 地址使用 `http://127.0.0.1:8001`（`miniprogram/config/env.ts` 的 develop 配置）。
 - 确认 `project.private.config.json` 只保留在本地，不提交（已被 `.gitignore` 忽略）。
+- 上传前执行 `npm run prepare:wechat-npm`。threejs、户型库与家具图标都在 `pkg-design` 分包，主包需小于 1.5MB，单文件需小于 2MB。
+- 图片须小于 200KB。threejs 已放到 `devDependencies`，不要用「构建 npm」把它打进主包；若本地仍有 `miniprogram_npm/threejs-miniprogram`，prepare 脚本会删掉。
 
 ## 5. 自动验证
 

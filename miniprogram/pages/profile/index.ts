@@ -1,5 +1,6 @@
 import {
   clearSession,
+  consumerLogout,
   getSession,
   getTodayQuota,
   listUserRenderJobs,
@@ -82,7 +83,7 @@ Page({
       return;
     }
 
-    wx.reLaunch({ url: "/pages/task-list/index" });
+    wx.navigateTo({ url: "/pages/task-list/index" });
   },
 
   handleGoFavorites() {
@@ -105,12 +106,21 @@ Page({
       confirmColor: "#D14B4B",
       success: (res) => {
         if (!res.confirm) return;
-        this.dashboardRequestId += 1;
-        clearSession();
-        this.refreshSessionView();
-        this.resetDashboard();
+        void this.confirmLogout();
       },
     });
+  },
+
+  async confirmLogout() {
+    this.dashboardRequestId += 1;
+    try {
+      await consumerLogout();
+    } catch {
+      // 网络失败或会话已失效时仍清本地，避免卡在已登出态
+    }
+    clearSession();
+    this.refreshSessionView();
+    this.resetDashboard();
   },
 
   refreshSessionView() {

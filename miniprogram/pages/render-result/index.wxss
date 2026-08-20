@@ -152,7 +152,7 @@
 
 .tag-toggle-on {
   background: #FBEEE8;
-  color: #C2603F;
+  color: #D06E44;
 }
 
 .ico-grid-sm {
@@ -167,9 +167,9 @@
   position: absolute;
   width: 7rpx;
   height: 7rpx;
-  background: #C2603F;
+  background: #D06E44;
   border-radius: 1rpx;
-  box-shadow: 11rpx 0 0 0 #C2603F;
+  box-shadow: 11rpx 0 0 0 #D06E44;
 }
 
 .ico-grid-sm::before {
@@ -250,7 +250,7 @@
 }
 
 .result-source-recent {
-  background: rgba(194, 96, 63, 0.92);
+  background: rgba(208, 110, 68, 0.92);
 }
 
 .room-title {
@@ -284,9 +284,9 @@
   gap: 8rpx;
   flex-shrink: 0;
   padding: 16rpx 24rpx;
-  background: linear-gradient(95deg, #C2603F, #A8442C);
+  background: #D06E44;
   border-radius: 30rpx;
-  box-shadow: 0 10rpx 22rpx -8rpx rgba(168, 68, 44, 0.6);
+  box-shadow: 0 10rpx 22rpx -8rpx rgba(208, 110, 68, 0.6);
 }
 
 .regen-ico {
@@ -345,7 +345,7 @@
 
 .strip-source {
   margin-top: -4rpx;
-  color: #C2603F;
+  color: #D06E44;
   font-size: 18rpx;
   font-weight: 600;
 }
@@ -363,8 +363,8 @@
 }
 
 .strip-thumb-on {
-  border-color: #C2603F;
-  box-shadow: 0 6rpx 16rpx -8rpx rgba(168, 68, 44, 0.6);
+  border-color: #D06E44;
+  box-shadow: 0 6rpx 16rpx -8rpx rgba(208, 110, 68, 0.6);
 }
 
 .strip-img {
@@ -387,11 +387,11 @@
 }
 
 .strip-label {
-  color: #857F76;
+  color: #A39484;
   font-size: 22rpx;
 }
 
 .strip-label-on {
-  color: #26221D;
+  color: #534C40;
   font-weight: 700;
 }

@@ -104,7 +104,7 @@
     </view>
   </view>
 
-  <bottom-tab active="profile" />
+  <bottom-tab />
   <login-sheet
     visible="{{showLoginSheet}}"
     bind:close="handleLoginClose"

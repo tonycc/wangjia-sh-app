@@ -46,7 +46,7 @@
   width: 92rpx;
   height: 92rpx;
   margin: 0 auto 18rpx;
-  background: linear-gradient(135deg, #C2603F, #A8442C);
+  background: #D06E44;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -58,14 +58,14 @@
 
 .brand-title {
   display: block;
-  color: #26221D;
+  color: #534C40;
   font-size: 34rpx;
   font-weight: 700;
   margin-bottom: 8rpx;
 }
 
 .brand-sub {
-  color: #857F76;
+  color: #A39484;
   font-size: 24rpx;
 }
 
@@ -79,7 +79,7 @@
 }
 
 .privacy-item {
-  color: #857F76;
+  color: #A39484;
   font-size: 22rpx;
   line-height: 1.8;
 }
@@ -93,7 +93,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(95deg, #C2603F, #A8442C);
+  background: #D06E44;
   border-radius: 48rpx;
   color: #FFFFFF;
   font-size: 30rpx;
@@ -134,8 +134,8 @@
 }
 
 .checkbox-on {
-  background: #C2603F;
-  border-color: #C2603F;
+  background: #D06E44;
+  border-color: #D06E44;
 }
 
 .check-mark {

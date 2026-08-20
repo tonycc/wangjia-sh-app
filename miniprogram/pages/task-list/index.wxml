@@ -51,7 +51,6 @@
   <button class="secondary-button" loading="{{loading}}" disabled="{{loading}}" bindtap="handleRefresh">
     刷新任务
   </button>
-  <bottom-tab active="designs" />
 
   <login-sheet
     visible="{{showLoginSheet}}"

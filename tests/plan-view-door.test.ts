@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toConfirmStructure } from "../miniprogram/lib/floorplan/plan-view";
+import { toConfirmStructure } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
 
 function rectangle(x0: number, y0: number, x1: number, y1: number) {
   return {

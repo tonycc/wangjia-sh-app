@@ -116,6 +116,6 @@ Page({
     }
 
     saveSelectedStyleTemplate(selectedStyle);
-    wx.navigateTo({ url: "/pages/layout-confirm/index" });
+    wx.navigateTo({ url: "/pkg-design/layout-confirm/index" });
   },
 });

@@ -5,7 +5,7 @@ import {
   toOpeningKind,
   toOpeningPoints,
   toOpeningVerticalRange,
-} from "../miniprogram/lib/floorplan/parse";
+} from "../miniprogram/pkg-design/lib/floorplan/parse";
 
 describe("酷家乐开口规范化消费", () => {
   it("优先使用后端规范化后的自身跨度、宿主墙和真实标高", () => {

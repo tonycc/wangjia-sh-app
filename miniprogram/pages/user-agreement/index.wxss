@@ -14,7 +14,7 @@
 }
 
 .agreement-title {
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 38rpx;
   font-weight: 700;
   line-height: 1.25;

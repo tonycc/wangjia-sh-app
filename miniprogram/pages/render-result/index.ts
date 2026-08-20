@@ -335,7 +335,7 @@ Page({
     }
     saveSelectedStyleTemplate(job.style_template);
     wx.navigateTo({
-      url: `/pages/render-space/index?snapshotId=${encodeURIComponent(structureSnapshotId)}`,
+      url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(structureSnapshotId)}`,
     });
   },
 

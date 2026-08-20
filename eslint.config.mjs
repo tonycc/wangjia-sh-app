@@ -7,7 +7,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default [
   {
-    ignores: ["node_modules", "dist", "miniprogram/miniprogram_npm"],
+    ignores: ["node_modules", "dist", "miniprogram/miniprogram_npm", "miniprogram/pkg-design/vendor/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

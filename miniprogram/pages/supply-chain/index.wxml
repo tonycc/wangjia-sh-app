@@ -1,0 +1,47 @@
+<view class="supply-page" style="padding-top: {{statusBarHeight}}px;">
+  <view class="page-head">
+    <view class="page-title">供应链</view>
+    <view class="page-sub">严选主材 · 品牌直供 · 报价透明</view>
+  </view>
+
+  <scroll-view class="cat-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+    <view
+      wx:for="{{categories}}"
+      wx:key="key"
+      class="cat-pill {{activeCategory === item.key ? 'cat-pill-on' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="handleCategoryTap"
+    >{{item.label}}</view>
+  </scroll-view>
+
+  <view class="group" wx:for="{{groups}}" wx:key="category" wx:for-item="group">
+    <view class="group-head">
+      <view class="group-name">{{group.label}}</view>
+      <view class="group-more">更多 ›</view>
+    </view>
+    <view class="prod-grid">
+      <view
+        class="prod-card"
+        wx:for="{{group.products}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="handleProductTap"
+      >
+        <view class="prod-img">
+          <image class="prod-img-pic" src="{{item.image}}" mode="aspectFill" lazy-load />
+          <view class="prod-cat-tag">{{item.categoryTag}}</view>
+        </view>
+        <view class="prod-body">
+          <view class="prod-name">{{item.name}}</view>
+          <view class="prod-spec">{{item.spec}}</view>
+          <view class="prod-row">
+            <text class="prod-brand">{{item.brand}}</text>
+            <text class="prod-price">¥{{item.price}}<text class="prod-price-unit">{{item.priceUnit}}</text></text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <bottom-tab />
+</view>

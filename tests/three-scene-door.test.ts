@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toThreeSceneData } from "../miniprogram/lib/floorplan/three-scene";
+import { toThreeSceneData } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
 
 function rectangle(x0: number, y0: number, x1: number, y1: number) {
   return {

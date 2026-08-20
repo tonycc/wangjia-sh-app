@@ -41,5 +41,4 @@
   <button class="forest-button start-button" disabled="{{!selectedStyleId}}" bindtap="handleConfirmStyle">
     下一步：查看户型布局
   </button>
-  <bottom-tab active="home" />
-</view>
+  </view>

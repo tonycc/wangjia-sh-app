@@ -116,5 +116,4 @@
   </view>
 
   <button class="forest-button next-button" disabled="{{!selectedPlanKey}}" bindtap="handleNext">下一步</button>
-  <bottom-tab active="home" />
-</view>
+  </view>

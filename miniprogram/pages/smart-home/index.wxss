@@ -1,0 +1,486 @@
+.smart-page {
+  min-height: 100vh;
+  background: #F7F3EC;
+  padding-left: 36rpx;
+  padding-right: 36rpx;
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12rpx 0 20rpx;
+}
+
+.page-title {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 44rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+  color: #534C40;
+}
+
+.head-status {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #8A8074;
+}
+
+.head-status::before {
+  content: '';
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #B3AA9D;
+}
+
+.head-status-online {
+  color: #2F7D4F;
+}
+
+.head-status-online::before {
+  background: #2F7D4F;
+}
+
+/* 全屋状态横幅 */
+.home-banner {
+  border-radius: 32rpx;
+  padding: 28rpx 32rpx;
+  background: linear-gradient(120deg, #2E3A45, #4E6373);
+  color: #FFFFFF;
+  box-shadow: 0 14rpx 28rpx -16rpx rgba(30, 42, 54, 0.5);
+}
+
+.hb-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.hb-name {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+.hb-env {
+  display: flex;
+  gap: 24rpx;
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.hb-metrics {
+  display: flex;
+  margin-top: 24rpx;
+}
+
+.hb-metric {
+  flex: 1;
+  text-align: center;
+}
+
+.hb-metric + .hb-metric {
+  border-left: 1rpx solid rgba(255, 255, 255, 0.18);
+}
+
+.hb-val {
+  font-size: 34rpx;
+  font-weight: 800;
+}
+
+.hb-unit {
+  font-size: 20rpx;
+  font-weight: 500;
+}
+
+.hb-key {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* 快捷场景 */
+.scene-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 24rpx 0;
+}
+
+.scene-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.scene-ico {
+  position: relative;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 30rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E8DFD0;
+  color: #534C40;
+}
+
+.scene-item-on .scene-ico {
+  background: #FCECD8;
+  color: #D06E44;
+  border-color: #E3C4B6;
+}
+
+.scene-label {
+  font-size: 21rpx;
+  font-weight: 600;
+  color: #534C40;
+}
+
+/* 场景图标（纯 CSS） */
+.scene-ico-home::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 24rpx;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 18rpx solid transparent;
+  border-right: 18rpx solid transparent;
+  border-bottom: 14rpx solid currentColor;
+}
+
+.scene-ico-home::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 22rpx;
+  transform: translateX(-50%);
+  width: 24rpx;
+  height: 18rpx;
+  border: 3rpx solid currentColor;
+  border-top: none;
+}
+
+.scene-ico-shield::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 26rpx;
+  height: 32rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 13rpx 13rpx 16rpx 16rpx;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+  background: transparent;
+}
+
+.scene-ico-movie::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 26rpx;
+  transform: translateX(-50%);
+  width: 38rpx;
+  height: 26rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 6rpx;
+}
+
+.scene-ico-movie::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 24rpx;
+  transform: translateX(-50%);
+  width: 20rpx;
+  height: 3rpx;
+  background: currentColor;
+  border-radius: 2rpx;
+}
+
+.scene-ico-sleep::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 50%;
+  box-shadow: -8rpx 4rpx 0 0 currentColor;
+}
+
+/* 房间分组 */
+.room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 0 16rpx;
+}
+
+.room-name {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #534C40;
+}
+
+.room-name::before {
+  content: '';
+  width: 8rpx;
+  height: 28rpx;
+  background: #D06E44;
+  border-radius: 4rpx;
+}
+
+.room-count {
+  font-size: 21rpx;
+  color: #8A8074;
+}
+
+/* 设备卡片 */
+.dev-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+  padding-bottom: 24rpx;
+}
+
+.dev-card {
+  background: #FFFFFF;
+  border-radius: 28rpx;
+  padding: 22rpx 24rpx;
+  box-shadow: 0 8rpx 20rpx -12rpx rgba(60, 42, 28, 0.25);
+}
+
+.dev-card-off {
+  opacity: 0.62;
+}
+
+.dev-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.dev-ico {
+  position: relative;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 22rpx;
+  background: #FCECD8;
+  color: #D06E44;
+}
+
+.dev-card-off .dev-ico {
+  background: #F1EDE5;
+  color: #A79D90;
+}
+
+/* 设备图标 */
+.dev-ico-light::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 18rpx;
+  transform: translateX(-50%);
+  width: 22rpx;
+  height: 22rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+}
+
+.dev-ico-light::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 16rpx;
+  transform: translateX(-50%);
+  width: 12rpx;
+  height: 8rpx;
+  background: currentColor;
+  border-radius: 2rpx;
+}
+
+.dev-ico-curtain::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 16rpx;
+  transform: translateX(-50%);
+  width: 34rpx;
+  height: 3rpx;
+  background: currentColor;
+  border-radius: 2rpx;
+}
+
+.dev-ico-curtain::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 21rpx;
+  transform: translateX(-50%);
+  width: 26rpx;
+  height: 30rpx;
+  border-left: 3rpx solid currentColor;
+  border-right: 3rpx solid currentColor;
+}
+
+.dev-ico-ac::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 32rpx;
+  height: 20rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 6rpx;
+}
+
+.dev-ico-ac::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 12rpx;
+  transform: translateX(-50%);
+  width: 20rpx;
+  height: 8rpx;
+  border-left: 3rpx solid currentColor;
+  border-right: 3rpx solid currentColor;
+  border-bottom: 3rpx solid currentColor;
+  border-radius: 0 0 8rpx 8rpx;
+}
+
+.dev-ico-humidifier::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 16rpx;
+  transform: translateX(-50%);
+  width: 22rpx;
+  height: 30rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 10rpx;
+}
+
+.dev-ico-humidifier::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 20rpx;
+  transform: translateX(-50%);
+  width: 12rpx;
+  height: 3rpx;
+  background: currentColor;
+  border-radius: 2rpx;
+}
+
+.dev-ico-sensor::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28rpx;
+  height: 32rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 14rpx 14rpx 18rpx 18rpx;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+}
+
+/* 开关 */
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 68rpx;
+  height: 40rpx;
+  border-radius: 999rpx;
+  background: #E2DCCD;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4rpx;
+  left: 4rpx;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.2);
+}
+
+.switch-on {
+  background: #D06E44;
+}
+
+.switch-on::after {
+  left: 32rpx;
+}
+
+.dev-name {
+  margin-top: 16rpx;
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #534C40;
+}
+
+.dev-state {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #8A8074;
+}
+
+.dev-state-on {
+  color: #2F7D4F;
+}
+
+/* 调光滑块 */
+.dimmer {
+  margin-top: 16rpx;
+}
+
+.dimmer-track {
+  position: relative;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: #EEE8DC;
+}
+
+.dimmer-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4rpx;
+  background: #D06E44;
+}
+
+.dimmer-fill::after {
+  content: '';
+  position: absolute;
+  right: -10rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4rpx solid #D06E44;
+  box-sizing: border-box;
+}
+
+.dimmer-val {
+  margin-top: 10rpx;
+  font-size: 19rpx;
+  color: #8A8074;
+}

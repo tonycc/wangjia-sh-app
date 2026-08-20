@@ -26,9 +26,9 @@
 }
 
 .filter-tab-active {
-  background: #edf7f2;
-  border-color: #0f5c45;
-  color: #0f5c45;
+  background: #FCECD8;
+  border-color: #D06E44;
+  color: #D06E44;
 }
 
 .task-list {
@@ -89,8 +89,8 @@
 }
 
 .status-running {
-  background: #edf7f2;
-  color: #0f5c45;
+  background: #FCECD8;
+  color: #D06E44;
 }
 
 .status-done {
@@ -114,7 +114,7 @@
 
 .task-action {
   grid-column: 2 / 3;
-  color: #0f5c45;
+  color: #D06E44;
   font-size: 23rpx;
   font-weight: 700;
   text-align: right;

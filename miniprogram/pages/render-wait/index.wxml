@@ -100,5 +100,4 @@
     <text class="refresh-icon">↻</text>
     <text>立即刷新</text>
   </button>
-  <bottom-tab active="home" />
-</view>
+  </view>

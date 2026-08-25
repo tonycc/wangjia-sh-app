@@ -12,30 +12,35 @@ type StyleView = StyleTemplate & {
   imageUrl: string;
 };
 
-const STYLE_PRESENTATION: Record<string, Omit<StyleView, keyof StyleTemplate>> = {
+const STYLE_PRESENTATION: Record<string, { badge: string; fallbackImageUrl: string }> = {
   light_luxury: {
     badge: "",
-    imageUrl: "/assets/images/interior-urban.jpg",
+    fallbackImageUrl: "/assets/images/interior-urban.jpg",
   },
   modern_minimal: {
     badge: "推荐",
-    imageUrl: "/assets/images/interior-modern.jpg",
+    fallbackImageUrl: "/assets/images/interior-modern.jpg",
   },
   warm_wood: {
     badge: "",
-    imageUrl: "/assets/images/interior-natural.jpg",
+    fallbackImageUrl: "/assets/images/interior-natural.jpg",
   },
 };
 
 function toStyleView(style: StyleTemplate): StyleView {
   const presentation = STYLE_PRESENTATION[style.code] ?? {
     badge: "",
-    imageUrl: "/assets/images/interior-modern.jpg",
+    fallbackImageUrl: "/assets/images/interior-modern.jpg",
   };
+  const coverUrl = style.cover_image_url?.startsWith("http")
+    ? style.cover_image_url
+    : null;
 
   return {
     ...style,
-    ...presentation,
+    badge: presentation.badge,
+    // 全局封面优先；缺封面时回退本地示意图
+    imageUrl: coverUrl ?? presentation.fallbackImageUrl,
   };
 }
 
@@ -77,12 +82,13 @@ Page({
 
     try {
       const [styles, quota] = await Promise.all([listStyleTemplates(), getTodayQuota()]);
-      const enabledStyles = styles.filter((style) => style.enabled).map(toStyleView);
+      // 公开列表仅返回可展示风格，无需再按 enabled 过滤
+      const styleViews = styles.map(toStyleView);
 
       this.setData({
         quota,
-        selectedStyleId: enabledStyles[0]?.id ?? "",
-        styles: enabledStyles,
+        selectedStyleId: styleViews[0]?.id ?? "",
+        styles: styleViews,
       });
     } catch (error) {
       this.setData({

@@ -32,11 +32,16 @@ export type WallEditOperation = MoveWallOperation | DeleteWallOperation;
 export type WallEditCapabilitiesResponse = components["schemas"]["WallEditCapabilitiesResponse"];
 export type ApplyWallEditsRequest = components["schemas"]["ApplyWallEditsRequest"];
 export type ApplyWallEditsResponse = components["schemas"]["ApplyWallEditsResponse"];
-export type StyleTemplate = components["schemas"]["StyleTemplate"];
+/** C 端风格模板（公开契约，不含 prompt/enabled）。 */
+export type StyleTemplate = components["schemas"]["PublicStyleTemplate"];
 export type RenderJob = components["schemas"]["RenderJob"];
 export type RenderJobListItem = components["schemas"]["RenderJobListItem"];
 export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
+export type PrepareRenderRequest = components["schemas"]["PrepareRenderRequest"];
+export type PrepareRenderResponse = components["schemas"]["PrepareRenderResponse"];
+export type CreateRenderJobRequest =
+  paths["/api/v1/render-jobs"]["post"]["requestBody"]["content"]["application/json"];
 
 export interface SelectedRoomNameOverride {
   name: string;
@@ -65,10 +70,10 @@ type StyleTemplatesResponse =
   paths["/api/v1/style-templates"]["get"]["responses"][200]["content"]["application/json"];
 type CreateFloorplanSnapshotResponse =
   paths["/api/v1/floorplans/{plan_id}/snapshots"]["post"]["responses"][200]["content"]["application/json"];
-type CreateRenderJobRequest =
-  paths["/api/v1/render-jobs"]["post"]["requestBody"]["content"]["application/json"];
 type CreateRenderJobResponse =
   paths["/api/v1/render-jobs"]["post"]["responses"][201]["content"]["application/json"];
+type PrepareRenderBindingsResponse =
+  paths["/api/v1/structure-snapshots/{snapshot_id}/render-bindings/prepare"]["post"]["responses"][201]["content"]["application/json"];
 type GetRenderJobResponse =
   paths["/api/v1/render-jobs/{job_id}"]["get"]["responses"][200]["content"]["application/json"];
 type ListUserRenderJobsResponse =
@@ -244,12 +249,16 @@ export function getErrorMessage(error: unknown, fallback = "操作失败"): stri
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function getWallEditErrorCode(error: unknown): string | null {
+export function getApiErrorCode(error: unknown): string | null {
   if (!(error instanceof ApiError) || typeof error.detail !== "object" || error.detail === null) {
     return null;
   }
   const code = (error.detail as { code?: unknown }).code;
   return typeof code === "string" && code ? code : null;
+}
+
+export function getWallEditErrorCode(error: unknown): string | null {
+  return getApiErrorCode(error);
 }
 
 export function createIdempotencyKey(scope: string): string {
@@ -612,6 +621,19 @@ export function listStyleTemplates(): Promise<StyleTemplatesResponse> {
   return request<StyleTemplatesResponse>({
     method: "GET",
     path: "/api/v1/style-templates",
+  });
+}
+
+/** 渲染绑定 prepare：签发短期 binding_preparation_token，不建任务、不扣额度。 */
+export function prepareRenderBindings(
+  snapshotId: string,
+  body: PrepareRenderRequest,
+): Promise<PrepareRenderBindingsResponse> {
+  return request<PrepareRenderBindingsResponse>({
+    auth: true,
+    body,
+    method: "POST",
+    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/render-bindings/prepare`,
   });
 }
 

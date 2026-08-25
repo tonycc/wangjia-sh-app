@@ -11,6 +11,7 @@ import type {
 import {
   createIdempotencyKey,
   createRenderJob,
+  getApiErrorCode,
   getErrorMessage,
   getRenderJob,
   getSelectedPlan,
@@ -21,10 +22,12 @@ import {
   getTodayQuota,
   listUserRenderJobs,
   postRoomPreviewArtifact,
+  prepareRenderBindings,
   putScenePreviewArtifact,
   reverseRenderJobQuota,
   retryRenderScene,
 } from "../../services/api";
+import { createRenderJobWithPreparedBindings } from "../lib/render-space/prepare-create";
 import { env } from "../../config/env";
 import {
   isRenderJobFailed,
@@ -981,26 +984,45 @@ Page({
         }
       }
 
-      const job = await createRenderJob(
+      // 0.7.0：必须先 prepare 再带 binding_preparation_token 建单
+      const job = await createRenderJobWithPreparedBindings(
         {
-          plan_id: plan.plan_id,
-          style_template_id: style.id,
-          structure_snapshot_id: this.data.snapshotId,
-          structure_room_ids: [roomId],
-          room_name_overrides: getSelectedRoomNameOverrides(),
-          // 所见即所得:当前安全机位必须显式提交，禁止退回不含家具约束的默认构图。
-          room_cameras: [{
-            room_id: roomId,
-            eye_x_mm: camera.eyeXMm,
-            eye_y_mm: camera.eyeYMm,
-            target_x_mm: camera.targetXMm,
-            target_y_mm: camera.targetYMm,
-            eye_height_mm: USER_CAMERA_EYE_HEIGHT_MM,
-            target_height_mm: USER_CAMERA_TARGET_HEIGHT_MM,
-            fov_horizontal_deg: camera.fovHorizontalDeg,
-          }],
+          snapshotId: this.data.snapshotId,
+          styleTemplateId: style.id,
+          structureRoomIds: [roomId],
+          createBody: {
+            plan_id: plan.plan_id,
+            style_template_id: style.id,
+            structure_snapshot_id: this.data.snapshotId,
+            structure_room_ids: [roomId],
+            room_name_overrides: getSelectedRoomNameOverrides(),
+            // 所见即所得:当前安全机位必须显式提交，禁止退回不含家具约束的默认构图。
+            room_cameras: [{
+              room_id: roomId,
+              eye_x_mm: camera.eyeXMm,
+              eye_y_mm: camera.eyeYMm,
+              target_x_mm: camera.targetXMm,
+              target_y_mm: camera.targetYMm,
+              eye_height_mm: USER_CAMERA_EYE_HEIGHT_MM,
+              target_height_mm: USER_CAMERA_TARGET_HEIGHT_MM,
+              fov_horizontal_deg: camera.fovHorizontalDeg,
+            }],
+          },
         },
-        { idempotencyKey: createIdempotencyKey(`render-space-${roomId}-${Date.now()}`) },
+        {
+          prepare: prepareRenderBindings,
+          create: createRenderJob,
+          getErrorCode: getApiErrorCode,
+          nextIdempotencyKey: () => createIdempotencyKey(`render-space-${roomId}`),
+          onRetry: (reason) => {
+            wx.showToast({
+              title: reason === "prepare_context_changed"
+                ? "布局有更新，正在重新准备"
+                : "绑定已失效，正在重新准备",
+              icon: "none",
+            });
+          },
+        },
       );
       const scene = (job.scenes ?? []).find((item) => item.structure_room_id === roomId);
       this.updateSpace(roomId, {

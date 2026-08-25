@@ -333,7 +333,17 @@ Page({
     if (job.structure_snapshot) {
       saveSelectedStructureSnapshot(snapshot.source_plan_id, job.structure_snapshot);
     }
-    saveSelectedStyleTemplate(job.style_template);
+    if (job.style_template) {
+      // 任务详情里的 StyleTemplate 含内部字段；本地只保留 C 端公开子集
+      saveSelectedStyleTemplate({
+        id: job.style_template.id,
+        code: job.style_template.code,
+        name: job.style_template.name,
+        description: job.style_template.description,
+        cover_image_url: job.style_template.cover_image_url,
+        cover_content_hash: job.style_template.cover_content_hash,
+      });
+    }
     wx.navigateTo({
       url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(structureSnapshotId)}`,
     });

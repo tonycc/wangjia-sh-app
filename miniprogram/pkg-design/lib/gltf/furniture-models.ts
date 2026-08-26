@@ -28,8 +28,9 @@ export function furnitureModelYawDeg(
 }
 
 /**
- * 将 canonical 局部尺寸（+X=面宽、+Y=高、+Z=进深）贴到布局 footprint。
- * 必须分轴缩放：若用 max(宽,深)/max(sx,sz) 均匀放大，进深偏大的沙发会穿墙。
+ * 将 canonical 局部尺寸（+X=面宽、+Y=高、+Z=进深）等比内接到布局包围盒。
+ * 服务端已把绑定 GLB 的真实三轴比例纳入尺寸和碰撞求解，因此三轴使用同一个最小
+ * 倍率即可同时保留模型比例并守住求解边界。
  */
 export function furnitureFitScale(
   modelSize: { x: number; y: number; z: number },
@@ -37,11 +38,12 @@ export function furnitureFitScale(
   worldScale: number,
 ): { x: number; y: number; z: number } {
   const eps = 1e-4;
-  return {
-    x: (item.widthMm * worldScale) / Math.max(modelSize.x, eps),
-    y: (item.heightMm * worldScale) / Math.max(modelSize.y, eps),
-    z: (item.depthMm * worldScale) / Math.max(modelSize.z, eps),
-  };
+  const uniformScale = Math.min(
+    item.widthMm * worldScale / Math.max(modelSize.x, eps),
+    item.heightMm * worldScale / Math.max(modelSize.y, eps),
+    item.depthMm * worldScale / Math.max(modelSize.z, eps),
+  );
+  return { x: uniformScale, y: uniformScale, z: uniformScale };
 }
 
 /** 仅当 item 带服务端 modelUrl 时可加载；否则 null（不渲染）。 */
@@ -94,6 +96,21 @@ function hasVisibleMaterial(object: ThreeObject): boolean {
   return materials.some((item) => item.visible !== false && item.opacity !== 0);
 }
 
+function meshOnlyBounds(THREE: ThreeNamespace, node: ThreeObject): ThreeBox3 {
+  // Three r108 的 Box3.setFromObject 会递归所有子节点，且不判断 visible。测量单个
+  // 已筛选网格时临时隔离 descendants，避免隐藏碰撞体再次从父网格路径混入 bbox。
+  const children = node.children;
+  if (!children || children.length === 0) {
+    return new THREE.Box3().setFromObject(node);
+  }
+  node.children = [];
+  try {
+    return new THREE.Box3().setFromObject(node);
+  } finally {
+    node.children = children;
+  }
+}
+
 /**
  * 仅测量最终会被用户看到的网格。
  *
@@ -116,7 +133,7 @@ export function visibleFurnitureBounds(
     ) {
       return;
     }
-    const nodeBounds = new THREE.Box3().setFromObject(node);
+    const nodeBounds = meshOnlyBounds(THREE, node);
     const nodeSize = nodeBounds.getSize(new THREE.Vector3());
     if (
       !Number.isFinite(nodeSize.x)
@@ -137,7 +154,7 @@ export function visibleFurnitureBounds(
 }
 
 // 摆位:贴合布局 footprint 后按 orientation 放置。
-// 顺序：canonical 分轴缩放 → 贴地居中 → default_orientation → 布局 yaw。
+// 顺序：default_orientation → canonical 等比缩放 → 贴地居中 → 布局 yaw。
 export function placeFurnitureModel(
   THREE: ThreeNamespace,
   modelGroup: ThreeObject,
@@ -149,9 +166,13 @@ export function placeFurnitureModel(
 
   const inner = new THREE.Group();
   inner.add(modelGroup);
+  // 先应用资产朝向校正再量宽深；否则 90° 资产会把长边当进深，等比内接后异常缩小。
+  if (offsetDeg) {
+    inner.rotation.set(0, (offsetDeg * Math.PI) / 180, 0);
+  }
   inner.updateMatrixWorld(true);
 
-  // 先在 identity 下量尺寸：+X=面宽、+Z=进深，再分轴贴合 footprint，避免均匀缩放穿墙。
+  // 在校正后的 canonical 朝向下量尺寸，再等比内接服务端求解的三维包围盒。
   const rawSize = visibleFurnitureBounds(THREE, inner).getSize(new THREE.Vector3());
   const fit = furnitureFitScale(rawSize, item, worldScale);
   inner.scale.set(fit.x, fit.y, fit.z);
@@ -160,11 +181,6 @@ export function placeFurnitureModel(
   const fittedBox = visibleFurnitureBounds(THREE, inner);
   const center = fittedBox.getCenter(new THREE.Vector3());
   inner.position.set(-center.x, -fittedBox.min.y, -center.z);
-
-  // default_orientation_deg：资产相对 canonical +Z 的附加偏移，贴合后再转，足迹中心不漂。
-  if (offsetDeg) {
-    inner.rotation.set(0, (offsetDeg * Math.PI) / 180, 0);
-  }
 
   const outer = new THREE.Group();
   outer.add(inner);

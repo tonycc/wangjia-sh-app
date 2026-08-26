@@ -10,6 +10,7 @@ declare module "threejs-miniprogram" {
   export type ThreeObject = {
     add(object: ThreeObject): void;
     castShadow?: boolean;
+    children?: ThreeObject[];
     clone(): ThreeObject;
     geometry?: ThreeGeometry;
     isMesh?: boolean;

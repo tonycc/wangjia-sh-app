@@ -28,21 +28,19 @@ describe("furnitureModelYawDeg", () => {
 });
 
 describe("furnitureFitScale", () => {
-  it("分轴贴合：进深偏大的模型不会被 max 边均匀放大而穿墙", () => {
-    // 布局足迹 2000×900；模型 bbox 宽 2、深 1.2（比足迹更深）
+  it("等比内接服务端按真实模型比例求解的三维包围盒", () => {
+    // 三轴目标均来自同一个 0.75 倍率，客户端不再二次推测模型比例。
     const fit = furnitureFitScale(
-      { x: 2, y: 1, z: 1.2 },
-      { widthMm: 2000, depthMm: 900, heightMm: 800 },
+      { x: 2, y: 3, z: 1.2 },
+      { widthMm: 1500, depthMm: 900, heightMm: 2250 },
       0.001,
     );
-    expect(fit.x).toBeCloseTo(1, 6); // 2000*0.001/2
-    expect(fit.z).toBeCloseTo(0.75, 6); // 900*0.001/1.2 —— 比均匀 max 缩放更小
-    expect(fit.y).toBeCloseTo(0.8, 6);
-
-    // 旧算法 max/max 会得到 ratio=1，进深变成 1.2 > 0.9 穿墙
-    const legacyUniform = (2000 * 0.001) / 2;
-    expect(1.2 * legacyUniform).toBeGreaterThan(900 * 0.001);
-    expect(1.2 * fit.z).toBeCloseTo(900 * 0.001, 6);
+    expect(fit.x).toBeCloseTo(0.75, 6);
+    expect(fit.y).toBe(fit.x);
+    expect(fit.z).toBe(fit.x);
+    expect(2 * fit.x).toBeLessThanOrEqual(1.5);
+    expect(1.2 * fit.z).toBeLessThanOrEqual(0.9);
+    expect(3 * fit.y).toBeLessThanOrEqual(2.25);
   });
 });
 
@@ -83,8 +81,20 @@ describe("visibleFurnitureBounds", () => {
       }
 
       setFromObject(object: FakeNode): FakeBox {
-        this.min.set(...object.bounds.min);
-        this.max.set(...object.bounds.max);
+        const expand = (current: FakeNode): void => {
+          this.min.set(
+            Math.min(this.min.x, current.bounds.min[0]),
+            Math.min(this.min.y, current.bounds.min[1]),
+            Math.min(this.min.z, current.bounds.min[2]),
+          );
+          this.max.set(
+            Math.max(this.max.x, current.bounds.max[0]),
+            Math.max(this.max.y, current.bounds.max[1]),
+            Math.max(this.max.z, current.bounds.max[2]),
+          );
+          current.children.forEach(expand);
+        };
+        expand(object);
         return this;
       }
 
@@ -126,6 +136,12 @@ describe("visibleFurnitureBounds", () => {
       { min: [0, 0, 0], max: [2, 1, 1] },
       { geometry: {}, isMesh: true },
     );
+    const nestedHiddenHelper = node(
+      { min: [-200, -200, -200], max: [200, 200, 200] },
+      { geometry: {}, isMesh: true, visible: false },
+    );
+    visibleMesh.children = [nestedHiddenHelper];
+    nestedHiddenHelper.parent = visibleMesh;
     const hiddenHelper = node(
       { min: [-100, -100, -100], max: [100, 100, 100] },
       { geometry: {}, isMesh: true, visible: false },

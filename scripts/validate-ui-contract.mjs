@@ -553,6 +553,9 @@ const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/th
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
+if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="aspectFit"/.test(planViewer2dMarkup)) {
+  failures.push("2D 家具 PNG 必须使用 aspectFit 等比显示，禁止随占位框拉伸变形");
+}
 for (const snippet of ["forest-button", "next-step-button", "下一步"]) {
   if (!floorplanConfirmMarkup.includes(snippet)) {
     failures.push(`确认户型页下一步按钮缺少统一样式或文案: ${snippet}`);

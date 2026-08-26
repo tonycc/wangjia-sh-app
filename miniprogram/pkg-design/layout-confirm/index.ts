@@ -531,7 +531,7 @@ Page({
           }
         } catch (error) {
           console.warn(
-            `[layout-confirm] preview-artifact 不可用，该房体块回退: ${roomId}`,
+            `[layout-confirm] preview-artifact 不可用，该房跳过家具模型: ${roomId}`,
             error,
           );
         }

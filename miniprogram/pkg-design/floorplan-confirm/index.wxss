@@ -44,76 +44,10 @@
   color: #151a17;
 }
 
-.naming-tip {
-  position: absolute;
-  z-index: 3;
-  top: 50rpx;
-  right: 20rpx;
-  left: 256rpx;
-  display: flex;
-  align-items: flex-start;
-  gap: 12rpx;
-  color: #3c433e;
-  font-size: 25rpx;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.tip-icon {
-  flex: 0 0 36rpx;
-  width: 36rpx;
-  height: 36rpx;
-  background: #575d58;
-  border-radius: 50%;
-  color: #ffffff;
-  font-size: 25rpx;
-  font-weight: 800;
-  line-height: 36rpx;
-  text-align: center;
-}
-
-.tip-copy {
-  min-width: 0;
-}
-
-.safety-notice {
-  position: absolute;
-  z-index: 4;
-  top: 112rpx;
-  right: 28rpx;
-  left: 28rpx;
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  min-height: 48rpx;
-  padding: 8rpx 18rpx;
-  background: rgba(255, 248, 235, 0.96);
-  border: 1rpx solid #efd7ad;
-  border-radius: 14rpx;
-  color: #765423;
-  font-size: 21rpx;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.safety-notice-icon {
-  display: flex;
-  flex: 0 0 30rpx;
-  align-items: center;
-  justify-content: center;
-  width: 30rpx;
-  height: 30rpx;
-  background: #e29a37;
-  border-radius: 50%;
-  color: #ffffff;
-  font-size: 21rpx;
-  font-weight: 800;
-}
-
 .edit-history-bar {
   position: absolute;
   z-index: 12;
-  top: 176rpx;
+  top: 112rpx;
   right: 28rpx;
   left: 28rpx;
   display: flex;

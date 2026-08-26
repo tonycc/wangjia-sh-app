@@ -18,16 +18,6 @@
       >鸟瞰</view>
     </view>
 
-    <view class="naming-tip">
-      <view class="tip-icon">i</view>
-      <view class="tip-copy">准确的空间名称生成的效果图精准度更高</view>
-    </view>
-
-    <view class="safety-notice">
-      <view class="safety-notice-icon">!</view>
-      <view>结构调整仅用于效果图，不作为拆改或施工依据</view>
-    </view>
-
     <view wx:if="{{hasEdits}}" class="edit-history-bar">
       <view class="edit-count">已调整 {{editCount}} 项</view>
       <button class="history-action" disabled="{{!canUndo}}" bindtap="handleUndo">撤销</button>

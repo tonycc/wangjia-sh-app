@@ -1,4 +1,4 @@
-// 真实家具模型层:仅消费服务端签名 URL(preview-artifact);无 URL 时由调用方走体块。
+// 真实家具模型层:仅消费服务端签名 URL(preview-artifact)；无 URL 不加载。
 import type { ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../floorplan/three-scene";
 import { getThreeWorldScale, toThreePoint } from "../floorplan/three-scene";
@@ -11,7 +11,40 @@ export type FurnitureLoadDef = {
   url: string;
 };
 
-/** 仅当 item 带服务端 modelUrl 时可加载；否则 null → 体块。 */
+/**
+ * 布局 orientation_deg（0°=平面 +X，逆时针）→ Three.js 中摆放 canonical +Z 正面 GLB 的绕 +Y yaw。
+ *
+ * 真实资产 front=+Z，且 `toThreePoint` 将平面 +Y 取反为 Three -Z，故：
+ * `yaw = 90 + orientation_deg`。
+ *
+ * 注意：后端 `glb_rasterizer` 世界系 plan +Y → world +Z（不取反），用的是 `90 - orientation`；
+ * 不可把服务端公式原样搬进小程序 Three 场景。
+ */
+export function furnitureModelYawDeg(
+  orientationDeg: number,
+  defaultOrientationDeg = 0,
+): number {
+  return 90 + orientationDeg + defaultOrientationDeg;
+}
+
+/**
+ * 将 canonical 局部尺寸（+X=面宽、+Y=高、+Z=进深）贴到布局 footprint。
+ * 必须分轴缩放：若用 max(宽,深)/max(sx,sz) 均匀放大，进深偏大的沙发会穿墙。
+ */
+export function furnitureFitScale(
+  modelSize: { x: number; y: number; z: number },
+  item: Pick<ThreeFurnitureItem, "widthMm" | "depthMm" | "heightMm">,
+  worldScale: number,
+): { x: number; y: number; z: number } {
+  const eps = 1e-4;
+  return {
+    x: (item.widthMm * worldScale) / Math.max(modelSize.x, eps),
+    y: (item.heightMm * worldScale) / Math.max(modelSize.y, eps),
+    z: (item.depthMm * worldScale) / Math.max(modelSize.z, eps),
+  };
+}
+
+/** 仅当 item 带服务端 modelUrl 时可加载；否则 null（不渲染）。 */
 export function resolveFurnitureLoad(item: ThreeFurnitureItem): FurnitureLoadDef | null {
   if (!item.modelUrl) {
     return null;
@@ -41,8 +74,8 @@ export function splitFurnitureByModel(items: ThreeFurnitureItem[]): {
   return { mapped, unmapped };
 }
 
-// 摆位:把解析好的模型(新克隆)按布局项放置,返回可直接加进场景的组。
-// 与体块 buildFurnitureModelGroup 同坐标系(toThreePoint + rotate.y=orientationDeg)。
+// 摆位:贴合布局 footprint 后按 orientation 放置。
+// 顺序：canonical 分轴缩放 → 贴地居中 → default_orientation → 布局 yaw。
 export function placeFurnitureModel(
   THREE: ThreeNamespace,
   modelGroup: ThreeObject,
@@ -50,27 +83,31 @@ export function placeFurnitureModel(
   sceneData: ThreeSceneData,
   offsetDeg: number,
 ): ThreeObject {
-  const scale = getThreeWorldScale(sceneData.bounds);
+  const worldScale = getThreeWorldScale(sceneData.bounds);
 
   const inner = new THREE.Group();
   inner.add(modelGroup);
-  inner.rotation.set(0, (offsetDeg * Math.PI) / 180, 0);
   inner.updateMatrixWorld(true);
 
-  const size = new THREE.Box3().setFromObject(inner).getSize(new THREE.Vector3());
-  const targetWorld = Math.max(item.widthMm, item.depthMm) * scale;
-  const ratio = targetWorld / Math.max(size.x, size.z, 1e-4);
-  inner.scale.set(ratio, ratio, ratio);
+  // 先在 identity 下量尺寸：+X=面宽、+Z=进深，再分轴贴合 footprint，避免均匀缩放穿墙。
+  const rawSize = new THREE.Box3().setFromObject(inner).getSize(new THREE.Vector3());
+  const fit = furnitureFitScale(rawSize, item, worldScale);
+  inner.scale.set(fit.x, fit.y, fit.z);
   inner.updateMatrixWorld(true);
 
-  const box = new THREE.Box3().setFromObject(inner);
-  const center = box.getCenter(new THREE.Vector3());
-  inner.position.set(-center.x, -box.min.y, -center.z);
+  const fittedBox = new THREE.Box3().setFromObject(inner);
+  const center = fittedBox.getCenter(new THREE.Vector3());
+  inner.position.set(-center.x, -fittedBox.min.y, -center.z);
+
+  // default_orientation_deg：资产相对 canonical +Z 的附加偏移，贴合后再转，足迹中心不漂。
+  if (offsetDeg) {
+    inner.rotation.set(0, (offsetDeg * Math.PI) / 180, 0);
+  }
 
   const outer = new THREE.Group();
   outer.add(inner);
-  outer.rotation.set(0, (item.orientationDeg * Math.PI) / 180, 0);
-  const point = toThreePoint({ x: item.worldX, y: item.worldY }, sceneData.bounds, scale);
+  outer.rotation.set(0, (furnitureModelYawDeg(item.orientationDeg) * Math.PI) / 180, 0);
+  const point = toThreePoint({ x: item.worldX, y: item.worldY }, sceneData.bounds, worldScale);
   outer.position.set(point.x, 0, point.z);
 
   outer.traverse((node) => {

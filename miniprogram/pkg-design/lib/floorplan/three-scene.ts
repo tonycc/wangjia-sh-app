@@ -976,7 +976,7 @@ export function buildStructureModelGroup(
   return { geometries, materials, modelGroup };
 }
 
-// ---------- 家具体块(渲染前 3D 预览) ----------
+// ---------- 家具 3D 输入(仅真实 glTF；无 modelUrl 不渲染) ----------
 
 export type ThreeFurnitureItem = {
   depthMm: number;
@@ -987,7 +987,7 @@ export type ThreeFurnitureItem = {
   widthMm: number;
   worldX: number; // 家具中心,世界 mm(origin_world + 房间局部)
   worldY: number;
-  /** preview-artifact 签名 URL；有值时优先于本地 COS 关键词映射 */
+  /** preview-artifact 签名 URL；有值才加载真实模型 */
   modelUrl?: string;
   /** 与 modelUrl 配套的内容 hash，作下载缓存键（勿缓存 URL） */
   modelContentHash?: string;
@@ -995,7 +995,7 @@ export type ThreeFurnitureItem = {
   modelOffsetDeg?: number;
 };
 
-// 布局(含用户覆盖)→ 家具体块输入:房间局部坐标叠加 origin_world,AC 机位剔除
+// 布局(含用户覆盖)→ 家具输入:房间局部坐标叠加 origin_world,AC 机位剔除
 export function toThreeFurnitureItems(
   layout: StructureLayout,
   focusRoomId?: string,
@@ -1025,194 +1025,4 @@ export function toThreeFurnitureItems(
   }
 
   return items;
-}
-
-// 参数化简模家具:每件在自身局部坐标拼 1~5 个盒子(+x=正面朝向、z=面宽向),
-// 组整体平移到世界位置、绕 Y 轴转 orientationDeg。已映射家具走 glTF 真实模型,
-// 本函数承担未映射家具与模型加载失败时的回退——调色与细节(枕头/靠垫/踢脚/顶板)
-// 按"缩略图可直接展示"的标准打磨,不再只是灰色体量块。
-export function buildFurnitureModelGroup(
-  THREE: ThreeNamespace,
-  sceneData: ThreeSceneData,
-  items: ThreeFurnitureItem[],
-): StructureModel {
-  const geometries: ThreeGeometry[] = [];
-  const materials: ThreeMaterial[] = [];
-  const trackGeometry = (geometry: ThreeGeometry): ThreeGeometry => {
-    geometries.push(geometry);
-    return geometry;
-  };
-  const trackMaterial = (material: ThreeMaterial): ThreeMaterial => {
-    materials.push(material);
-    return material;
-  };
-
-  const modelGroup = new THREE.Group();
-  const scale = getThreeWorldScale(sceneData.bounds);
-  const mm = (value: number): number => value * scale;
-
-  // 暖色居家调色板:浅原木 + 暖米灰面料 + 陶土点缀(呼应品牌暖橙的柔和版)
-  const wood = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xd6b98e }));
-  const woodDark = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xa5825c }));
-  const fabric = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xc7beb0 }));
-  const cushion = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xded7c9 }));
-  const accent = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xd99f7e }));
-  const bedding = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xefe9de }));
-  const pillowWhite = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xf7f3ea }));
-  const ceramic = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xf4f5f2 }));
-  const appliance = trackMaterial(new THREE.MeshLambertMaterial({ color: 0x9aa1a7 }));
-  const showerFrame = trackMaterial(new THREE.MeshLambertMaterial({ color: 0x9ca7aa }));
-  const showerGlass = trackMaterial(new THREE.MeshBasicMaterial({
-    color: 0xc9e4eb,
-    depthWrite: false,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    transparent: true,
-  }));
-
-  for (const item of items) {
-    const center = toThreePoint({ x: item.worldX, y: item.worldY }, sceneData.bounds, scale);
-    const itemGroup = new THREE.Group();
-    itemGroup.position.set(center.x, 0, center.z);
-    itemGroup.rotation.set(0, (item.orientationDeg * Math.PI) / 180, 0);
-
-    // 局部坐标拼盒:尺寸/中心均 mm,front=+x(进深向)、up=y、side=z(面宽向)
-    const addBox = (
-      material: ThreeMaterial,
-      sizeFront: number, sizeUp: number, sizeSide: number,
-      centerFront: number, centerUp: number, centerSide: number,
-    ): void => {
-      const geometry = trackGeometry(new THREE.BoxGeometry(
-        Math.max(mm(sizeFront), 0.02),
-        Math.max(mm(sizeUp), 0.02),
-        Math.max(mm(sizeSide), 0.02),
-      ));
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(mm(centerFront), mm(centerUp), mm(centerSide));
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      itemGroup.add(mesh);
-    };
-
-    const depth = item.depthMm;
-    const width = item.widthMm;
-    const height = item.heightMm;
-    const name = item.name;
-
-    if (name.includes("床") && !name.includes("床头柜")) {
-      // 床:床架 + 床垫 + 床头板 + 双枕 + 床尾毯(点缀色)
-      const baseH = height * 0.22;
-      const mattressH = height * 0.42;
-      const mattressTop = baseH + mattressH;
-      addBox(woodDark, depth, baseH, width, 0, baseH / 2, 0);
-      addBox(bedding, depth - 100, mattressH, width - 60, 50, baseH + mattressH / 2, 0);
-      addBox(woodDark, 90, height, width, -(depth - 90) / 2, height / 2, 0);
-      // 双枕:贴床头板平放在床垫上,中间留缝
-      const pillowSide = Math.max((width - 220) / 2, 200);
-      const pillowFront = -(depth - 90) / 2 + 45 + 190;
-      addBox(pillowWhite, 380, 120, pillowSide, pillowFront, mattressTop + 60, (pillowSide + 60) / 2);
-      addBox(pillowWhite, 380, 120, pillowSide, pillowFront, mattressTop + 60, -(pillowSide + 60) / 2);
-      // 床尾毯:略宽出床垫两侧,压床尾一段
-      const throwDepth = depth * 0.3;
-      addBox(accent, throwDepth, 40, width - 20, depth / 2 - throwDepth / 2 - 60, mattressTop + 20, 0);
-    } else if (name.includes("沙发")) {
-      // 沙发:底座 + 双座垫(留缝) + 靠背 + 双扶手 + 双靠枕(点缀色)
-      const armWidth = Math.min(width * 0.12, 200);
-      const baseH = height * 0.32;
-      const cushionH = height * 0.18;
-      const seatTop = baseH + cushionH;
-      const cushionSide = Math.max((width - armWidth * 2 - 30) / 2, 120);
-      addBox(fabric, depth, baseH, width, 0, baseH / 2, 0);
-      addBox(cushion, depth * 0.62, cushionH, cushionSide, depth * 0.14, baseH + cushionH / 2, (cushionSide + 30) / 2);
-      addBox(cushion, depth * 0.62, cushionH, cushionSide, depth * 0.14, baseH + cushionH / 2, -(cushionSide + 30) / 2);
-      addBox(fabric, depth * 0.26, height, width, -(depth * 0.37), height / 2, 0);
-      addBox(fabric, depth, height * 0.72, armWidth, 0, (height * 0.72) / 2, (width - armWidth) / 2);
-      addBox(fabric, depth, height * 0.72, armWidth, 0, (height * 0.72) / 2, -(width - armWidth) / 2);
-      // 靠枕:立在座垫上、贴靠背前面
-      const throwPillowSide = Math.min(cushionSide * 0.72, 420);
-      const throwPillowFront = -(depth * 0.37) + depth * 0.13 + 70;
-      addBox(accent, 140, height * 0.32, throwPillowSide, throwPillowFront, seatTop + (height * 0.32) / 2, (cushionSide + 30) / 2);
-      addBox(accent, 140, height * 0.32, throwPillowSide, throwPillowFront, seatTop + (height * 0.32) / 2, -(cushionSide + 30) / 2);
-    } else if (name.includes("桌") || name.includes("茶几")) {
-      // 桌几:面板 + 四腿
-      const legSize = Math.min(80, Math.max(depth * 0.12, 40));
-      const legInset = legSize;
-      const legHeight = Math.max(height - 60, 40);
-      const legFront = depth / 2 - legInset;
-      const legSide = width / 2 - legInset;
-      addBox(wood, depth, 60, width, 0, height - 30, 0);
-      addBox(woodDark, legSize, legHeight, legSize, legFront, legHeight / 2, legSide);
-      addBox(woodDark, legSize, legHeight, legSize, legFront, legHeight / 2, -legSide);
-      addBox(woodDark, legSize, legHeight, legSize, -legFront, legHeight / 2, legSide);
-      addBox(woodDark, legSize, legHeight, legSize, -legFront, legHeight / 2, -legSide);
-    } else if (name.includes("椅")) {
-      // 椅:座框 + 软坐垫 + 背侧靠背
-      addBox(wood, depth, height * 0.42, width, 0, (height * 0.42) / 2, 0);
-      addBox(cushion, depth * 0.84, height * 0.08, width * 0.84, 0, height * 0.46, 0);
-      addBox(woodDark, Math.min(60, depth * 0.2), height, width, -(depth / 2 - 30), height / 2, 0);
-    } else if (name.includes("马桶")) {
-      // 马桶:座体 + 背侧水箱
-      addBox(ceramic, depth - 120, height * 0.6, width * 0.75, 60, (height * 0.6) / 2, 0);
-      addBox(ceramic, 120, height, width, -(depth - 120) / 2, height / 2, 0);
-    } else if (name.includes("淋浴")) {
-      // 淋浴加载失败回退：薄底盘 + 透明玻璃 + 细框，禁止用2米高实心块遮挡其他卫浴。
-      const trayHeight = Math.min(Math.max(height * 0.035, 40), 80);
-      const glassHeight = Math.max(height - trayHeight, 900);
-      const glassCenterUp = trayHeight + glassHeight / 2;
-      const glassThickness = 18;
-      const frameSize = 24;
-      addBox(ceramic, depth, trayHeight, width, 0, trayHeight / 2, 0);
-      addBox(
-        showerGlass,
-        glassThickness,
-        glassHeight,
-        width,
-        -(depth - glassThickness) / 2,
-        glassCenterUp,
-        0,
-      );
-      addBox(
-        showerGlass,
-        depth,
-        glassHeight,
-        glassThickness,
-        0,
-        glassCenterUp,
-        (width - glassThickness) / 2,
-      );
-      for (const front of [-(depth - frameSize) / 2, (depth - frameSize) / 2]) {
-        for (const side of [-(width - frameSize) / 2, (width - frameSize) / 2]) {
-          addBox(
-            showerFrame,
-            frameSize,
-            glassHeight,
-            frameSize,
-            front,
-            glassCenterUp,
-            side,
-          );
-        }
-      }
-    } else if (
-      name.includes("洗手台") || name.includes("水槽")
-      || name.includes("浴缸")
-    ) {
-      addBox(ceramic, depth, height, width, 0, height / 2, 0);
-    } else if (name.includes("灶") || name.includes("洗衣机") || name.includes("冰箱")) {
-      addBox(appliance, depth, height, width, 0, height / 2, 0);
-    } else {
-      // 柜类与其余:高件 = 内收踢脚 + 主体 + 外挑顶板(体块也有完成感);矮件保持整块
-      if (height >= 300) {
-        addBox(woodDark, depth - 60, 80, width - 60, 0, 40, 0);
-        addBox(wood, depth, height - 100, width, 0, 80 + (height - 100) / 2, 0);
-        addBox(woodDark, depth + 40, 40, width + 40, 0, height - 20, 0);
-      } else {
-        addBox(wood, depth, height, width, 0, height / 2, 0);
-      }
-    }
-
-    modelGroup.add(itemGroup);
-  }
-
-  return { geometries, materials, modelGroup };
 }

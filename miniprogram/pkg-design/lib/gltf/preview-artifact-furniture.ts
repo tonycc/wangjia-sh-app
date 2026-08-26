@@ -59,7 +59,7 @@ function pickPreviewLod(binding: FurnitureBinding): {
   return null;
 }
 
-/** resolved + 有可用 preview LOD → slot_id 索引；unresolved / 缺 URI 跳过（调用方色块/体块）。 */
+/** resolved + 有可用 preview LOD → slot_id 索引；unresolved / 缺 URI 跳过。 */
 export function previewLodSourcesBySlot(
   artifact: CompiledPreviewArtifactResponse,
 ): Map<string, PreviewLodSource> {
@@ -85,7 +85,7 @@ export function previewLodSourcesBySlot(
   return map;
 }
 
-/** 布局家具项叠加 artifact LOD；无匹配 slot 时不带 modelUrl（仅体块，无本地 COS）。 */
+/** 布局家具项叠加 artifact LOD；无匹配 slot 时不带 modelUrl（3D 不渲染该件）。 */
 export function applyPreviewLodToFurniture(
   items: ThreeFurnitureItem[],
   sources: Map<string, PreviewLodSource>,

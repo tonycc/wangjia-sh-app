@@ -25,7 +25,6 @@ import {
 } from "../../lib/floorplan/camera-navigation";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../../lib/floorplan/three-scene";
 import {
-  buildFurnitureModelGroup,
   buildStructureModelGroup,
   getThreeWorldScale,
   THREE_CAMERA_HEIGHT,
@@ -90,7 +89,7 @@ type StructureViewerState = {
   interiorYawDeg: number;
   // 家具模型异步加载的代际:每次重建 +1;旧代的加载回来时丢弃(房间已切),避免脏加。
   furnitureGen: number;
-  // 当代家具模型加载/回退全部 settle 的 Promise;缩略图截图前等待,避免截到临时体块
+    // 当代家具模型加载全部 settle 的 Promise;缩略图截图前等待,避免截到空场景
   furnitureSettled: Promise<void> | null;
   // sceneData/furniture 变化后置脏；下次激活或立即（激活中）重建模型组，renderer 与场景复用。
   modelDirty: boolean;
@@ -176,7 +175,7 @@ Component({
       type: null,
       value: null as OverviewCamera | null,
     },
-    // 家具体块(toThreeFurnitureItems 输出);null/[] 不渲染家具层
+    // 家具列表(toThreeFurnitureItems + preview LOD);仅渲染带 modelUrl 的真实 glTF
     furniture: {
       type: null,
       value: null as ThreeFurnitureItem[] | null,
@@ -196,11 +195,6 @@ Component({
       value: "",
     },
     coverActive: {
-      type: Boolean,
-      value: false,
-    },
-    // true：有 glTF 的家具先不画体块，等模型 settle 再补未映射回退
-    deferPlaceholders: {
       type: Boolean,
       value: false,
     },
@@ -695,22 +689,13 @@ Component({
         const furniture = this.properties.furniture as ThreeFurnitureItem[] | null;
 
         if (furniture && furniture.length > 0) {
-          // 已映射家具 → 真实 glTF 模型(异步);其余 → 体块。
-          // 设计效果页 deferPlaceholders：先不画体块，避免模型到来前露出方块。
-          const { mapped, unmapped } = splitFurnitureByModel(furniture);
-          const deferPlaceholders = Boolean(this.properties.deferPlaceholders);
-          if (!deferPlaceholders || mapped.length === 0) {
-            const boxes = buildFurnitureModelGroup(runtime.three, sceneData, unmapped);
-            root.add(boxes.modelGroup);
-            runtime.geometries.push(...boxes.geometries);
-            runtime.materials.push(...boxes.materials);
-          }
+          // 仅加载带签名 URL 的真实 glTF；无 modelUrl / 加载失败的家具不渲染。
+          const { mapped } = splitFurnitureByModel(furniture);
           state.furnitureSettled = this.loadFurnitureModels(
             mapped,
             sceneData,
             root,
             state.furnitureGen,
-            deferPlaceholders && mapped.length > 0 ? unmapped : [],
           );
         } else {
           state.furnitureSettled = null;
@@ -724,14 +709,13 @@ Component({
     },
 
     // 逐件异步加载真实家具模型:到位后 fit-to-footprint 摆位、加进当前模型组、补一帧。
-    // 单件失败回退到体块(与未映射家具一致),保证 3D 与 2D 家具清单始终一致;
-    // 房间已切(gen 变化)则丢弃。返回全部加载/回退 settle 的 Promise(缩略图截图前等待用)。
+    // 单件失败仅记日志并跳过；房间已切(gen 变化)则丢弃。
+    // 返回全部加载 settle 的 Promise(缩略图截图前等待用)。
     loadFurnitureModels(
       mapped: ReturnType<typeof splitFurnitureByModel>["mapped"],
       sceneData: ThreeSceneData,
       root: ThreeObject,
       gen: number,
-      deferredUnmapped: ThreeFurnitureItem[],
     ): Promise<void> {
       const runtime = getState(this).runtime;
       if (!runtime) {
@@ -744,13 +728,6 @@ Component({
         const state = getState(this);
         if (!state.runtime || state.furnitureGen !== gen) {
           return;
-        }
-        if (deferredUnmapped.length > 0) {
-          const boxes = buildFurnitureModelGroup(state.runtime.three, sceneData, deferredUnmapped);
-          root.add(boxes.modelGroup);
-          state.runtime.geometries.push(...boxes.geometries);
-          state.runtime.materials.push(...boxes.materials);
-          this.renderFrame();
         }
         this.emitFurnitureSettled();
       };
@@ -771,17 +748,7 @@ Component({
             this.renderFrame();
           })
           .catch((error: unknown) => {
-            // 真实模型不可用(网络/解析):记日志并回退体块,不让该件凭空消失
-            console.warn(`[structure-viewer-3d] 家具模型加载失败,回退体块: ${def.label}`, error);
-            const state = getState(this);
-            if (!state.runtime || state.furnitureGen !== gen) {
-              return;
-            }
-            const boxes = buildFurnitureModelGroup(state.runtime.three, sceneData, [item]);
-            state.runtime.geometries.push(...boxes.geometries);
-            state.runtime.materials.push(...boxes.materials);
-            root.add(boxes.modelGroup);
-            this.renderFrame();
+            console.warn(`[structure-viewer-3d] 家具模型加载失败,跳过: ${def.label}`, error);
           })
           .then(() => {
             if (getState(this).furnitureGen !== gen) {
@@ -791,7 +758,6 @@ Component({
             this.emitFurnitureProgress(loaded, total);
           }),
       );
-      // 单件成功/回退都视为 settle(已 catch);全部完成后画面上的家具即定型
       return Promise.all(pending).then(() => {
         finish();
       });
@@ -806,8 +772,8 @@ Component({
       this.triggerEvent("furnituresettled");
     },
 
-    // 等待当代真实家具模型加载/回退完成(带超时兜底):机位缩略图截图前调用,
-    // 避免弱网下截到临时体块。超时仍正常返回,不阻塞截图流程。
+    // 等待当代真实家具模型加载完成(带超时兜底):机位缩略图截图前调用。
+    // 超时仍正常返回,不阻塞截图流程。
     waitFurnitureSettled(timeoutMs = 8000): Promise<void> {
       const pending = getState(this).furnitureSettled;
       if (!pending) {
@@ -1010,9 +976,8 @@ Component({
       const canvasH = runtime.canvasHeight;
       return new Promise((resolve, reject) => {
         const restore = () => {
-          // 只恢复透明清屏色;画面由调用方在批量截图后统一 renderFrame 恢复,
-          // 这里重绘会让大图区在逐机位截图间来回闪帧
           runtime.renderer.setClearColor(0xf7f8fa, 0);
+          this.renderFrame();
         };
         const exportSnapshot = () => {
           if (getState(this).runtime !== runtime) {

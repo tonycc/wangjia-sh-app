@@ -8,7 +8,7 @@ import {
   isUserCameraSafe,
   MAX_USER_CAMERA_FOV_HORIZONTAL_DEG,
   MIN_USER_CAMERA_FOV_HORIZONTAL_DEG,
-  roomNavigationStartCamera,
+  roomDefaultRenderCamera,
 } from "../floorplan/camera-navigation";
 import type { Point2D } from "../floorplan/geometry";
 import { pointInPolygon } from "../floorplan/geometry";
@@ -32,6 +32,214 @@ export const MIN_ROOM_AREA_SQM = 2; // 碎片房间(<2㎡)不进可渲染列表
 export const CAMERA_STORAGE_PREFIX = "render-space-cameras:v11:";
 // 与后端覆盖机位校验同口径:eye/target 均在房内且间距 ≥300mm
 export const MIN_CAMERA_SEPARATION_MM = 300;
+
+/**
+ * 渲染空间条排序：客餐厅/客厅优先，卧室次之，其余靠后。
+ * 同档按面积从大到小，保证默认首屏落在主空间。
+ */
+export function renderSpacePriority(label: string): number {
+  const name = label.trim();
+  if (/客餐厅|客厅|餐厅|living|dining/i.test(name)) {
+    return 0;
+  }
+  if (/主卧|次卧|卧室|bedroom/i.test(name)) {
+    return 1;
+  }
+  if (/厨房|kitchen/i.test(name)) {
+    return 2;
+  }
+  if (/卫|浴|洗手|bath|toilet/i.test(name)) {
+    return 3;
+  }
+  if (/阳台|balcony|terrace/i.test(name)) {
+    return 4;
+  }
+  return 5;
+}
+
+/** 首屏优先入口房间；无安全机位时选排序最高且可渲染的空间。 */
+export function pickPreferredRoomId(
+  spaces: Array<Pick<SpaceCore, "initialCamera" | "roomId">>,
+  entryRoomId: string,
+): string {
+  const requested = entryRoomId
+    ? spaces.find((space) => space.roomId === entryRoomId)
+    : undefined;
+  if (requested?.initialCamera) {
+    return requested.roomId;
+  }
+  const firstRenderable = spaces.find((space) => space.initialCamera);
+  if (firstRenderable) {
+    return firstRenderable.roomId;
+  }
+  return requested?.roomId ?? spaces[0]?.roomId ?? "";
+}
+
+/**
+ * 切换房间时的家具加载决策：清空页面家具时必须同步清空「已加载房间」标记，
+ * 否则 A→B→A 会误判 A 已加载并永久空场。
+ */
+export function resolveFurnitureReload(input: {
+  furnitureLoadedRoomId: string;
+  targetRoomId: string;
+}): { shouldReload: boolean; nextLoadedRoomId: string } {
+  if (input.furnitureLoadedRoomId === input.targetRoomId) {
+    return {
+      shouldReload: false,
+      nextLoadedRoomId: input.furnitureLoadedRoomId,
+    };
+  }
+  return {
+    shouldReload: true,
+    // 即将清空 data.furniture，标记也必须清空
+    nextLoadedRoomId: "",
+  };
+}
+
+/**
+ * 空间条展示地址：优先 3D 默认机位缩略图，否则回退效果图。
+ * 不得把 imageUrl 写入 defaultThumbnailUrl，否则重渲染后会残留旧结果。
+ */
+export function spaceStripDisplayUrl(input: {
+  defaultThumbnailUrl: string;
+  imageUrl: string;
+}): string {
+  return input.defaultThumbnailUrl || input.imageUrl || "";
+}
+
+/** 空间条仍空白且具备默认机位的房间（用于后台补截）。 */
+export function roomsNeedingStripThumbnail(
+  spaces: Array<{
+    roomId: string;
+    initialCamera: UserCamera | null;
+    defaultThumbnailUrl: string;
+    imageUrl: string;
+  }>,
+): string[] {
+  return spaces
+    .filter((space) =>
+      Boolean(space.initialCamera)
+      && !spaceStripDisplayUrl(space)
+    )
+    .map((space) => space.roomId);
+}
+
+/** 后台缩略图补全是否仍可继续（选房/渲染会抬升 generation 取消）。 */
+export function shouldContinueThumbnailWarmup(input: {
+  warmupGeneration: number;
+  currentGeneration: number;
+}): boolean {
+  return input.warmupGeneration === input.currentGeneration;
+}
+
+/** 离屏补截是否仍可改写 Viewer（切房后必须停止）。 */
+export function canMutateWarmupViewer(input: {
+  thumbnailWarmupActive: boolean;
+  warmupGeneration: number;
+  thumbnailGeneration: number;
+}): boolean {
+  return input.thumbnailWarmupActive
+    && shouldContinueThumbnailWarmup({
+      warmupGeneration: input.warmupGeneration,
+      currentGeneration: input.thumbnailGeneration,
+    });
+}
+
+/** preview-artifact 响应是否仍可应用到目标房间。 */
+export function canApplyPreviewFurniture(input: {
+  activeRoomId: string;
+  roomId: string;
+  previewArtifactGeneration: number;
+  artifactGeneration: number;
+  thumbnailWarmupActive: boolean;
+  warmupGeneration?: number;
+  thumbnailGeneration: number;
+}): boolean {
+  if (input.previewArtifactGeneration !== input.artifactGeneration) {
+    return false;
+  }
+  if (input.activeRoomId === input.roomId) {
+    return true;
+  }
+  return canMutateWarmupViewer({
+    thumbnailWarmupActive: input.thumbnailWarmupActive,
+    warmupGeneration: input.warmupGeneration ?? -1,
+    thumbnailGeneration: input.thumbnailGeneration,
+  });
+}
+
+/** 恢复流程中是否允许立刻调度截图（恢复中禁止，只记 pending）。 */
+export function shouldScheduleThumbnailCapture(input: {
+  restoringRenderStates: boolean;
+  furnitureAppliedForRoom: boolean;
+}): boolean {
+  return !input.restoringRenderStates && input.furnitureAppliedForRoom;
+}
+
+export function compareRenderSpaces(
+  left: { label: string; areaText: string },
+  right: { label: string; areaText: string },
+): number {
+  const byPriority = renderSpacePriority(left.label) - renderSpacePriority(right.label);
+  if (byPriority !== 0) {
+    return byPriority;
+  }
+  const leftArea = Number.parseFloat(left.areaText);
+  const rightArea = Number.parseFloat(right.areaText);
+  const leftSqm = Number.isFinite(leftArea) ? leftArea : 0;
+  const rightSqm = Number.isFinite(rightArea) ? rightArea : 0;
+  return rightSqm - leftSqm;
+}
+
+/** 缩略图批处理进度：已完成数 / 总数 → 百分比。 */
+export function thumbnailBatchProgressPercent(done: number, total: number): number {
+  if (total <= 0) {
+    return 100;
+  }
+  return Math.min(99, Math.max(4, Math.round((done / total) * 100)));
+}
+
+/**
+ * 缩略图截图队列：同一时刻最多一次 snapshotView，并按 roomId+generation 去重。
+ */
+export class ThumbnailCaptureQueue {
+  private tail: Promise<void> = Promise.resolve();
+  private inflight = new Map<string, Promise<string>>();
+
+  key(roomId: string, generation: number): string {
+    return `${roomId}:${generation}`;
+  }
+
+  enqueue(
+    roomId: string,
+    generation: number,
+    run: () => Promise<string>,
+  ): Promise<string> {
+    const key = this.key(roomId, generation);
+    const existing = this.inflight.get(key);
+    if (existing) {
+      return existing;
+    }
+    const task = this.tail.then(run, run);
+    this.tail = task.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.inflight.set(key, task);
+    const cleanup = () => {
+      if (this.inflight.get(key) === task) {
+        this.inflight.delete(key);
+      }
+    };
+    // 不可用 finally：派生 Promise 在 task 拒绝时会变成未处理 rejection
+    void task.then(cleanup, cleanup);
+    return task;
+  }
+
+  clear(): void {
+    this.inflight.clear();
+  }
+}
 
 /** 设计效果页家具加载进度：拉取 artifact 约占 20%，真实模型按件占其余 80%。 */
 export function furnitureLoadProgressPercent(input: {
@@ -350,7 +558,7 @@ export function buildSpaceCores(
       roomId: room.room_id,
       label: room.room_label,
       areaText: `${area.toFixed(1)}㎡`,
-      initialCamera: roomNavigationStartCamera(
+      initialCamera: roomDefaultRenderCamera(
         worldPolygon,
         furniturePoints,
         cameraObstacles,
@@ -360,7 +568,7 @@ export function buildSpaceCores(
       worldPolygon,
     });
   }
-  return spaces;
+  return spaces.sort(compareRenderSpaces);
 }
 
 // 机位持久化:按 plan 存 wx.Storage;读取时按后端口径校验(eye/target 在房内、

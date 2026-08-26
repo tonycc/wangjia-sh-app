@@ -29,9 +29,7 @@
       </view>
 
       <view class="stage">
-        <!-- WebGL 是原生组件，展示效果图/渲染进度时必须通过 wx:if 卸载。
-             批量截缩略图时主舞台只留冻帧，画布改挂到屏幕外节点，避免原生 canvas 盖不住。 -->
-        <view class="{{furnitureLoading ? 'thumb-offscreen' : 'stage-viewer'}}" wx:if="{{showViewer && !thumbnailCoverActive}}">
+        <view class="{{thumbnailWarmupActive ? 'thumb-offscreen' : 'stage-viewer'}}" wx:if="{{showViewer}}">
           <structure-viewer-3d
             id="space-viewer"
             active="{{!!sceneData}}"
@@ -42,7 +40,6 @@
             interior-near-mm="{{viewerNearMm}}"
             interior-far-mm="{{viewerFarMm}}"
             furniture="{{furniture}}"
-            defer-placeholders="{{true}}"
             scene-data="{{sceneData}}"
             bind:camerachange="handleCameraChange"
             bind:furnitureprogress="handleFurnitureProgress"
@@ -55,9 +52,7 @@
           class="stage-freeze"
           src="{{thumbnailFreezeUrl}}"
           mode="aspectFill"
-          bindload="handleFreezeImageLoad"
         ></image>
-        <view wx:if="{{thumbnailBatchActive}}" class="thumbnail-building"></view>
 
         <view
           wx:if="{{furnitureLoading && showViewer && !showImage}}"
@@ -95,23 +90,6 @@
       </view>
     </view>
 
-    <view class="thumb-offscreen" wx:if="{{showViewer && thumbnailCoverActive}}">
-      <structure-viewer-3d
-        id="space-viewer-offscreen"
-        active="{{!!sceneData}}"
-        camera-mode="interior"
-        interior-camera="{{viewerCamera}}"
-        interior-eye-height-mm="{{viewerEyeHeightMm}}"
-        interior-target-height-mm="{{viewerTargetHeightMm}}"
-        interior-near-mm="{{viewerNearMm}}"
-        interior-far-mm="{{viewerFarMm}}"
-        furniture="{{furniture}}"
-        defer-placeholders="{{true}}"
-        scene-data="{{sceneData}}"
-        bind:camerachange="handleCameraChange"
-      />
-    </view>
-
     <view class="room-strip">
       <scroll-view class="strip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
         <view class="strip-track">
@@ -124,9 +102,9 @@
           >
             <view class="strip-thumb {{activeRoomId === item.roomId ? 'strip-thumb-on' : ''}}">
               <image
-                wx:if="{{item.defaultThumbnailUrl}}"
+                wx:if="{{item.defaultThumbnailUrl || item.imageUrl}}"
                 class="strip-img"
-                src="{{item.defaultThumbnailUrl}}"
+                src="{{item.defaultThumbnailUrl || item.imageUrl}}"
                 mode="aspectFill"
               ></image>
               <view wx:else class="strip-ph"></view>

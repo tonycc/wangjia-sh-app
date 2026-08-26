@@ -47,6 +47,15 @@ import {
   selectedCameraForSpace,
   showRenderChargeConfirm,
   furnitureLoadProgressPercent,
+  pickPreferredRoomId,
+  resolveFurnitureReload,
+  roomsNeedingStripThumbnail,
+  shouldContinueThumbnailWarmup,
+  canApplyPreviewFurniture as canApplyPreviewFurnitureForRoom,
+  canMutateWarmupViewer as canMutateWarmupViewerState,
+  shouldScheduleThumbnailCapture,
+  spaceStripDisplayUrl,
+  ThumbnailCaptureQueue,
   withTimeout,
   writeStoredCameras,
   type RenderJobResult,
@@ -96,9 +105,6 @@ Page({
     viewerTargetHeightMm: USER_CAMERA_TARGET_HEIGHT_MM,
     viewerNearMm: 50,
     viewerFarMm: 50000,
-    thumbnailBatchActive: false,
-    thumbnailCoverActive: false,
-    thumbnailFreezeUrl: "",
     showViewer: false,
     showImage: false,
     showEmptyStage: false,
@@ -110,6 +116,9 @@ Page({
     renderProgress: 0,
     furnitureLoading: false,
     furnitureProgress: 0,
+    restoringRenderStates: false,
+    thumbnailWarmupActive: false,
+    thumbnailFreezeUrl: "",
     quota: null as QuotaSummary | null,
   },
 
@@ -127,8 +136,12 @@ Page({
   // 已写入带 modelUrl 的家具，等待 3D 组件 furnituresettled
   previewModelsPending: false,
   furnitureLoadTimer: null as number | null,
+  thumbnailQueue: new ThumbnailCaptureQueue(),
+  // 已成功应用家具的房间；勿用 furniture.length===0 判断重载，避免空场误截图
+  furnitureLoadedRoomId: "",
+  // Viewer 未挂载时未能截到的默认机位；挂载后再补截
+  pendingDefaultThumbnails: {} as Record<string, true>,
   // 每空间最后一个安全机位；360°浏览中的不安全方向不写入，禁止误提交旧方向。
-  freezeImageReady: null as ((value: void) => void) | null,
   cameraByRoom: {} as Record<string, UserCamera>,
 
   onLoad(query: Record<string, string | undefined>): void {
@@ -159,6 +172,48 @@ Page({
     this.clearFurnitureLoadTimer();
     this.thumbnailGeneration += 1;
     this.previewArtifactGeneration += 1;
+    this.thumbnailQueue.clear();
+    if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+      this.setData({
+        thumbnailWarmupActive: false,
+        thumbnailFreezeUrl: "",
+      });
+    }
+  },
+
+  /** 取消后台补截（抬升 generation，作废在途离屏加载）。 */
+  cancelThumbnailWarmup(): void {
+    if (!this.data.thumbnailWarmupActive && !this.data.thumbnailFreezeUrl) {
+      return;
+    }
+    this.thumbnailGeneration += 1;
+    this.previewArtifactGeneration += 1;
+    this.setData({
+      thumbnailWarmupActive: false,
+      thumbnailFreezeUrl: "",
+    });
+  },
+
+  /** 切房时作废补截与在途家具请求，避免离屏任务覆盖当前房间场景。 */
+  abortThumbnailWorkOnRoomChange(): void {
+    if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+      this.setData({
+        thumbnailWarmupActive: false,
+        thumbnailFreezeUrl: "",
+      });
+    }
+    this.thumbnailGeneration += 1;
+    this.previewArtifactGeneration += 1;
+  },
+
+  /** 取消后台补截并拉回当前选中房间 Viewer（渲染/切房打断补截时调用）。 */
+  async cancelThumbnailWarmupAndRestore(): Promise<void> {
+    if (!this.data.thumbnailWarmupActive && !this.data.thumbnailFreezeUrl) {
+      return;
+    }
+    this.cancelThumbnailWarmup();
+    await this.reconcileActiveRoomViewer();
+    this.syncStage();
   },
 
   async loadSpaces(): Promise<void> {
@@ -193,28 +248,51 @@ Page({
       }
       // 恢复上次微调/选择的机位(按 plan 持久化,结构同源;非法值已按后端口径过滤)
       this.cameraByRoom = readStoredCameras(this.cameraCacheScope, spaces);
+      const preferredRoomId = pickPreferredRoomId(spaces, this.entryRoomId);
       this.setData({
         loading: false,
         spaces,
         quota,
-        // 首屏家具与缩略图批处理完成前锁定选房，避免用户切房使旧请求失效后截到空画面
-        thumbnailBatchActive: true,
+        restoringRenderStates: true,
       });
-      const preferredRoomId = spaces.some((space) => space.roomId === this.entryRoomId)
-        ? this.entryRoomId
-        : spaces[0].roomId;
+      // 先激活空间 UI（家具/缩略图非阻塞），再恢复历史任务，避免恢复前误开付费渲染
+      this.activateSpace(preferredRoomId);
       try {
-        await this.selectSpace(preferredRoomId);
-        await this.generateDefaultThumbnails(spaces);
         await this.restoreRenderStates(plan.plan_id);
       } finally {
-        if (this.data.thumbnailBatchActive) {
-          this.setData({ thumbnailBatchActive: false });
-          this.syncStage();
-        }
+        this.setData({ restoringRenderStates: false });
+        this.syncStage();
+      }
+      const activeRoomId = this.data.activeRoomId || preferredRoomId;
+      const captureGeneration = this.thumbnailGeneration;
+      // 恢复结束后消费 pending（仍缺图且家具已落地时）
+      this.flushPendingDefaultThumbnail(activeRoomId);
+      const reload = resolveFurnitureReload({
+        furnitureLoadedRoomId: this.furnitureLoadedRoomId,
+        targetRoomId: activeRoomId,
+      });
+      if (reload.shouldReload) {
+        this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
+        this.armFurnitureLoadTimeout();
+        this.previewModelsPending = false;
+        void this.loadPreviewFurniture(activeRoomId).then((applied) => {
+          if (applied) {
+            void this.ensureDefaultThumbnail(activeRoomId, captureGeneration).then(() => {
+              void this.runThumbnailWarmup(activeRoomId, this.thumbnailGeneration);
+            });
+          }
+        });
+      } else {
+        void this.ensureDefaultThumbnail(activeRoomId, captureGeneration).then(() => {
+          void this.runThumbnailWarmup(activeRoomId, this.thumbnailGeneration);
+        });
       }
     } catch (error) {
-      this.setData({ loading: false, errorText: getErrorMessage(error, "空间列表加载失败") });
+      this.setData({
+        loading: false,
+        restoringRenderStates: false,
+        errorText: getErrorMessage(error, "空间列表加载失败"),
+      });
     }
   },
 
@@ -271,9 +349,9 @@ Page({
           }
         }
       }
-      // 恢复后重选当前空间:若被恢复为 done,大图落到出图机位平视展示效果图
+      // 恢复后刷新当前舞台：若被恢复为 done，大图落到出图机位展示效果图
       if (this.data.activeRoomId) {
-        void this.selectSpace(this.data.activeRoomId);
+        this.activateSpace(this.data.activeRoomId);
       }
     } catch {
       // 恢复失败不影响普通流程
@@ -302,44 +380,50 @@ Page({
       jobId: job.id,
       sceneId: scene.id ?? "",
     };
+    // defaultThumbnailUrl 只保留 3D 默认截图；空间条缺省时由 imageUrl 动态回退
     const camera = cameraFromSceneParams(scene.camera_params);
     if (camera) {
       patch.cameraKey = cameraKeyOf(camera);
     }
     this.updateSpace(space.roomId, patch);
+    // 恢复期间只记 pending，等当前代家具应用后再截（若仍缺 3D 默认图）
+    this.markPendingDefaultThumbnail(space.roomId);
   },
 
   onTapSpace(e: WechatMiniprogram.TouchEvent): void {
-    if (this.data.thumbnailBatchActive) {
-      return;
-    }
     const roomId = String((e.currentTarget.dataset as { roomId: string }).roomId);
     void this.selectSpace(roomId);
   },
 
-  async selectSpace(roomId: string): Promise<void> {
+  /** 同步切换当前空间 UI，不拉取家具/截图（供历史恢复与首屏使用）。 */
+  activateSpace(roomId: string): void {
     const found = this.data.spaces.find((item) => item.roomId === roomId);
     if (!found) {
       return;
     }
     if (roomId !== this.data.activeRoomId) {
-      this.thumbnailGeneration += 1;
+      this.abortThumbnailWorkOnRoomChange();
     }
-    const reloadFurniture = roomId !== this.data.activeRoomId;
-    const captureGeneration = this.thumbnailGeneration;
     const space = found;
     const camera = selectedCameraForSpace(space, this.cameraByRoom);
     const currentViewCameraSafe = isSpaceCameraSafe(space, camera);
     if (camera) {
       this.cameraByRoom[roomId] = camera;
     }
+    const reload = resolveFurnitureReload({
+      furnitureLoadedRoomId: this.furnitureLoadedRoomId,
+      targetRoomId: roomId,
+    });
+    if (reload.shouldReload) {
+      this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
+    }
     this.setData({
       active: space,
       activeRoomId: roomId,
       sceneData: this.structure ? toThreeSceneData(this.structure, roomId) : null,
-      furniture: reloadFurniture ? [] : this.data.furniture,
-      furnitureLoading: reloadFurniture ? true : this.data.furnitureLoading,
-      furnitureProgress: reloadFurniture
+      furniture: reload.shouldReload ? [] : this.data.furniture,
+      furnitureLoading: reload.shouldReload ? true : this.data.furnitureLoading,
+      furnitureProgress: reload.shouldReload
         ? furnitureLoadProgressPercent({ artifactDone: false, loaded: 0, total: 0 })
         : this.data.furnitureProgress,
       viewerCamera: camera,
@@ -347,27 +431,57 @@ Page({
       currentViewCameraSafe,
     });
     this.syncStage();
-    if (reloadFurniture) {
-      this.armFurnitureLoadTimeout();
-      this.previewModelsPending = false;
-      await this.loadPreviewFurniture(roomId);
-      await this.ensureDefaultThumbnail(roomId, captureGeneration);
+  },
+
+  async selectSpace(roomId: string): Promise<void> {
+    const found = this.data.spaces.find((item) => item.roomId === roomId);
+    if (!found) {
       return;
     }
-    await this.ensureDefaultThumbnail(roomId, captureGeneration);
+    const reload = resolveFurnitureReload({
+      furnitureLoadedRoomId: this.furnitureLoadedRoomId,
+      targetRoomId: roomId,
+    });
+    this.activateSpace(roomId);
+    const captureGeneration = this.thumbnailGeneration;
+    if (reload.shouldReload) {
+      this.armFurnitureLoadTimeout();
+      this.previewModelsPending = false;
+      void this.loadPreviewFurniture(roomId).then((applied) => {
+        if (
+          applied
+          && shouldScheduleThumbnailCapture({
+            restoringRenderStates: this.data.restoringRenderStates,
+            furnitureAppliedForRoom: true,
+          })
+        ) {
+          void this.ensureDefaultThumbnail(roomId, captureGeneration).then(() => {
+            void this.runThumbnailWarmup(roomId, this.thumbnailGeneration);
+          });
+        } else if (applied) {
+          this.markPendingDefaultThumbnail(roomId);
+        }
+      });
+      return;
+    }
+    void this.ensureDefaultThumbnail(roomId, captureGeneration).then(() => {
+      void this.runThumbnailWarmup(roomId, this.thumbnailGeneration);
+    });
   },
 
   /**
-   * 拉取 preview-artifact，按 slot 注入 preview_lod；无 URL 时仅体块。
-   * 有 job/scene 优先场景 artifact，失败再回退免费快照预览。
-   * 在拿到签名 URL 之前不把体块家具交给 3D，避免先闪方块再出模型。
+   * 拉取 preview-artifact，按 slot 注入 preview_lod；无 URL 的家具不进入 3D。
+   * @returns 是否已把当前代家具应用到当前房间（过期请求返回 false，勿截图）
    */
-  async loadPreviewFurniture(roomId: string): Promise<void> {
+  async loadPreviewFurniture(
+    roomId: string,
+    options?: { warmupGeneration?: number },
+  ): Promise<boolean> {
     const snapshotId = this.data.snapshotId;
     const layout = this.layout;
     if (!snapshotId || !layout || !roomId) {
       this.completeFurnitureLoad();
-      return;
+      return false;
     }
     const generation = this.previewArtifactGeneration + 1;
     this.previewArtifactGeneration = generation;
@@ -388,48 +502,73 @@ Page({
       } else {
         artifact = await postRoomPreviewArtifact(snapshotId, roomId);
       }
-      if (
-        this.previewArtifactGeneration !== generation
-        || this.data.activeRoomId !== roomId
-      ) {
-        return;
+      if (!canApplyPreviewFurnitureForRoom({
+        activeRoomId: this.data.activeRoomId,
+        roomId,
+        previewArtifactGeneration: this.previewArtifactGeneration,
+        artifactGeneration: generation,
+        thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+        warmupGeneration: options?.warmupGeneration,
+        thumbnailGeneration: this.thumbnailGeneration,
+      })) {
+        return false;
       }
       this.applyFurnitureAfterArtifact(
+        roomId,
         applyPreviewLodToFurniture(
           localFurniture,
           previewLodSourcesBySlot(artifact),
         ),
       );
+      return true;
     } catch (error) {
-      if (
-        this.previewArtifactGeneration !== generation
-        || this.data.activeRoomId !== roomId
-      ) {
-        return;
+      if (!canApplyPreviewFurnitureForRoom({
+        activeRoomId: this.data.activeRoomId,
+        roomId,
+        previewArtifactGeneration: this.previewArtifactGeneration,
+        artifactGeneration: generation,
+        thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+        warmupGeneration: options?.warmupGeneration,
+        thumbnailGeneration: this.thumbnailGeneration,
+      })) {
+        return false;
       }
-      // 404 / 网络失败：回退体块，等组件 settle 后再揭开遮罩
-      console.warn(`[render-space] preview-artifact 不可用，体块回退: ${roomId}`, error);
-      this.applyFurnitureAfterArtifact(localFurniture);
+      // 404 / 网络失败：无真实模型可渲染，仍算当前代已落地（可截空壳结构）
+      console.warn(`[render-space] preview-artifact 不可用，跳过家具模型: ${roomId}`, error);
+      this.applyFurnitureAfterArtifact(roomId, []);
+      return true;
     }
   },
 
-  applyFurnitureAfterArtifact(furniture: ThreeFurnitureItem[]): void {
+  applyFurnitureAfterArtifact(roomId: string, furniture: ThreeFurnitureItem[]): void {
+    this.furnitureLoadedRoomId = roomId;
     const modelCount = furniture.filter((item) => Boolean(item.modelUrl)).length;
+    const isActiveRoom = roomId === this.data.activeRoomId;
     if (furniture.length === 0 || modelCount === 0) {
       this.setData({ furniture });
-      this.completeFurnitureLoad();
+      if (isActiveRoom) {
+        this.completeFurnitureLoad();
+      } else {
+        this.previewModelsPending = false;
+      }
       return;
     }
     this.previewModelsPending = true;
-    this.setData({
-      furniture,
-      furnitureLoading: true,
-      furnitureProgress: furnitureLoadProgressPercent({
-        artifactDone: true,
-        loaded: 0,
-        total: modelCount,
-      }),
-    });
+    if (isActiveRoom) {
+      this.setData({
+        furniture,
+        furnitureLoading: true,
+        furnitureProgress: furnitureLoadProgressPercent({
+          artifactDone: true,
+          loaded: 0,
+          total: modelCount,
+        }),
+      });
+      this.armFurnitureLoadTimeout();
+      return;
+    }
+    // 离屏补截：只更新家具数据，不改动主舞台 loading 状态
+    this.setData({ furniture });
     this.armFurnitureLoadTimeout();
   },
 
@@ -449,6 +588,12 @@ Page({
 
   completeFurnitureLoad(): void {
     this.clearFurnitureLoadTimer();
+    const loadedForActiveRoom = this.furnitureLoadedRoomId === this.data.activeRoomId;
+    if (!loadedForActiveRoom) {
+      // 离屏补截完成：仅清 pending，勿把主舞台 loading 误清为 false
+      this.previewModelsPending = false;
+      return;
+    }
     this.previewModelsPending = false;
     if (!this.data.furnitureLoading) {
       return;
@@ -461,10 +606,51 @@ Page({
     });
   },
 
+  /** 补截结束后把 Viewer 拉回当前选中房间并确保家具已加载。 */
+  async reconcileActiveRoomViewer(): Promise<void> {
+    const roomId = this.data.activeRoomId;
+    const structure = this.structure;
+    if (!roomId || !structure) {
+      return;
+    }
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    const camera = space
+      ? selectedCameraForSpace(space, this.cameraByRoom)
+      : null;
+    this.setData({
+      sceneData: toThreeSceneData(structure, roomId),
+      viewerCamera: camera,
+    });
+    const reload = resolveFurnitureReload({
+      furnitureLoadedRoomId: this.furnitureLoadedRoomId,
+      targetRoomId: roomId,
+    });
+    if (!reload.shouldReload) {
+      return;
+    }
+    this.clearFurnitureLoadTimer();
+    this.previewModelsPending = false;
+    this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
+    this.armFurnitureLoadTimeout();
+    this.setData({
+      furniture: [],
+      furnitureLoading: true,
+      furnitureProgress: furnitureLoadProgressPercent({
+        artifactDone: false,
+        loaded: 0,
+        total: 0,
+      }),
+    });
+    await this.loadPreviewFurniture(roomId);
+  },
+
   handleFurnitureProgress(
     e: WechatMiniprogram.CustomEvent<{ loaded: number; total: number; percent: number }>,
   ): void {
     if (!this.previewModelsPending) {
+      return;
+    }
+    if (this.furnitureLoadedRoomId !== this.data.activeRoomId) {
       return;
     }
     this.setData({
@@ -483,21 +669,12 @@ Page({
     this.completeFurnitureLoad();
   },
 
-  handleFreezeImageLoad(): void {
-    this.freezeImageReady?.();
-  },
-
   handleCameraChange(e: WechatMiniprogram.CustomEvent<UserCamera>): void {
-    if (this.data.thumbnailBatchActive || this.data.thumbnailCoverActive) {
-      return;
-    }
     const roomId = this.data.activeRoomId;
     const space = this.data.spaces.find((item) => item.roomId === roomId);
     if (!roomId || !space) {
       return;
     }
-    // 浏览允许转满 360°；不安全方向只保留在组件的当前观察状态，
-    // 不覆盖最后安全相机，避免渲染误提交为另一个方向。
     const isSafe = isSpaceCameraSafe(space, e.detail);
     this.setData({ currentViewCameraSafe: isSafe });
     if (!isSafe) {
@@ -518,216 +695,57 @@ Page({
     writeStoredCameras(this.cameraCacheScope, this.cameraByRoom);
   },
 
-  // 复用主预览 Canvas 给每个空间拍默认视角缩略图。
-  // 原生 WebGL 盖不住，必须先卸掉主舞台画布、只留冻帧，再在屏幕外切房截图。
-  async generateDefaultThumbnails(spaces: SpaceItem[]): Promise<void> {
-    const structure = this.structure;
-    const layout = this.layout;
-    if (!structure || !layout) {
-      return;
-    }
-    const generation = this.thumbnailGeneration;
-    const restoreRoomId = this.data.activeRoomId || spaces[0]?.roomId || "";
-    const restoreViewingThreeD = this.data.viewingThreeD;
-    const candidates = spaces.filter((space) => Boolean(space.initialCamera));
-    if (candidates.length === 0) {
-      return;
-    }
-    this.previewArtifactGeneration += 1;
-    this.setData({ thumbnailBatchActive: true, viewingThreeD: true });
-    this.syncStage();
-
-    const waitForCover = async (freezeUrl: string): Promise<boolean> => {
-      if (!freezeUrl) {
-        return false;
-      }
-      const loaded = new Promise<void>((resolve) => {
-        this.freezeImageReady = resolve;
-      });
-      await new Promise<void>((resolve) => {
-        this.setData({ thumbnailFreezeUrl: freezeUrl }, resolve);
-      });
-      await Promise.race([
-        loaded,
-        new Promise<void>((resolve) => setTimeout(resolve, 400)),
-      ]);
-      this.freezeImageReady = null;
-      await new Promise<void>((resolve) => {
-        this.setData({ thumbnailCoverActive: true }, resolve);
-      });
-      await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      return true;
-    };
-
-    const patchThumb = (roomId: string, thumbnailUrl: string): void => {
-      this.setData({
-        spaces: this.data.spaces.map((item) =>
-          item.roomId === roomId && !item.defaultThumbnailUrl
-            ? { ...item, defaultThumbnailUrl: thumbnailUrl }
-            : item,
-        ),
-      });
-    };
-
-    const captureSpace = async (space: SpaceItem): Promise<string> => {
-      if (this.thumbnailGeneration !== generation || !space.initialCamera) {
-        return "";
-      }
-      await new Promise<void>((resolve) => {
-        this.setData({
-          sceneData: toThreeSceneData(structure, space.roomId),
-          furniture: [],
-          viewerCamera: space.initialCamera,
-        }, resolve);
-      });
-      try {
-        const artifact = await postRoomPreviewArtifact(this.data.snapshotId, space.roomId);
-        if (this.thumbnailGeneration !== generation) {
-          return "";
-        }
-        await new Promise<void>((resolve) => {
-          this.setData({
-            furniture: applyPreviewLodToFurniture(
-              toThreeFurnitureItems(layout, space.roomId),
-              previewLodSourcesBySlot(artifact),
-            ),
-          }, resolve);
-        });
-      } catch {
-        if (this.thumbnailGeneration !== generation) {
-          return "";
-        }
-        await new Promise<void>((resolve) => {
-          this.setData({
-            furniture: toThreeFurnitureItems(layout, space.roomId),
-          }, resolve);
-        });
-      }
-      await new Promise<void>((resolve) => wx.nextTick(resolve));
-      await new Promise<void>((resolve) => setTimeout(resolve, 80));
-      return this.snapshotDefaultView(generation);
-    };
-
-    try {
-      const current = this.data.spaces.find((item) => item.roomId === restoreRoomId);
-      let freezeUrl = current?.defaultThumbnailUrl || "";
-      if (current?.initialCamera && !freezeUrl) {
-        try {
-          freezeUrl = await this.snapshotDefaultView(generation);
-          if (freezeUrl && this.thumbnailGeneration === generation) {
-            patchThumb(current.roomId, freezeUrl);
-          }
-        } catch (error) {
-          console.warn(
-            `[render-space] 默认视角缩略图生成失败: ${current.roomId}`,
-            error,
-          );
-          return;
-        }
-      }
-      if (freezeUrl && this.thumbnailGeneration === generation) {
-        const covered = await waitForCover(freezeUrl);
-        if (!covered) {
-          return;
-        }
-      } else {
-        // 没有冻帧就不要切房，否则主视图会跟着跳
-        return;
-      }
-      for (const space of candidates) {
-        if (this.thumbnailGeneration !== generation) {
-          return;
-        }
-        const already = this.data.spaces.find((item) => item.roomId === space.roomId);
-        if (already?.defaultThumbnailUrl) {
-          continue;
-        }
-        try {
-          const thumbnailUrl = await captureSpace(space);
-          if (thumbnailUrl && this.thumbnailGeneration === generation) {
-            patchThumb(space.roomId, thumbnailUrl);
-          }
-        } catch (error) {
-          console.warn(`[render-space] 默认视角缩略图生成失败: ${space.roomId}`, error);
-        }
-      }
-    } finally {
-      if (this.thumbnailGeneration === generation) {
-        const restoreSpace = this.data.spaces.find((item) => item.roomId === restoreRoomId);
-        let furniture: ThreeFurnitureItem[] = [];
-        if (restoreSpace) {
-          furniture = toThreeFurnitureItems(layout, restoreSpace.roomId);
-          try {
-            const artifact = await postRoomPreviewArtifact(
-              this.data.snapshotId,
-              restoreSpace.roomId,
-            );
-            if (this.thumbnailGeneration === generation) {
-              furniture = applyPreviewLodToFurniture(
-                furniture,
-                previewLodSourcesBySlot(artifact),
-              );
-            }
-          } catch (error) {
-            console.warn(
-              `[render-space] 恢复预览时 preview-artifact 不可用: ${restoreSpace.roomId}`,
-              error,
-            );
-          }
-        }
-        if (this.thumbnailGeneration === generation) {
-          await new Promise<void>((resolve) => {
-            this.setData({
-              viewingThreeD: restoreViewingThreeD,
-              sceneData: restoreSpace
-                ? toThreeSceneData(structure, restoreSpace.roomId)
-                : null,
-              viewerCamera: restoreSpace
-                ? selectedCameraForSpace(restoreSpace, this.cameraByRoom)
-                : null,
-            }, resolve);
-          });
-          this.applyFurnitureAfterArtifact(furniture);
-          await new Promise<void>((resolve) => setTimeout(resolve, 120));
-          this.setData({
-            thumbnailBatchActive: false,
-            thumbnailCoverActive: false,
-          });
-          this.syncStage();
-          await new Promise<void>((resolve) => setTimeout(resolve, 240));
-          if (this.thumbnailGeneration === generation) {
-            this.setData({ thumbnailFreezeUrl: "" });
-          }
-        }
-      }
-    }
-  },
-
+  /** 当前空间稳定后按需生成默认机位缩略图，不阻塞选房与渲染。 */
   async ensureDefaultThumbnail(roomId: string, generation: number): Promise<void> {
+    if (!roomId || this.thumbnailGeneration !== generation) {
+      return;
+    }
+    // 后台补截时 activeRoomId 仍是用户选中空间，允许对目标 roomId 截图
     if (
-      !roomId
-      || this.data.thumbnailBatchActive
-      || this.thumbnailGeneration !== generation
-      || this.data.activeRoomId !== roomId
+      this.data.activeRoomId !== roomId
+      && !this.data.thumbnailWarmupActive
     ) {
+      return;
+    }
+    if (this.data.restoringRenderStates) {
+      this.markPendingDefaultThumbnail(roomId);
       return;
     }
     const space = this.data.spaces.find((item) => item.roomId === roomId);
     if (!space?.initialCamera || space.defaultThumbnailUrl) {
+      this.clearPendingDefaultThumbnail(roomId);
       return;
     }
+    // 完成态效果图仅作空间条动态回退，不写入 defaultThumbnailUrl；有 Viewer 时仍截 3D 默认图
     if (!this.data.showViewer) {
+      this.markPendingDefaultThumbnail(roomId);
+      return;
+    }
+    // 家具尚未落地到目标房间时勿截，避免空场缩略图
+    if (this.furnitureLoadedRoomId !== roomId) {
+      this.markPendingDefaultThumbnail(roomId);
       return;
     }
     try {
-      const thumbnailUrl = await this.snapshotDefaultView(generation);
+      const thumbnailUrl = await this.thumbnailQueue.enqueue(
+        roomId,
+        generation,
+        () => this.snapshotDefaultView(generation, space.initialCamera!),
+      );
       if (!thumbnailUrl || this.thumbnailGeneration !== generation) {
         return;
       }
       const current = this.data.spaces.find((item) => item.roomId === roomId);
-      if (!current || current.defaultThumbnailUrl || this.data.activeRoomId !== roomId) {
+      if (!current || current.defaultThumbnailUrl) {
         return;
       }
+      if (
+        this.data.activeRoomId !== roomId
+        && !this.data.thumbnailWarmupActive
+      ) {
+        return;
+      }
+      this.clearPendingDefaultThumbnail(roomId);
       this.setData({
         spaces: this.data.spaces.map((item) =>
           item.roomId === roomId
@@ -740,17 +758,191 @@ Page({
     }
   },
 
-  async snapshotDefaultView(generation: number): Promise<string> {
-    // 只对画布尚未挂上做有限重试；导出超时等失败立即放弃，避免锁交互数十秒。
+  clearPendingDefaultThumbnail(roomId: string): void {
+    if (!this.pendingDefaultThumbnails[roomId]) {
+      return;
+    }
+    const next = { ...this.pendingDefaultThumbnails };
+    delete next[roomId];
+    this.pendingDefaultThumbnails = next;
+  },
+
+  /** 只记录待截，不立即调度（恢复中 / Viewer 未就绪时使用）。 */
+  markPendingDefaultThumbnail(roomId: string): void {
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    if (!space?.initialCamera || space.defaultThumbnailUrl) {
+      return;
+    }
+    this.pendingDefaultThumbnails[roomId] = true;
+  },
+
+  /** 当前房间可截时消费 pending。 */
+  flushPendingDefaultThumbnail(roomId: string): void {
+    if (!this.pendingDefaultThumbnails[roomId]) {
+      return;
+    }
+    if (this.data.restoringRenderStates || this.data.activeRoomId !== roomId) {
+      return;
+    }
+    void this.ensureDefaultThumbnail(roomId, this.thumbnailGeneration);
+  },
+
+  /**
+   * 首屏稳定后后台补全其余空间条缩略图：复用主 Canvas 离屏截图，
+   * 用冻结帧遮住切景闪烁；不改 activeRoomId，选房/渲染抬升 generation 即取消。
+   */
+  async runThumbnailWarmup(anchorRoomId: string, generation: number): Promise<void> {
+    if (
+      !shouldContinueThumbnailWarmup({
+        warmupGeneration: generation,
+        currentGeneration: this.thumbnailGeneration,
+      })
+      || this.data.thumbnailWarmupActive
+      || this.data.restoringRenderStates
+    ) {
+      return;
+    }
+    const pending = roomsNeedingStripThumbnail(this.data.spaces)
+      .filter((roomId) => roomId !== anchorRoomId);
+    if (pending.length === 0) {
+      return;
+    }
+
+    const anchor = this.data.spaces.find((item) => item.roomId === anchorRoomId);
+    let freezeUrl = anchor?.defaultThumbnailUrl || anchor?.imageUrl || "";
+    if (!freezeUrl && this.data.showViewer && anchor?.initialCamera) {
+      try {
+        freezeUrl = await this.snapshotDefaultView(generation, anchor.initialCamera);
+      } catch {
+        freezeUrl = "";
+      }
+    }
+    if (
+      !shouldContinueThumbnailWarmup({
+        warmupGeneration: generation,
+        currentGeneration: this.thumbnailGeneration,
+      })
+    ) {
+      return;
+    }
+
+    this.setData({
+      thumbnailWarmupActive: true,
+      thumbnailFreezeUrl: freezeUrl,
+    });
+    this.syncStage();
+
+    try {
+      for (const roomId of pending) {
+        if (
+          !shouldContinueThumbnailWarmup({
+            warmupGeneration: generation,
+            currentGeneration: this.thumbnailGeneration,
+          })
+        ) {
+          break;
+        }
+        await this.captureWarmupThumbnail(roomId, generation);
+      }
+    } finally {
+      const stillMine = shouldContinueThumbnailWarmup({
+        warmupGeneration: generation,
+        currentGeneration: this.thumbnailGeneration,
+      });
+      if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+        this.setData({
+          thumbnailWarmupActive: false,
+          thumbnailFreezeUrl: "",
+        });
+      }
+      if (stillMine) {
+        await this.reconcileActiveRoomViewer();
+        this.syncStage();
+      }
+    }
+  },
+
+  /** 仅切换离屏 Viewer 场景，不改用户当前选中的空间。 */
+  async captureWarmupThumbnail(roomId: string, generation: number): Promise<void> {
+    if (
+      !shouldContinueThumbnailWarmup({
+        warmupGeneration: generation,
+        currentGeneration: this.thumbnailGeneration,
+      })
+    ) {
+      return;
+    }
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    if (!space?.initialCamera || spaceStripDisplayUrl(space) || !this.structure) {
+      return;
+    }
+    const camera = selectedCameraForSpace(space, this.cameraByRoom) ?? space.initialCamera;
+    const reload = resolveFurnitureReload({
+      furnitureLoadedRoomId: this.furnitureLoadedRoomId,
+      targetRoomId: roomId,
+    });
+    if (reload.shouldReload) {
+      this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
+      this.armFurnitureLoadTimeout();
+      this.previewModelsPending = false;
+      if (!canMutateWarmupViewerState({
+        thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+        warmupGeneration: generation,
+        thumbnailGeneration: this.thumbnailGeneration,
+      })) {
+        return;
+      }
+      this.setData({
+        sceneData: toThreeSceneData(this.structure, roomId),
+        furniture: [],
+        viewerCamera: camera,
+      });
+      this.syncStage();
+      const applied = await this.loadPreviewFurniture(roomId, { warmupGeneration: generation });
+      if (
+        !applied
+        || !canMutateWarmupViewerState({
+          thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+          warmupGeneration: generation,
+          thumbnailGeneration: this.thumbnailGeneration,
+        })
+      ) {
+        return;
+      }
+    } else {
+      if (!canMutateWarmupViewerState({
+        thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+        warmupGeneration: generation,
+        thumbnailGeneration: this.thumbnailGeneration,
+      })) {
+        return;
+      }
+      this.setData({
+        sceneData: toThreeSceneData(this.structure, roomId),
+        viewerCamera: camera,
+      });
+      this.syncStage();
+    }
+    if (!canMutateWarmupViewerState({
+      thumbnailWarmupActive: this.data.thumbnailWarmupActive,
+      warmupGeneration: generation,
+      thumbnailGeneration: this.thumbnailGeneration,
+    })) {
+      return;
+    }
+    await this.ensureDefaultThumbnail(roomId, generation);
+  },
+
+  async snapshotDefaultView(
+    generation: number,
+    camera: UserCamera,
+  ): Promise<string> {
     const notReadyError = new Error("3D 缩略图组件未就绪");
     for (let attempt = 0; attempt < 10; attempt += 1) {
       if (this.thumbnailGeneration !== generation) {
         return "";
       }
-      const viewer = (
-        this.selectComponent("#space-viewer")
-        || this.selectComponent("#space-viewer-offscreen")
-      ) as unknown as SnapshotViewerInstance | null;
+      const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
       if (!viewer) {
         await new Promise<void>((resolve) => setTimeout(resolve, 80));
         continue;
@@ -760,7 +952,7 @@ Page({
         return "";
       }
       return withTimeout(
-        viewer.snapshotView(),
+        viewer.snapshotView(camera),
         THUMBNAIL_SNAPSHOT_TIMEOUT_MS,
         "3D 默认机位缩略图导出超时",
       );
@@ -822,25 +1014,32 @@ Page({
     this.setData({
       viewingThreeD,
       currentViewCameraSafe: true,
+    }, () => {
+      if (viewingThreeD && this.data.furniture.some((item) => Boolean(item.modelUrl))) {
+        this.previewModelsPending = true;
+        this.setData({
+          furnitureLoading: true,
+          furnitureProgress: furnitureLoadProgressPercent({
+            artifactDone: true,
+            loaded: 0,
+            total: this.data.furniture.filter((item) => Boolean(item.modelUrl)).length,
+          }),
+        });
+        this.armFurnitureLoadTimeout();
+      }
+      this.syncStage();
+      if (viewingThreeD) {
+        this.flushPendingDefaultThumbnail(this.data.activeRoomId);
+      }
     });
-    if (viewingThreeD && this.data.furniture.some((item) => Boolean(item.modelUrl))) {
-      this.previewModelsPending = true;
-      this.setData({
-        furnitureLoading: true,
-        furnitureProgress: furnitureLoadProgressPercent({
-          artifactDone: true,
-          loaded: 0,
-          total: this.data.furniture.filter((item) => Boolean(item.modelUrl)).length,
-        }),
-      });
-      this.armFurnitureLoadTimeout();
-    }
-    this.syncStage();
   },
 
   handleTapRender(): void {
-    if (this.data.thumbnailBatchActive) {
+    if (this.data.restoringRenderStates) {
       return;
+    }
+    if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+      void this.cancelThumbnailWarmupAndRestore();
     }
     const space = this.data.active;
     if (!space || space.state === "rendering") {
@@ -910,6 +1109,9 @@ Page({
   },
 
   async renderSpace(roomId: string): Promise<void> {
+    if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+      await this.cancelThumbnailWarmupAndRestore();
+    }
     const plan = this.plan;
     const style = this.style;
     if (!plan || !style) {
@@ -1090,6 +1292,13 @@ Page({
           jobId,
           sceneId,
         });
+        // 不把效果图写入 defaultThumbnailUrl；缺 3D 默认图时空间条回退 imageUrl
+        const space = this.data.spaces.find((item) => item.roomId === roomId);
+        if (space?.defaultThumbnailUrl) {
+          this.clearPendingDefaultThumbnail(roomId);
+        } else {
+          this.markPendingDefaultThumbnail(roomId);
+        }
       } else if (isRenderJobFailed(job.status)) {
         this.stopPolling();
         this.stopProgress();
@@ -1133,23 +1342,24 @@ Page({
         && active.cameraKey !== ""
         && active.cameraKey === cameraKeyOf(selectedCamera),
     );
-    const showImage = canShowResult
-      && !this.data.viewingThreeD
-      && !this.data.thumbnailBatchActive;
-    // 渲染中走冻结帧块,live canvas 隐藏(否则原生 canvas 盖住冻结帧+进度条)
+    const showImage = canShowResult && !this.data.viewingThreeD;
     const hasSafeCamera = Boolean(
       active
       && this.data.currentViewCameraSafe
       && isSpaceCameraSafe(active, selectedCamera),
     );
+    // 后台补截时强制挂载 Viewer（可离屏），即便主舞台正在看效果图
     const showViewer = Boolean(
-      this.data.thumbnailBatchActive
-      || (
-        active
-        && selectedCamera
-        && this.data.sceneData
-        && !showImage
-        && !isRendering
+      this.data.sceneData
+      && (
+        this.data.thumbnailWarmupActive
+          ? Boolean(this.data.viewerCamera)
+          : (
+            active
+            && selectedCamera
+            && !showImage
+            && !isRendering
+          )
       ),
     );
     const showEmptyStage = Boolean(
@@ -1167,13 +1377,15 @@ Page({
       viewerEyeHeightMm: USER_CAMERA_EYE_HEIGHT_MM,
       viewerTargetHeightMm: USER_CAMERA_TARGET_HEIGHT_MM,
       renderDisabled:
-        this.data.thumbnailBatchActive
+        this.data.restoringRenderStates
         || !active
         || !hasSafeCamera
         || active.state === "rendering"
         || quotaBlocksNewJob,
       renderButtonText:
-        !selectedCamera
+        this.data.restoringRenderStates
+          ? "同步任务中…"
+          : !selectedCamera
           ? "暂无安全视角"
           : !hasSafeCamera
             ? "换个方向后渲染"

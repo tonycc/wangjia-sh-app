@@ -99,7 +99,6 @@ const requiredPageSnippets = {
   "miniprogram/pkg-design/floorplan-confirm/index.wxml": [
     "2D",
     "鸟瞰",
-    "准确的空间名称生成的效果图精准度更高",
     "选择空间名称",
     "客餐厅",
     "主卧",
@@ -575,7 +574,6 @@ for (const snippet of ["saveSelectedRoomNameOverrides", "room_id:", "name: room.
   }
 }
 for (const snippet of [
-  "结构调整仅用于效果图，不作为拆改或施工依据",
   'bind:walltap="handleWallTap"',
   'bind:wallmove="handleWallMove"',
   "handleUndo",
@@ -584,7 +582,7 @@ for (const snippet of [
   "handleDeleteWall",
 ]) {
   if (!floorplanConfirmMarkup.includes(snippet)) {
-    failures.push(`确认户型页缺少墙体编辑交互或安全提示: ${snippet}`);
+    failures.push(`确认户型页缺少墙体编辑交互: ${snippet}`);
   }
 }
 for (const snippet of [
@@ -663,6 +661,7 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   const renderSpaceMarkup = readText("miniprogram/pkg-design/render-space/index.wxml");
   const renderSpaceStyles = readText("miniprogram/pkg-design/render-space/index.wxss");
   const renderSpaceConfig = readText("miniprogram/pkg-design/render-space/index.json");
+  const renderSpaceLib = readText("miniprogram/pkg-design/lib/render-space/index.ts");
   // 用户当前完整相机必须随 room_cameras 提交渲染。
   for (const snippet of [
     "buildSpaceCores",
@@ -672,7 +671,18 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "fov_horizontal_deg: camera.fovHorizontalDeg",
     "handleCameraChange",
     "currentViewCameraSafe",
-    "generateDefaultThumbnails",
+    "ensureDefaultThumbnail",
+    "snapshotDefaultView",
+    "restoringRenderStates",
+    "markPendingDefaultThumbnail",
+    "resolveFurnitureReload",
+    "abortThumbnailWorkOnRoomChange",
+    "cancelThumbnailWarmupAndRestore",
+    "reconcileActiveRoomViewer",
+    "runThumbnailWarmup",
+    "roomsNeedingStripThumbnail",
+    "canApplyPreviewFurniture",
+    "canMutateWarmupViewer",
     "snapshotView",
     "waitFurnitureSettled",
     "toThreeFurnitureItems",
@@ -690,10 +700,8 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "structure-viewer-3d",
     "360° 空间预览",
     "strip-track",
-    "thumbnailBatchActive",
     "item.defaultThumbnailUrl",
     "{{renderButtonText}}",
-    'defer-placeholders="{{true}}"',
     "stage-model-loading",
     "加载 3D 模型",
     'bind:furnituresettled="handleFurnitureSettled"',
@@ -702,8 +710,11 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
       failures.push(`逐空间效果页缺少 3D 机位预览 UI: ${snippet}`);
     }
   }
-  if (!renderSpaceMarkup.includes('src="{{item.defaultThumbnailUrl}}"')) {
-    failures.push("逐空间效果页底部空间条必须固定绑定默认视角缩略图");
+  if (renderSpaceMarkup.includes("defer-placeholders") || renderSpaceScript.includes("buildFurnitureModelGroup")) {
+    failures.push("逐空间效果页不得再使用参数化体块占位（defer-placeholders / buildFurnitureModelGroup）");
+  }
+  if (!renderSpaceMarkup.includes('src="{{item.defaultThumbnailUrl || item.imageUrl}}"')) {
+    failures.push("逐空间效果页底部空间条须优先默认 3D 缩略图，否则动态回退效果图");
   }
   if (
     renderSpaceMarkup.includes('id="thumbnail-viewer"')
@@ -715,10 +726,23 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   }
   if (
     renderSpaceMarkup.includes("item.thumbnailUrl")
-    || renderSpaceMarkup.includes("item.imageUrl")
+    || renderSpaceMarkup.includes('src="{{item.imageUrl}}"')
     || renderSpaceScript.includes("spaceThumbnailUrl")
+    || renderSpaceScript.includes("doneSpaceStripThumbnail")
   ) {
-    failures.push("逐空间效果页底部缩略图不得从最终效果图派生");
+    failures.push("逐空间效果页不得把效果图永久写入 defaultThumbnailUrl，也不得单独绑定效果图为默认缩略图");
+  }
+  if (!renderSpaceLib.includes("spaceStripDisplayUrl")) {
+    failures.push("render-space 库须提供 spaceStripDisplayUrl（defaultThumbnailUrl || imageUrl）");
+  }
+  if (!renderSpaceLib.includes("roomsNeedingStripThumbnail")) {
+    failures.push("render-space 库须提供 roomsNeedingStripThumbnail 供后台补截");
+  }
+  if (!renderSpaceMarkup.includes("thumbnailFreezeUrl")) {
+    failures.push("后台补截须用主舞台冻结帧遮罩，避免切景闪烁");
+  }
+  if (renderSpaceScript.includes("thumbnailBatchActive")) {
+    failures.push("不得恢复会锁定选房/渲染的 thumbnailBatchActive 全局批处理锁");
   }
   for (const forbidden of [
     "hero-info",

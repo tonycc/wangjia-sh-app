@@ -140,6 +140,24 @@ function pointPolygonClearance(point: Point2D, polygon: Point2D[]): number {
   return best;
 }
 
+/** 点到多边形边界的最短距离（房内/房外均按边距计算，不用于碰撞语义）。 */
+export function pointToPolygonBoundaryDistance(
+  point: Point2D,
+  polygon: Point2D[],
+): number {
+  if (polygon.length < 2) {
+    return 0;
+  }
+  let best = Infinity;
+  for (let index = 0; index < polygon.length; index += 1) {
+    best = Math.min(
+      best,
+      pointSegmentDistance(point, polygon[index], polygon[(index + 1) % polygon.length]),
+    );
+  }
+  return Number.isFinite(best) ? best : 0;
+}
+
 function furnitureFootprint(item: FurniturePoint): Point2D[] {
   const width = item.widthMm ?? Math.sqrt(Math.max(item.areaMm2, 0));
   const depth = item.depthMm ?? Math.sqrt(Math.max(item.areaMm2, 0));
@@ -206,7 +224,7 @@ function normalizeAngleRad(angle: number): number {
   return normalized;
 }
 
-function footprintFitsHorizontalFov(
+export function footprintFitsHorizontalFov(
   camera: UserCamera,
   item: FurniturePoint,
 ): boolean {
@@ -459,18 +477,120 @@ function visibleFurnitureCount(
   ).length;
 }
 
-/**
- * 找到唯一的3D导航起点。卫生间按可见设施种类、可见设施数量排序；其他房间
- * 保持简单的家具聚焦安全起点。用户仍可自行旋转/缩放并提交当前相机。
- */
-export function roomNavigationStartCamera(
-  polygon: Point2D[],
-  furniture: FurniturePoint[] = [],
-  obstacles: CameraObstacle[] = [],
-): UserCamera | null {
-  if (polygon.length < 3) {
-    return null;
+/** 默认渲染构图：主要家具权重（床/沙发/餐桌/电视优先于小件）。 */
+export function furnitureRenderWeight(item: FurniturePoint): number {
+  const raw = (item.name ?? "").trim();
+  const lower = raw.toLowerCase().replace(/\s+/g, " ");
+  // 先排除易被子串误伤的小件，再做精确/词边界匹配。
+  if (
+    /床头柜|床头桌|床边柜|床尾凳|床垫/.test(raw)
+    || /\bbedside\b|\bheadboard\b|\bnightstand\b/.test(lower)
+  ) {
+    return Math.min(40, Math.sqrt(Math.max(item.areaMm2, 0)) / 80);
   }
+  if (/电视柜|电视墙|电视架|电视桌/.test(raw) || /\btv\s*(cabinet|stand|console)\b/.test(lower)) {
+    return Math.min(40, Math.sqrt(Math.max(item.areaMm2, 0)) / 80);
+  }
+  if (/餐椅|dining\s*chair/.test(lower) || /餐椅/.test(raw)) {
+    return Math.min(40, Math.sqrt(Math.max(item.areaMm2, 0)) / 80);
+  }
+
+  const exactWeight: Record<string, number> = {
+    床: 100,
+    双人床: 100,
+    单人床: 100,
+    榻榻米床: 100,
+    bed: 100,
+    沙发: 100,
+    三人沙发: 100,
+    双人沙发: 100,
+    转角沙发: 100,
+    sofa: 100,
+    餐桌: 90,
+    "dining table": 90,
+    电视: 70,
+    电视机: 70,
+    tv: 70,
+    television: 70,
+  };
+  if (exactWeight[raw] !== undefined) {
+    return exactWeight[raw];
+  }
+  if (exactWeight[lower] !== undefined) {
+    return exactWeight[lower];
+  }
+  if (/\bbeds?\b/.test(lower)) {
+    return 100;
+  }
+  if (/\bsofas?\b/.test(lower)) {
+    return 100;
+  }
+  if (/\bdining\s+tables?\b/.test(lower)) {
+    return 90;
+  }
+  if (/\btvs?\b|\btelevisions?\b/.test(lower)) {
+    return 70;
+  }
+  // 中文：整词结尾匹配，避免「床头柜」一类
+  if (/(^|[^柜桌垫凳])床$/.test(raw) || raw === "床") {
+    return 100;
+  }
+  if (/沙发$/.test(raw)) {
+    return 100;
+  }
+  if (/餐桌$/.test(raw)) {
+    return 90;
+  }
+  if (/^电视$|电视机$/.test(raw)) {
+    return 70;
+  }
+  return Math.min(40, Math.sqrt(Math.max(item.areaMm2, 0)) / 80);
+}
+
+function furnitureFrontDirection(item: FurniturePoint): Point2D {
+  const theta = ((item.frontDeg ?? 0) * Math.PI) / 180;
+  return { x: Math.cos(theta), y: Math.sin(theta) };
+}
+
+/**
+ * 相机是否从家具正面方向观察。
+ * orientation/frontDeg 为家具向外正面法向，故用「家具中心 → 相机」与法向点乘。
+ */
+export function frontFacingBonus(camera: UserCamera, item: FurniturePoint): number {
+  const viewX = camera.eyeXMm - item.xMm;
+  const viewY = camera.eyeYMm - item.yMm;
+  const viewLen = Math.hypot(viewX, viewY);
+  if (viewLen < 1) {
+    return 0;
+  }
+  const front = furnitureFrontDirection(item);
+  const alignment = (viewX / viewLen) * front.x + (viewY / viewLen) * front.y;
+  if (alignment > 0.35) {
+    return 1 + alignment * 0.5;
+  }
+  if (alignment > -0.15) {
+    return 0.2;
+  }
+  return -1.5;
+}
+
+function cameraTieBreak(camera: UserCamera): number {
+  return (
+    camera.eyeXMm * 1e-6
+    + camera.eyeYMm * 1e-9
+    + camera.targetXMm * 1e-12
+    + camera.targetYMm * 1e-15
+    + camera.fovHorizontalDeg * 1e-18
+  );
+}
+
+function enumerateSafeCameraCandidates(
+  polygon: Point2D[],
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[],
+  minSeparationMm: number,
+  extraTargets: Point2D[] = [],
+): UserCamera[] {
   const points = navigationGrid(polygon);
   const bathroomFixtures = furniture.filter((item) =>
     bathroomFixtureKind(item) !== null,
@@ -479,9 +599,12 @@ export function roomNavigationStartCamera(
     ? bathroomFixtures
     : furniture;
   const furnitureFocus = furnitureFocusPoint(focusFurniture, polygon);
-  const targets = furnitureFocus ? [furnitureFocus, ...points] : points;
-  let bestBathroomCamera: UserCamera | null = null;
-  let bestBathroomScore = -Infinity;
+  const targets = [
+    ...(furnitureFocus ? [furnitureFocus] : []),
+    ...extraTargets,
+    ...points,
+  ];
+  const candidates: UserCamera[] = [];
   for (const target of targets) {
     const eyes = [...points].sort((left, right) =>
       Math.hypot(right.x - target.x, right.y - target.y)
@@ -499,37 +622,196 @@ export function roomNavigationStartCamera(
           targetXMm: target.x,
           targetYMm: target.y,
         };
-        if (!isUserCameraSafe(camera, polygon, furniture, obstacles, 1000)) {
-          continue;
-        }
-        if (bathroomFixtures.length === 0) {
-          return camera;
-        }
-        const visibleKinds = visibleBathroomFixtureKinds(
-          camera,
-          polygon,
-          furniture,
-          obstacles,
-        ).length;
-        const visibleFixtures = visibleFurnitureCount(
-          camera,
-          polygon,
-          bathroomFixtures,
-          furniture,
-          obstacles,
-        );
-        const distance = Math.hypot(eye.x - target.x, eye.y - target.y);
-        const score =
-          visibleKinds * 1_000_000
-          + visibleFixtures * 10_000
-          + distance
-          - (fovHorizontalDeg - DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG);
-        if (score > bestBathroomScore) {
-          bestBathroomScore = score;
-          bestBathroomCamera = camera;
+        if (isUserCameraSafe(camera, polygon, furniture, obstacles, minSeparationMm)) {
+          candidates.push(camera);
         }
       }
     }
   }
-  return bestBathroomCamera;
+  return candidates;
+}
+
+function scoreBathroomRenderCamera(
+  camera: UserCamera,
+  polygon: Point2D[],
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[],
+  bathroomFixtures: FurniturePoint[],
+): number {
+  const visibleKinds = visibleBathroomFixtureKinds(
+    camera,
+    polygon,
+    furniture,
+    obstacles,
+  ).length;
+  const visibleFixtures = visibleFurnitureCount(
+    camera,
+    polygon,
+    bathroomFixtures,
+    furniture,
+    obstacles,
+  );
+  const distance = Math.hypot(
+    camera.eyeXMm - camera.targetXMm,
+    camera.eyeYMm - camera.targetYMm,
+  );
+  return (
+    visibleKinds * 1_000_000
+    + visibleFixtures * 10_000
+    + distance
+    - (camera.fovHorizontalDeg - DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG) * 100
+    + cameraTieBreak(camera)
+  );
+}
+
+function scoreDefaultRenderCamera(
+  camera: UserCamera,
+  polygon: Point2D[],
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[],
+): number {
+  let score = camera.fovHorizontalDeg === DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG
+    ? 50_000
+    : 0;
+  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
+  const scoredItems = primary.length > 0 ? primary : furniture;
+  for (const item of scoredItems) {
+    const weight = furnitureRenderWeight(item);
+    if (footprintFitsHorizontalFov(camera, item)) {
+      score += weight * 12_000;
+    }
+    if (isFurnitureVisibleFromCamera(
+      camera,
+      item,
+      polygon,
+      furniture,
+      obstacles,
+    )) {
+      score += weight * 8_000;
+      score += frontFacingBonus(camera, item) * weight * 12_000;
+    }
+  }
+  const distance = Math.hypot(
+    camera.eyeXMm - camera.targetXMm,
+    camera.eyeYMm - camera.targetYMm,
+  );
+  if (distance >= 1800 && distance <= 4200) {
+    score += 4_000;
+  } else if (distance >= 1200) {
+    score += 1_500;
+  }
+  score += Math.min(pointToPolygonBoundaryDistance(
+    { x: camera.eyeXMm, y: camera.eyeYMm },
+    polygon,
+  ), 800);
+  score += cameraTieBreak(camera);
+  return score;
+}
+
+function pickBestCamera(
+  candidates: UserCamera[],
+  score: (camera: UserCamera) => number,
+): UserCamera | null {
+  let best: UserCamera | null = null;
+  let bestScore = -Infinity;
+  for (const camera of candidates) {
+    const value = score(camera);
+    if (value > bestScore) {
+      bestScore = value;
+      best = camera;
+    }
+  }
+  return best;
+}
+
+/**
+ * 找到唯一的 3D 导航起点：卫生间仍按可见设施评分；其他房间取第一个安全候选。
+ */
+export function roomNavigationStartCamera(
+  polygon: Point2D[],
+  furniture: FurniturePoint[] = [],
+  obstacles: CameraObstacle[] = [],
+): UserCamera | null {
+  if (polygon.length < 3) {
+    return null;
+  }
+  const candidates = enumerateSafeCameraCandidates(
+    polygon,
+    furniture,
+    obstacles,
+    1000,
+  );
+  if (candidates.length === 0) {
+    return null;
+  }
+  const bathroomFixtures = furniture.filter((item) =>
+    bathroomFixtureKind(item) !== null,
+  );
+  if (bathroomFixtures.length > 0) {
+    return pickBestCamera(
+      candidates,
+      (camera) => scoreBathroomRenderCamera(
+        camera,
+        polygon,
+        furniture,
+        obstacles,
+        bathroomFixtures,
+      ),
+    );
+  }
+  return candidates[0] ?? null;
+}
+
+/**
+ * 默认渲染机位：在安全候选中按家具构图评分，用于缩略图与首次提交。
+ * 评分失败时退回导航起点。
+ */
+export function roomDefaultRenderCamera(
+  polygon: Point2D[],
+  furniture: FurniturePoint[] = [],
+  obstacles: CameraObstacle[] = [],
+): UserCamera | null {
+  if (polygon.length < 3) {
+    return null;
+  }
+  const primaryTargets = furniture
+    .filter((item) => furnitureRenderWeight(item) >= 70)
+    .map((item) => ({ x: item.xMm, y: item.yMm }))
+    .filter((point) => pointInPolygon(point, polygon));
+  const candidates = enumerateSafeCameraCandidates(
+    polygon,
+    furniture,
+    obstacles,
+    1000,
+    primaryTargets,
+  );
+  if (candidates.length === 0) {
+    return null;
+  }
+  const bathroomFixtures = furniture.filter((item) =>
+    bathroomFixtureKind(item) !== null,
+  );
+  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
+  const frontFacingCandidates = candidates.filter((camera) =>
+    primary.every((item) => frontFacingBonus(camera, item) > 0),
+  );
+  const scoredPool = frontFacingCandidates.length > 0
+    ? frontFacingCandidates
+    : candidates;
+  const best = bathroomFixtures.length > 0
+    ? pickBestCamera(
+        scoredPool,
+        (camera) => scoreBathroomRenderCamera(
+          camera,
+          polygon,
+          furniture,
+          obstacles,
+          bathroomFixtures,
+        ),
+      )
+    : pickBestCamera(
+        scoredPool,
+        (camera) => scoreDefaultRenderCamera(camera, polygon, furniture, obstacles),
+      );
+  return best ?? roomNavigationStartCamera(polygon, furniture, obstacles);
 }

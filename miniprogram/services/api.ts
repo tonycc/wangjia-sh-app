@@ -22,6 +22,7 @@ export type { AuthSession };
 export type CurrentUser = components["schemas"]["CurrentUser"];
 export type QuotaSummary = components["schemas"]["QuotaSummary"];
 export type FloorPlanSearchResult = components["schemas"]["FloorPlanSearchResult"];
+export type FloorPlanSearchResponse = components["schemas"]["FloorPlanSearchResponse"];
 export type CreateSnapshotResponse = components["schemas"]["CreateSnapshotResponse"];
 export type StructureSnapshot = components["schemas"]["StructureSnapshot"];
 export type WallEditCapability = components["schemas"]["WallEditCapability"];
@@ -507,8 +508,14 @@ export function getAppConfig(): Promise<AppConfig> {
   });
 }
 
-export function searchFloorplans(query: FloorPlanSearchQuery): Promise<FloorPlanSearchResult[]> {
-  return request<FloorPlanSearchResult[]>({
+export function hasMoreFloorplanPages(
+  response: Pick<FloorPlanSearchResponse, "start" | "num" | "total">,
+): boolean {
+  return response.start + response.num < response.total;
+}
+
+export function searchFloorplans(query: FloorPlanSearchQuery): Promise<FloorPlanSearchResponse> {
+  return request<FloorPlanSearchResponse>({
     method: "GET",
     path: "/api/v1/floorplans/search",
     query,

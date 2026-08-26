@@ -1,4 +1,5 @@
 {
   "enablePullDownRefresh": true,
+  "onReachBottomDistance": 120,
   "navigationBarTitleText": "选择户型"
 }

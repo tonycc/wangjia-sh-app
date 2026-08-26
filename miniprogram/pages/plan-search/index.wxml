@@ -88,9 +88,10 @@
 
   <view wx:if="{{searched || displayPlans.length > 0}}" class="result-heading">
     <view class="result-title">{{searched ? '最新户型' : '历史查询'}}</view>
-    <view class="result-count">共 {{displayPlans.length}} 个</view>
+    <view class="result-count">共 {{searched ? planTotal : displayPlans.length}} 个</view>
   </view>
   <view wx:if="{{loading}}" class="soft-card loading-card">正在查找合适户型</view>
+  <view wx:if="{{loadingMore}}" class="soft-card loading-card loading-card-more">正在加载更多户型</view>
   <view wx:if="{{errorMessage}}" class="error-text">{{errorMessage}}</view>
 
   <view class="result-list plan-grid">
@@ -112,6 +113,9 @@
         <view class="card-meta">{{item.room_summary}} | {{item.area_square_meters}}㎡</view>
         <view class="community-name">{{item.community_name}}</view>
       </view>
+    </view>
+    <view wx:if="{{searched && hasMorePlans && !loading && !loadingMore}}" class="load-more-hint">
+      上拉加载更多
     </view>
   </view>
 

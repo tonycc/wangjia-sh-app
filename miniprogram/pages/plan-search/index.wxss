@@ -256,11 +256,20 @@
 }
 
 .loading-card,
+.loading-card-more,
 .empty-panel {
   grid-column: 1 / -1;
   padding: 28rpx;
   color: #6b736d;
   font-size: 25rpx;
+}
+
+.load-more-hint {
+  grid-column: 1 / -1;
+  padding: 8rpx 0 20rpx;
+  color: #8b938d;
+  font-size: 22rpx;
+  text-align: center;
 }
 
 .plan-card {

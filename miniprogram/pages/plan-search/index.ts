@@ -6,6 +6,7 @@ import type {
 import {
   getErrorMessage,
   getSelectedPlanHistory,
+  hasMoreFloorplanPages,
   listFloorplanAreas,
   saveSelectedPlan,
   searchFloorplanCommunities,
@@ -22,6 +23,7 @@ const FLOORPLAN_IMAGES = [
   "/assets/images/floorplan-b1.png",
   "/assets/images/floorplan-c3.png",
 ];
+const PLAN_PAGE_SIZE = 20;
 
 function matchesRoom(plan: FloorPlanSearchResult, selectedRoom: string): boolean {
   return selectedRoom === "不限" || plan.room_summary.includes(selectedRoom);
@@ -93,7 +95,10 @@ Page({
     selectedAreaRange: "不限",
     selectedPlanKey: "",
 
+    planTotal: 0,
+    hasMorePlans: false,
     loading: false,
+    loadingMore: false,
     searched: false,
     errorMessage: "",
     areasLoading: true,
@@ -102,6 +107,7 @@ Page({
   },
 
   hasAttemptedAutoLocation: false,
+  planSearchRequestId: 0,
 
   onLoad() {
     const historyPlans = toPlanViews(getSelectedPlanHistory());
@@ -115,9 +121,113 @@ Page({
 
   async onPullDownRefresh() {
     try {
-      await this.loadAreas();
+      if (this.data.selectedCommunity) {
+        await this.loadPlans({ append: false });
+      } else {
+        await this.loadAreas();
+      }
     } finally {
       wx.stopPullDownRefresh();
+    }
+  },
+
+  onReachBottom() {
+    if (!this.data.searched || !this.data.hasMorePlans || this.data.loadingMore || this.data.loading) {
+      return;
+    }
+    void this.loadPlans({ append: true });
+  },
+
+  resetPlanResults() {
+    this.setData({
+      allPlans: [],
+      plans: [],
+      displayPlans: this.data.historyPlans,
+      planTotal: 0,
+      hasMorePlans: false,
+      searched: false,
+      selectedPlanKey: this.data.historyPlans[0]?.plan_id ?? "",
+      loading: false,
+      loadingMore: false,
+    });
+  },
+
+  async loadPlans(options: { append: boolean }): Promise<void> {
+    const community = this.data.selectedCommunity;
+    const selectedCity = this.getSelectedCity();
+    if (!community || !selectedCity) {
+      return;
+    }
+
+    const requestId = ++this.planSearchRequestId;
+    const start = options.append ? this.data.allPlans.length : 0;
+    this.setData(
+      options.append
+        ? { loadingMore: true, errorMessage: "" }
+        : {
+            loading: true,
+            loadingMore: false,
+            searched: true,
+            displayPlans: [],
+            errorMessage: "",
+            planTotal: 0,
+            hasMorePlans: false,
+          },
+    );
+
+    try {
+      const response = await searchFloorplans({
+        area_id: selectedCity.id,
+        community_id: community.community_id,
+        keyword: community.name,
+        start,
+        num: PLAN_PAGE_SIZE,
+      });
+      if (requestId !== this.planSearchRequestId) {
+        return;
+      }
+
+      const incoming = toPlanViews(response.items ?? []);
+      const allPlans = options.append ? [...this.data.allPlans, ...incoming] : incoming;
+      const selectedPlanKey = options.append
+        ? this.data.selectedPlanKey
+        : (allPlans[0]?.plan_id ?? "");
+
+      this.setData(
+        {
+          allPlans,
+          planTotal: response.total,
+          hasMorePlans: hasMoreFloorplanPages(response),
+          selectedPlanKey: selectedPlanKey || allPlans[0]?.plan_id || "",
+        },
+        () => {
+          this.applyFilters();
+        },
+      );
+    } catch (error) {
+      if (requestId !== this.planSearchRequestId) {
+        return;
+      }
+      this.setData({
+        errorMessage: getErrorMessage(error, "户型搜索失败"),
+        ...(options.append
+          ? {}
+          : {
+              allPlans: [],
+              plans: [],
+              displayPlans: [],
+              planTotal: 0,
+              hasMorePlans: false,
+              selectedPlanKey: "",
+            }),
+      });
+    } finally {
+      if (requestId === this.planSearchRequestId) {
+        this.setData({
+          loading: false,
+          loadingMore: false,
+        });
+      }
     }
   },
 
@@ -190,15 +300,13 @@ Page({
               communityKeyword: "",
               communityOptions: [],
               selectedCommunity: null,
-              allPlans: [],
-              plans: [],
-              displayPlans: this.data.historyPlans,
-              searched: false,
-              selectedPlanKey: this.data.historyPlans[0]?.plan_id ?? "",
               errorMessage: "",
             }
           : {}),
       });
+      if (selectionChanged) {
+        this.resetPlanResults();
+      }
       if (manual) {
         wx.showToast({ title: `已定位到 ${match.cityName}`, icon: "none" });
       }
@@ -288,14 +396,10 @@ Page({
       communityKeyword: "",
       communityOptions: [],
       selectedCommunity: null,
-      allPlans: [],
-      plans: [],
-      displayPlans: this.data.historyPlans,
-      searched: false,
-      selectedPlanKey: this.data.historyPlans[0]?.plan_id ?? "",
       errorMessage: "",
       locationStatus: "",
     });
+    this.resetPlanResults();
   },
 
   handleAreaCancel() {
@@ -363,36 +467,8 @@ Page({
       selectedCommunity: community,
       communityOptions: [],
       communityKeyword: community.name,
-      loading: true,
-      searched: true,
-      displayPlans: [],
-      errorMessage: "",
     });
-
-    try {
-      const results = await searchFloorplans({
-        area_id: selectedCity.id,
-        community_id: community.community_id,
-        community: community.name,
-      });
-      const plans = toPlanViews(results);
-      this.setData(
-        { allPlans: plans, displayPlans: plans, selectedPlanKey: plans[0]?.plan_id ?? "" },
-        () => {
-          this.applyFilters();
-        },
-      );
-    } catch (error) {
-      this.setData({
-        errorMessage: getErrorMessage(error, "户型搜索失败"),
-        allPlans: [],
-        plans: [],
-        displayPlans: [],
-        selectedPlanKey: "",
-      });
-    } finally {
-      this.setData({ loading: false });
-    }
+    await this.loadPlans({ append: false });
   },
 
   handleRoomFilterTap(event: WechatMiniprogram.TouchEvent) {

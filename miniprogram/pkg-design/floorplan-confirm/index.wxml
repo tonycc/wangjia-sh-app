@@ -43,7 +43,7 @@
         wall-move-active="{{wallMoveActive}}"
         wall-move-invalid="{{wallMoveInvalid}}"
         bind:roomtap="handleRoomTap"
-        bind:scalechange="handleViewerScaleChange"
+        bind:scalechange="handlePlanScaleChange"
         bind:wallmove="handleWallMove"
         bind:walltap="handleWallTap"
       />
@@ -69,9 +69,10 @@
     <view class="three-stage-wrap" hidden="{{viewMode !== '3d'}}">
       <structure-viewer-3d
         active="{{viewMode === '3d'}}"
+        overview-preset="default"
         scene-data="{{threeSceneData}}"
-        scale="{{canvasScale}}"
-        bind:scalechange="handleViewerScaleChange"
+        scale="{{threeScale}}"
+        bind:scalechange="handleThreeScaleChange"
       />
     </view>
 

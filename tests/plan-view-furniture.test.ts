@@ -123,10 +123,14 @@ describe("品类俯视图与房间标注", () => {
     expect(unknown?.assetClass).toBe("furniture-block");
   });
 
-  it("餐桌平面占位大于求解器桌面,贴近参考图四座", () => {
+  it("平面家具直接使用布局目标尺寸,随空间连续缩放", () => {
     expect(furniturePlanSizeMm("餐桌", 1400, 800)).toEqual({
-      depthMm: 1150,
-      widthMm: 2000,
+      depthMm: 800,
+      widthMm: 1400,
+    });
+    expect(furniturePlanSizeMm("餐桌", 2200, 1000)).toEqual({
+      depthMm: 1000,
+      widthMm: 2200,
     });
     expect(furniturePlanSizeMm("床", 1800, 2000)).toEqual({
       depthMm: 2000,

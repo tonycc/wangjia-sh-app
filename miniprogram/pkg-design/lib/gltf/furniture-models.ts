@@ -1,5 +1,5 @@
 // 真实家具模型层:仅消费服务端签名 URL(preview-artifact)；无 URL 不加载。
-import type { ThreeNamespace, ThreeObject } from "threejs-miniprogram";
+import type { ThreeBox3, ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../floorplan/three-scene";
 import { getThreeWorldScale, toThreePoint } from "../floorplan/three-scene";
 
@@ -74,6 +74,68 @@ export function splitFurnitureByModel(items: ThreeFurnitureItem[]): {
   return { mapped, unmapped };
 }
 
+function objectTreeVisible(object: ThreeObject): boolean {
+  let current: ThreeObject | null | undefined = object;
+  while (current) {
+    if (current.visible === false) {
+      return false;
+    }
+    current = current.parent;
+  }
+  return true;
+}
+
+function hasVisibleMaterial(object: ThreeObject): boolean {
+  const material = object.material;
+  if (!material) {
+    return true;
+  }
+  const materials = Array.isArray(material) ? material : [material];
+  return materials.some((item) => item.visible !== false && item.opacity !== 0);
+}
+
+/**
+ * 仅测量最终会被用户看到的网格。
+ *
+ * 部分供应商 GLB 会附带隐藏碰撞体、定位板或透明辅助网格；若直接对根节点
+ * `setFromObject`，这些节点会扩大原始 bbox，导致真正家具被错误缩小。
+ */
+export function visibleFurnitureBounds(
+  THREE: ThreeNamespace,
+  modelGroup: ThreeObject,
+): ThreeBox3 {
+  modelGroup.updateMatrixWorld(true);
+  const visibleBounds = new THREE.Box3();
+  let visibleMeshCount = 0;
+  modelGroup.traverse((node) => {
+    if (
+      node.isMesh !== true
+      || !node.geometry
+      || !objectTreeVisible(node)
+      || !hasVisibleMaterial(node)
+    ) {
+      return;
+    }
+    const nodeBounds = new THREE.Box3().setFromObject(node);
+    const nodeSize = nodeBounds.getSize(new THREE.Vector3());
+    if (
+      !Number.isFinite(nodeSize.x)
+      || !Number.isFinite(nodeSize.y)
+      || !Number.isFinite(nodeSize.z)
+      || nodeSize.x <= 0
+      || nodeSize.y <= 0
+      || nodeSize.z <= 0
+    ) {
+      return;
+    }
+    visibleBounds.union(nodeBounds);
+    visibleMeshCount += 1;
+  });
+  return visibleMeshCount > 0
+    ? visibleBounds
+    : new THREE.Box3().setFromObject(modelGroup);
+}
+
 // 摆位:贴合布局 footprint 后按 orientation 放置。
 // 顺序：canonical 分轴缩放 → 贴地居中 → default_orientation → 布局 yaw。
 export function placeFurnitureModel(
@@ -83,19 +145,19 @@ export function placeFurnitureModel(
   sceneData: ThreeSceneData,
   offsetDeg: number,
 ): ThreeObject {
-  const worldScale = getThreeWorldScale(sceneData.bounds);
+  const worldScale = getThreeWorldScale(sceneData.contentBounds);
 
   const inner = new THREE.Group();
   inner.add(modelGroup);
   inner.updateMatrixWorld(true);
 
   // 先在 identity 下量尺寸：+X=面宽、+Z=进深，再分轴贴合 footprint，避免均匀缩放穿墙。
-  const rawSize = new THREE.Box3().setFromObject(inner).getSize(new THREE.Vector3());
+  const rawSize = visibleFurnitureBounds(THREE, inner).getSize(new THREE.Vector3());
   const fit = furnitureFitScale(rawSize, item, worldScale);
   inner.scale.set(fit.x, fit.y, fit.z);
   inner.updateMatrixWorld(true);
 
-  const fittedBox = new THREE.Box3().setFromObject(inner);
+  const fittedBox = visibleFurnitureBounds(THREE, inner);
   const center = fittedBox.getCenter(new THREE.Vector3());
   inner.position.set(-center.x, -fittedBox.min.y, -center.z);
 

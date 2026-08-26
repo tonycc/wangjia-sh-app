@@ -77,6 +77,8 @@ export type ThreeElement = {
 
 export type ThreeSceneData = {
   bounds: GeometryBounds;
+  /** 不含 2D 门扇开启弧留白的真实结构边界，供 3D 比例与相机适配使用。 */
+  contentBounds: GeometryBounds;
   elements: ThreeElement[];
   floors: ThreeFloor[];
   walls: ThreeWall[];
@@ -97,6 +99,58 @@ const BAY_SILL_TOP_MM = 900;
 // 洞口归属墙的几何容差
 const HOST_MATCH_SLACK_MM = 80;
 const MIN_WALL_CHUNK_MM = 40;
+
+export type OverviewFitPreset = "default" | "dollhouse";
+
+const OVERVIEW_SAFE_FRAME: Record<
+  OverviewFitPreset,
+  { widthRatio: number; heightRatio: number }
+> = {
+  // 户型确认页没有右侧旋转工具栏，可使用更大的画布安全框。
+  default: { widthRatio: 0.94, heightRatio: 0.88 },
+  // 布局页右侧工具栏由构图左偏避让，主体仍应接近满屏而不是缩在中央。
+  dollhouse: { widthRatio: 0.93, heightRatio: 0.87 },
+};
+const MIN_OVERVIEW_FIT_ZOOM = 0.85;
+// 竖屏画布对横向或紧凑户型需要更高放大倍率；旧 1.55 上限会使模型只占画布中段。
+const MAX_OVERVIEW_FIT_ZOOM = 2.4;
+
+/**
+ * 按旋转后模型在正交相机平面的投影尺寸，计算整屋鸟瞰的 contain 缩放。
+ * 不同页面使用各自的安全框；竖屏同时限制宽高，避免户型缩成画布中央的小块。
+ */
+export function overviewFitZoom(
+  projectedWidth: number,
+  projectedHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  preset: OverviewFitPreset,
+): number {
+  if (
+    !Number.isFinite(projectedWidth)
+    || !Number.isFinite(projectedHeight)
+    || projectedWidth <= 0
+    || projectedHeight <= 0
+    || !Number.isFinite(canvasWidth)
+    || !Number.isFinite(canvasHeight)
+    || canvasWidth <= 0
+    || canvasHeight <= 0
+  ) {
+    return 1;
+  }
+  const aspect = canvasWidth / canvasHeight;
+  const baseAspect = THREE_CAMERA_WIDTH / THREE_CAMERA_HEIGHT;
+  const viewportWidth = aspect < baseAspect
+    ? THREE_CAMERA_WIDTH
+    : THREE_CAMERA_HEIGHT * aspect;
+  const viewportHeight = viewportWidth / aspect;
+  const safeFrame = OVERVIEW_SAFE_FRAME[preset];
+  const fit = Math.min(
+    (viewportWidth * safeFrame.widthRatio) / projectedWidth,
+    (viewportHeight * safeFrame.heightRatio) / projectedHeight,
+  );
+  return Math.max(MIN_OVERVIEW_FIT_ZOOM, Math.min(MAX_OVERVIEW_FIT_ZOOM, fit));
+}
 
 // ---------- 世界坐标语义判定(与 2D 视图同规则,坐标系为 mm) ----------
 
@@ -530,6 +584,7 @@ export function toThreeSceneData(
 
   return {
     bounds: expandBounds(bounds),
+    contentBounds: bounds,
     elements,
     floors,
     walls,
@@ -583,13 +638,13 @@ export function buildStructureModelGroup(
   };
 
   const modelGroup = new THREE.Group();
-  const scale = getThreeWorldScale(sceneData.bounds);
+  const scale = getThreeWorldScale(sceneData.contentBounds);
   const mm = (value: number): number => value * scale;
 
   // 材质:白墙 + 顶面剖切灰;木色门;深灰窗框;半透明玻璃
-  const wallSide = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xf5f4f0 }));
-  // 顶面剖切灰:不受光,保证与白墙侧面的对比稳定
-  const wallTop = trackMaterial(new THREE.MeshBasicMaterial({ color: 0xd4d6d0 }));
+  const wallSide = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xf7f3ec }));
+  // 白色剖切顶面在深灰舞台上形成清晰轮廓，与参考娃娃屋视觉一致。
+  const wallTop = trackMaterial(new THREE.MeshBasicMaterial({ color: 0xfaf9f5 }));
   const wallFaces = [wallSide, wallSide, wallTop, wallSide, wallSide, wallSide];
   const doorFrame = trackMaterial(new THREE.MeshLambertMaterial({ color: 0x8a6f4e }));
   const doorLeaf = trackMaterial(new THREE.MeshLambertMaterial({ color: 0xb08d5e }));
@@ -635,7 +690,7 @@ export function buildStructureModelGroup(
           color: 0xffffff,
           map: floorTexture,
           metalness: 0,
-          roughness: 0.82,
+          roughness: 0.76,
           side: THREE.DoubleSide,
         }));
       }

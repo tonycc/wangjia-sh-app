@@ -11,9 +11,11 @@ import type { UserCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-
 const CAMERA_A: UserCamera = {
   eyeXMm: 3400,
   eyeYMm: 600,
+  eyeHeightMm: 1450,
   fovHorizontalDeg: 65,
   targetXMm: 1400,
   targetYMm: 2400,
+  targetHeightMm: 900,
 };
 
 function space(partial: {
@@ -67,19 +69,32 @@ describe("isResultEligible", () => {
     ).toBe(false);
   });
 
+  it("把眼高和注视高度纳入出图身份", () => {
+    expect(cameraKeyOf({ ...CAMERA_A, targetHeightMm: 980 })).not.toBe(
+      cameraKeyOf(CAMERA_A),
+    );
+    expect(
+      isResultEligible(space({}), { ...CAMERA_A, eyeHeightMm: 1500 }),
+    ).toBe(false);
+  });
+
   it("restores the submitted optical FOV from scene camera params", () => {
     expect(
       cameraFromSceneParams({
         eye: [3400, 600],
+        eye_height_mm: 1450,
         fov_horizontal_deg: 57.4,
         target: [1400, 2400],
+        target_height_mm: 900,
       }),
     ).toEqual({
       eyeXMm: 3400,
       eyeYMm: 600,
+      eyeHeightMm: 1450,
       fovHorizontalDeg: 57.4,
       targetXMm: 1400,
       targetYMm: 2400,
+      targetHeightMm: 900,
     });
     expect(
       cameraFromSceneParams({

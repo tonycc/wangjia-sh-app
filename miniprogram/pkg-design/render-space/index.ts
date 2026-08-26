@@ -1,5 +1,5 @@
-// 逐空间渲染效果页：用户在3D空间中水平旋转，当前安全相机经 room_cameras
-// 直达后端并冻结。系统不生成、评分或替换“最佳视角”。
+// 逐空间渲染效果页：用户在3D空间中环视与缩放，当前安全相机经 room_cameras
+// 直达后端并冻结。系统只生成一次安全默认构图，用户调整后的当前相机优先。
 // 每空间独立 job/状态;一次只渲一个。plan/style 走 storage,snapshotId 走 URL(既有约定)。
 import type {
   FloorPlanSearchResult,
@@ -34,6 +34,12 @@ import {
   isRenderJobResultReady,
 } from "../../models/render";
 import type { UserCamera } from "../lib/floorplan/camera-navigation";
+import {
+  DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
+  DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
+  userCameraEyeHeightMm,
+  userCameraTargetHeightMm,
+} from "../lib/floorplan/camera-navigation";
 import type { SpaceCore, SpaceState } from "../lib/render-space/index";
 import {
   buildSpaceCores,
@@ -66,8 +72,6 @@ import {
   applyPreviewLodToFurniture,
   previewLodSourcesBySlot,
 } from "../lib/gltf/preview-artifact-furniture";
-const USER_CAMERA_EYE_HEIGHT_MM = 1600;
-const USER_CAMERA_TARGET_HEIGHT_MM = 1000;
 const THUMBNAIL_SNAPSHOT_TIMEOUT_MS = 5000;
 const FURNITURE_LOAD_TIMEOUT_MS = 15000;
 
@@ -101,8 +105,8 @@ Page({
     sceneData: null as ThreeSceneData | null,
     furniture: [] as ThreeFurnitureItem[],
     viewerCamera: null as UserCamera | null,
-    viewerEyeHeightMm: USER_CAMERA_EYE_HEIGHT_MM,
-    viewerTargetHeightMm: USER_CAMERA_TARGET_HEIGHT_MM,
+    viewerEyeHeightMm: DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
+    viewerTargetHeightMm: DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
     viewerNearMm: 50,
     viewerFarMm: 50000,
     showViewer: false,
@@ -1205,8 +1209,8 @@ Page({
               eye_y_mm: camera.eyeYMm,
               target_x_mm: camera.targetXMm,
               target_y_mm: camera.targetYMm,
-              eye_height_mm: USER_CAMERA_EYE_HEIGHT_MM,
-              target_height_mm: USER_CAMERA_TARGET_HEIGHT_MM,
+              eye_height_mm: userCameraEyeHeightMm(camera),
+              target_height_mm: userCameraTargetHeightMm(camera),
               fov_horizontal_deg: camera.fovHorizontalDeg,
             }],
           },
@@ -1374,8 +1378,12 @@ Page({
       showImage,
       showEmptyStage,
       canShowResult,
-      viewerEyeHeightMm: USER_CAMERA_EYE_HEIGHT_MM,
-      viewerTargetHeightMm: USER_CAMERA_TARGET_HEIGHT_MM,
+      viewerEyeHeightMm: selectedCamera
+        ? userCameraEyeHeightMm(selectedCamera)
+        : DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
+      viewerTargetHeightMm: selectedCamera
+        ? userCameraTargetHeightMm(selectedCamera)
+        : DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
       renderDisabled:
         this.data.restoringRenderStates
         || !active

@@ -19,16 +19,20 @@ const roomPolygon = [
 const preset: UserCamera = {
   eyeXMm: 1000,
   eyeYMm: 1000,
-  fovHorizontalDeg: 65,
+  eyeHeightMm: 1400,
+  fovHorizontalDeg: 60,
   targetXMm: 5000,
   targetYMm: 3000,
+  targetHeightMm: 1000,
 };
 const blockedCamera: UserCamera = {
   eyeXMm: 1000,
   eyeYMm: 2000,
-  fovHorizontalDeg: 65,
+  eyeHeightMm: 1400,
+  fovHorizontalDeg: 60,
   targetXMm: 5000,
   targetYMm: 2000,
+  targetHeightMm: 1000,
 };
 const space: SpaceCore = {
   areaText: "24.0㎡",
@@ -74,8 +78,8 @@ describe("render-space camera persistence", () => {
     ).not.toBe(cameraStorageScope("plan-1", layout));
   });
 
-  it("uses a new cache namespace for cameras that include optical FOV", () => {
-    expect(CAMERA_STORAGE_PREFIX).toBe("render-space-cameras:v11:");
+  it("高度与光学 FOV 纳入相机后使用新的缓存命名空间", () => {
+    expect(CAMERA_STORAGE_PREFIX).toBe("render-space-cameras:v14:");
   });
 
   it("uses the navigation start when no user camera was restored", () => {
@@ -96,6 +100,22 @@ describe("render-space camera persistence", () => {
         bedroom: {
           eyeXMm: 1000,
           eyeYMm: 1000,
+          targetXMm: 5000,
+          targetYMm: 3000,
+        },
+      })),
+    });
+
+    expect(readStoredCameras("scope-1", [space])).toEqual({});
+  });
+
+  it("不恢复缺少眼高或注视高度的旧缓存", () => {
+    vi.stubGlobal("wx", {
+      getStorageSync: vi.fn(() => ({
+        bedroom: {
+          eyeXMm: 1000,
+          eyeYMm: 1000,
+          fovHorizontalDeg: 60,
           targetXMm: 5000,
           targetYMm: 3000,
         },

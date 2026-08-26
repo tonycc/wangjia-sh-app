@@ -4,6 +4,12 @@
   background: #f7f7f7;
 }
 
+.layout-confirm-page-immersive {
+  padding-bottom: 0;
+  overflow: hidden;
+  background: #626463;
+}
+
 .layout-canvas {
   position: relative;
   min-height: 1120rpx;
@@ -14,6 +20,15 @@
     linear-gradient(90deg, rgba(210, 210, 210, 0.7) 1rpx, transparent 1rpx),
     #f7f7f7;
   background-size: 36rpx 36rpx;
+}
+
+/* 参考娃娃屋的沉浸式 3D 舞台：深灰退后，白墙、木地板与家具成为唯一视觉主体。 */
+.layout-canvas-immersive {
+  min-height: 100vh;
+  padding: 0;
+  background:
+    radial-gradient(circle at 42% 34%, #777977 0%, #686a69 48%, #5e605f 100%);
+  background-size: auto;
 }
 
 .layout-notice {
@@ -433,28 +448,62 @@
   color: #1a1a1a;
 }
 
+.layout-canvas-immersive .mode-switch {
+  background: rgba(38, 40, 39, 0.72);
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10rpx 28rpx rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(14rpx);
+}
+
+.layout-canvas-immersive .mode-option {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.layout-canvas-immersive .mode-option-active {
+  background: rgba(255, 255, 255, 0.94);
+  color: #202321;
+}
+
 .canvas-tools {
   position: absolute;
   z-index: 26;
   top: 46%;
-  right: 12rpx;
+  right: 8rpx;
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 18rpx;
   transform: translateY(-50%);
 }
 
 .canvas-tool {
-  width: 64rpx;
-  height: 64rpx;
+  width: 76rpx;
+  min-height: 82rpx;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  color: #494d4a;
 }
 
 .canvas-tool-icon {
-  width: 44rpx;
-  height: 44rpx;
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.canvas-tool-label {
+  margin-top: 7rpx;
+  font-size: 19rpx;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.layout-canvas-immersive .canvas-tool {
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.28);
+}
+
+.layout-canvas-immersive .canvas-tool-icon {
+  filter: brightness(0) invert(1);
 }
 
 .canvas-tool-disabled {
@@ -470,6 +519,17 @@
   height: calc(100vh - 340rpx);
   min-height: 720rpx;
   margin: 24rpx auto 0;
+}
+
+/* 3D 模式让 WebGL 画布延伸到操作栏下方，模型按 93%×87% 安全框自动占满。 */
+.layout-canvas-immersive .colored-stage,
+.layout-canvas-immersive .three-stage-wrap {
+  min-height: 100vh;
+}
+
+.layout-canvas-immersive .three-stage-wrap {
+  height: 100vh;
+  margin: 0;
 }
 
 .colored-error {

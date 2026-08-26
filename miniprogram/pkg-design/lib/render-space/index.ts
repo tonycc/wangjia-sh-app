@@ -5,10 +5,18 @@ import type {
 } from "../floorplan/camera-navigation";
 import {
   clampUserCameraFov,
+  DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
+  DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
   isUserCameraSafe,
+  MAX_USER_CAMERA_EYE_HEIGHT_MM,
   MAX_USER_CAMERA_FOV_HORIZONTAL_DEG,
+  MAX_USER_CAMERA_TARGET_HEIGHT_MM,
+  MIN_USER_CAMERA_EYE_HEIGHT_MM,
   MIN_USER_CAMERA_FOV_HORIZONTAL_DEG,
+  MIN_USER_CAMERA_TARGET_HEIGHT_MM,
   roomDefaultRenderCamera,
+  userCameraEyeHeightMm,
+  userCameraTargetHeightMm,
 } from "../floorplan/camera-navigation";
 import type { Point2D } from "../floorplan/geometry";
 import { pointInPolygon } from "../floorplan/geometry";
@@ -29,7 +37,7 @@ import type {
 
 export const MIN_ROOM_AREA_SQM = 2; // 碎片房间(<2㎡)不进可渲染列表
 // 缓存 scope 同时绑定结构快照/hash/布局版本；家具移动或结构更新后不复用旧相机。
-export const CAMERA_STORAGE_PREFIX = "render-space-cameras:v11:";
+export const CAMERA_STORAGE_PREFIX = "render-space-cameras:v14:";
 // 与后端覆盖机位校验同口径:eye/target 均在房内且间距 ≥300mm
 export const MIN_CAMERA_SEPARATION_MM = 300;
 
@@ -362,8 +370,10 @@ export function cameraKeyOf(camera: UserCamera | null | undefined): string {
   return [
     Math.round(camera.eyeXMm),
     Math.round(camera.eyeYMm),
+    userCameraEyeHeightMm(camera),
     Math.round(camera.targetXMm),
     Math.round(camera.targetYMm),
+    userCameraTargetHeightMm(camera),
     Math.round(camera.fovHorizontalDeg * 10),
   ].join(":");
 }
@@ -394,9 +404,11 @@ export function isSpaceCameraSafe(
 export function cameraFromSceneParams(cameraParams: unknown): UserCamera | null {
   const params = cameraParams as
     | {
-      eye?: [unknown, unknown];
+      eye?: [unknown, unknown, unknown?];
+      eye_height_mm?: unknown;
       fov_horizontal_deg?: unknown;
-      target?: [unknown, unknown];
+      target?: [unknown, unknown, unknown?];
+      target_height_mm?: unknown;
     }
     | undefined;
   if (!params?.eye || !params?.target) {
@@ -406,11 +418,21 @@ export function cameraFromSceneParams(cameraParams: unknown): UserCamera | null 
   const eyeYMm = getNumber(params.eye[1]);
   const targetXMm = getNumber(params.target[0]);
   const targetYMm = getNumber(params.target[1]);
+  const eyeHeightMm = getNumber(params.eye_height_mm)
+    ?? getNumber(params.eye[2])
+    ?? DEFAULT_USER_CAMERA_EYE_HEIGHT_MM;
+  const targetHeightMm = getNumber(params.target_height_mm)
+    ?? getNumber(params.target[2])
+    ?? DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM;
   if (
     eyeXMm === null
     || eyeYMm === null
     || targetXMm === null
     || targetYMm === null
+    || eyeHeightMm < MIN_USER_CAMERA_EYE_HEIGHT_MM
+    || eyeHeightMm > MAX_USER_CAMERA_EYE_HEIGHT_MM
+    || targetHeightMm < MIN_USER_CAMERA_TARGET_HEIGHT_MM
+    || targetHeightMm > MAX_USER_CAMERA_TARGET_HEIGHT_MM
   ) {
     return null;
   }
@@ -425,9 +447,11 @@ export function cameraFromSceneParams(cameraParams: unknown): UserCamera | null 
   return {
     eyeXMm,
     eyeYMm,
+    eyeHeightMm,
     fovHorizontalDeg: clampUserCameraFov(restoredFov),
     targetXMm,
     targetYMm,
+    targetHeightMm,
   };
 }
 
@@ -596,6 +620,13 @@ export function readStoredCameras(
   for (const space of spaces) {
     const camera = byRoom[space.roomId];
     if (!camera) {
+      continue;
+    }
+    // v14 缓存必须显式携带竖向相机；同时避开布局规则 v4 前的旧家具机位。
+    if (
+      !Number.isFinite(camera.eyeHeightMm)
+      || !Number.isFinite(camera.targetHeightMm)
+    ) {
       continue;
     }
     if (

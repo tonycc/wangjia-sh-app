@@ -36,7 +36,10 @@ import {
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../lib/floorplan/three-scene";
-import { toThreeFurnitureItems, toThreeSceneData } from "../lib/floorplan/three-scene";
+import {
+  toThreeFurnitureItems,
+  toThreeSceneData,
+} from "../lib/floorplan/three-scene";
 import {
   applyPreviewLodToFurniture,
   previewLodSourcesBySlot,
@@ -350,6 +353,7 @@ Page({
     viewMode: "2d" as "2d" | "3d",
     threeSceneData: null as ThreeSceneData | null,
     threeFurniture: [] as ThreeFurnitureItem[],
+    // 1 表示相对自动适配框的原始倍率；实际正交 zoom 由旋转后包围盒动态求得。
     threeScale: 1,
     focusRoomId: "",
     previewLoading: false,
@@ -836,7 +840,11 @@ Page({
       return;
     }
 
-    this.setData({ focusRoomId: roomId, previewScale: 1, threeScale: 1 });
+    this.setData({
+      focusRoomId: roomId,
+      previewScale: 1,
+      threeScale: 1,
+    });
     this.stageScale = this.structureSnapshot
       ? getSnapshotStageScale(this.structureSnapshot, roomId) ?? 0
       : 0;

@@ -185,6 +185,7 @@ Page({
     canRedo: false,
     canUndo: false,
     canvasScale: 1,
+    threeScale: 1,
     editCount: 0,
     editErrorMessage: "",
     errorMessage: "",
@@ -264,6 +265,7 @@ Page({
       canRedo: false,
       canUndo: false,
       canvasScale: 1,
+      threeScale: 1,
       editCount: 0,
       editErrorMessage: "",
       errorMessage: "",
@@ -383,8 +385,12 @@ Page({
     });
   },
 
-  handleViewerScaleChange(event: { detail: { scale: number } }) {
+  handlePlanScaleChange(event: { detail: { scale: number } }) {
     this.setData({ canvasScale: event.detail.scale });
+  },
+
+  handleThreeScaleChange(event: { detail: { scale: number } }) {
+    this.setData({ threeScale: event.detail.scale });
   },
 
   handleRoomTap(event: { detail: { roomId: string } }) {

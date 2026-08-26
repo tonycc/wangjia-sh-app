@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { UserCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 import {
   frontFacingBonus,
+  furnitureGroupViewportProjection,
+  furnitureViewportProjection,
   furnitureRenderWeight,
   isFurnitureVisibleFromCamera,
   pointToPolygonBoundaryDistance,
   roomDefaultRenderCamera,
   roomNavigationStartCamera,
+  userCameraPitchDeg,
 } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 import {
   spaceStripDisplayUrl,
@@ -324,12 +327,111 @@ describe("roomDefaultRenderCamera", () => {
     expect(frontFacingBonus(camera!, bedroomFurniture[0])).toBeGreaterThan(0);
   });
 
+  it("卧室默认构图同时保留床和两侧床头柜", () => {
+    const suite = [
+      {
+        areaMm2: 1800 * 2000,
+        widthMm: 1800,
+        depthMm: 2000,
+        heightMm: 500,
+        name: "床",
+        frontDeg: 90,
+        xMm: 1800,
+        yMm: 1100,
+      },
+      {
+        areaMm2: 500 * 450,
+        widthMm: 500,
+        depthMm: 450,
+        heightMm: 500,
+        name: "床头柜",
+        frontDeg: 90,
+        xMm: 550,
+        yMm: 450,
+      },
+      {
+        areaMm2: 500 * 450,
+        widthMm: 500,
+        depthMm: 450,
+        heightMm: 500,
+        name: "床头柜",
+        frontDeg: 90,
+        xMm: 3050,
+        yMm: 450,
+      },
+    ];
+    const camera = roomDefaultRenderCamera(bedroom, suite);
+    expect(camera).not.toBeNull();
+    expect(camera!.fovHorizontalDeg).toBeLessThanOrEqual(68);
+    for (const item of suite) {
+      const projection = furnitureViewportProjection(camera!, item);
+      expect(projection?.fullyVisible).toBe(true);
+      expect(projection!.safeMargin).toBeGreaterThan(0.08);
+    }
+  });
+
   it("客厅默认机位优先覆盖沙发主区域", () => {
     const camera = roomDefaultRenderCamera(livingRoom, livingFurniture);
     expect(camera).not.toBeNull();
     expect(
       isFurnitureVisibleFromCamera(camera!, livingFurniture[0], livingRoom, livingFurniture),
     ).toBe(true);
+    expect(camera!.fovHorizontalDeg).toBeLessThanOrEqual(68);
+    expect(Math.abs(userCameraPitchDeg(camera!))).toBeLessThanOrEqual(12.1);
+    expect(
+      furnitureViewportProjection(camera!, livingFurniture[0])!.safeMargin,
+    ).toBeGreaterThan(0.08);
+  });
+
+  it("大客厅默认镜头聚焦家具生活区而不是整间空房", () => {
+    const largeLivingRoom = [
+      { x: 0, y: 0 },
+      { x: 10000, y: 0 },
+      { x: 10000, y: 8000 },
+      { x: 0, y: 8000 },
+    ];
+    const livingGroup = [
+      {
+        areaMm2: 1800 * 900,
+        widthMm: 1800,
+        depthMm: 900,
+        heightMm: 850,
+        name: "沙发",
+        frontDeg: 90,
+        xMm: 5000,
+        yMm: 1200,
+      },
+      {
+        areaMm2: 800 * 800,
+        widthMm: 800,
+        depthMm: 800,
+        heightMm: 800,
+        name: "单椅",
+        frontDeg: 90,
+        xMm: 3200,
+        yMm: 1300,
+      },
+      {
+        areaMm2: 1200 * 500,
+        widthMm: 1200,
+        depthMm: 500,
+        heightMm: 450,
+        name: "茶几",
+        frontDeg: 90,
+        xMm: 5000,
+        yMm: 2300,
+      },
+    ];
+    const camera = roomDefaultRenderCamera(largeLivingRoom, livingGroup);
+    expect(camera).not.toBeNull();
+    const groupProjection = furnitureGroupViewportProjection(camera!, livingGroup);
+    expect(groupProjection?.fullyVisible).toBe(true);
+    expect(groupProjection!.safeMargin).toBeGreaterThan(0.08);
+    expect(groupProjection!.coverageRatio).toBeGreaterThanOrEqual(0.2);
+    expect(groupProjection!.coverageRatio).toBeLessThanOrEqual(0.45);
+    expect(
+      furnitureViewportProjection(camera!, livingGroup[0])!.coverageRatio,
+    ).toBeGreaterThan(0.1);
   });
 
   it("默认渲染机位与导航起点可不同，且结果稳定", () => {

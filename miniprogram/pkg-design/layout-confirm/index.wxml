@@ -1,9 +1,9 @@
-<view class="screen screen-with-tab layout-confirm-page">
+<view class="screen screen-with-tab layout-confirm-page {{viewMode === '3d' ? 'layout-confirm-page-immersive' : ''}}">
   <view wx:if="{{errorMessage}}" class="error-panel">
     <view class="error-text">{{errorMessage}}</view>
   </view>
 
-  <view wx:else class="layout-canvas">
+  <view wx:else class="layout-canvas {{viewMode === '3d' ? 'layout-canvas-immersive' : ''}}">
     <view wx:if="{{layoutNotice}}" class="layout-notice">{{layoutNotice}}</view>
     <!-- 2D 布局图 / 鸟瞰 3D 切换(整屋娃娃屋);view chip 不用原生 button;左上角与户型确认页一致 -->
     <view
@@ -54,6 +54,7 @@
         <structure-viewer-3d
           active="{{viewMode === '3d'}}"
           camera-mode="overview"
+          overview-left-bias-ratio="0.04"
           overview-preset="dollhouse"
           scene-data="{{threeSceneData}}"
           furniture="{{threeFurniture}}"
@@ -78,20 +79,25 @@
         wx:if="{{previewStructure && !loading && !previewError}}"
         class="canvas-tools"
       >
-        <view class="canvas-tool" bindtap="handleFitCanvas">
+        <view class="canvas-tool" aria-label="适配画布" bindtap="handleFitCanvas">
           <image class="canvas-tool-icon" src="/assets/icons/canvas-fit.svg" mode="aspectFit"></image>
+          <text class="canvas-tool-label">适配</text>
         </view>
         <view
           class="canvas-tool {{canUndo ? '' : 'canvas-tool-disabled'}}"
+          aria-label="撤销家具调整"
           bindtap="handleUndoFurniture"
         >
           <image class="canvas-tool-icon" src="/assets/icons/canvas-undo.svg" mode="aspectFit"></image>
+          <text class="canvas-tool-label">撤销</text>
         </view>
         <view
           class="canvas-tool {{canRedo ? '' : 'canvas-tool-disabled'}}"
+          aria-label="重做家具调整"
           bindtap="handleRedoFurniture"
         >
           <image class="canvas-tool-icon" src="/assets/icons/canvas-redo.svg" mode="aspectFit"></image>
+          <text class="canvas-tool-label">重做</text>
         </view>
       </view>
     </view>

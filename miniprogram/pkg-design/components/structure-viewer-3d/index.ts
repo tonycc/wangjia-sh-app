@@ -17,16 +17,24 @@ import {
 } from "../../lib/floorplan/gesture";
 import type { UserCamera, OverviewCamera } from "../../lib/floorplan/camera-navigation";
 import {
+  cameraAtRelativePitch,
   cameraAtRelativeYaw,
+  cameraViewportRect,
+  CAMERA_VIEWPORT_ASPECT_RATIO,
   clampUserCameraFov,
+  DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
   DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
+  DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
   horizontalFovForOpticalScale,
   opticalScaleForHorizontalFov,
+  userCameraEyeHeightMm,
+  userCameraTargetHeightMm,
 } from "../../lib/floorplan/camera-navigation";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../../lib/floorplan/three-scene";
 import {
   buildStructureModelGroup,
   getThreeWorldScale,
+  overviewFitZoom,
   THREE_CAMERA_HEIGHT,
   THREE_CAMERA_WIDTH,
   toThreePoint,
@@ -41,22 +49,21 @@ const CANVAS_MIN_MEASURED_PX = 50;
 // 真实橡木地板贴图(内置无缝图,平铺;取代早期程序化木纹)
 const FLOOR_TEXTURE_PATH = "assets/textures/wood-floor.jpg";
 
-// 预览与供应商输出共享 3:4 竖向画幅；截图导出完整视口，禁止二次中心裁剪。
+// 预览与供应商输出共享 3:4 竖向逻辑画幅；响应式舞台仅增加留边，不改变构图。
 const THUMB_EXPORT_WIDTH = 720;
 const THUMB_EXPORT_HEIGHT = 960;
 const THUMB_BACKGROUND_COLOR = 0xf3efe7;
 let thumbnailExportSequence = 0;
 // 用户视角默认展示参数；提交渲染时页面会显式发送完整高度与 FOV。
-const INTERIOR_EYE_HEIGHT_MM = 1500;
-const INTERIOR_TARGET_HEIGHT_MM = 1200;
 const INTERIOR_YAW_SENSITIVITY = 0.3; // 单指水平拖 → 视线偏转(度/px)
+const INTERIOR_PITCH_SENSITIVITY = 0.12; // 单指竖向拖 → 俯仰偏转(度/px)
 
 // 俯视正交机位预设(overview 模式):default=户型确认页(略斜看结构);
 // dollhouse=布局页鸟瞰(更陡,减少近墙对小房间的遮挡,家具都看得到)。值经真机构图评审确定。
 // targetY 仅为初始瞄准高度,renderFrame 每帧按场景实际墙顶重算(半墙高)保证垂直居中
 const OVERVIEW_CAMERA_PRESETS = {
   default: { eye: [4.0, 9.15, 4.7] as const, targetY: 0.55 },
-  dollhouse: { eye: [2.7, 12.5, 3.2] as const, targetY: 0.4 },
+  dollhouse: { eye: [3.4, 10.8, 4.0] as const, targetY: 0.46 },
 };
 
 type ThreeRuntime = {
@@ -82,9 +89,11 @@ type StructureViewerState = {
   gesture: ViewportGestureController | null;
   // 首次建画布时布局未稳定的重试次数(量到 0 尺寸不建 1px 画布,延迟重试)
   canvasInitRetries: number;
-  // 室内视角单指水平拖的视线偏转(度),切换机位(interiorCamera prop)时归零
+  // 室内视角单指拖动的偏航/俯仰偏移(度),切换机位(interiorCamera prop)时归零
   // 双指缩放期间的临时水平 FOV；松手后随 camerachange 一次性提交页面持久化。
   interiorGestureFovDeg: number | null;
+  interiorPitchBase: number;
+  interiorPitchDeg: number;
   interiorYawBase: number;
   interiorYawDeg: number;
   // 家具模型异步加载的代际:每次重建 +1;旧代的加载回来时丢弃(房间已切),避免脏加。
@@ -113,6 +122,8 @@ function getState(component: object): StructureViewerState {
       furnitureGen: 0,
       furnitureSettled: null,
       interiorGestureFovDeg: null,
+      interiorPitchBase: 0,
+      interiorPitchDeg: 0,
       interiorYawBase: 0,
       interiorYawDeg: 0,
       modelDirty: false,
@@ -149,6 +160,11 @@ Component({
       type: String,
       value: "default",
     },
+    // 正值把模型在屏幕中向左偏移，用于避让布局页右侧悬浮工具栏。
+    overviewLeftBiasRatio: {
+      type: Number,
+      value: 0,
+    },
     // 室内机位(世界毫米,UserCamera 形状);null 时 interior 模式退回俯视
     interiorCamera: {
       type: null,
@@ -156,11 +172,11 @@ Component({
     },
     interiorEyeHeightMm: {
       type: Number,
-      value: INTERIOR_EYE_HEIGHT_MM,
+      value: DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
     },
     interiorTargetHeightMm: {
       type: Number,
-      value: INTERIOR_TARGET_HEIGHT_MM,
+      value: DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
     },
     interiorNearMm: {
       type: Number,
@@ -227,6 +243,8 @@ Component({
     interiorCamera() {
       const state = getState(this);
       state.interiorGestureFovDeg = null;
+      state.interiorPitchBase = 0;
+      state.interiorPitchDeg = 0;
       state.interiorYawBase = 0;
       state.interiorYawDeg = 0;
       this.renderFrame();
@@ -288,13 +306,16 @@ Component({
         onRotateBegin: () => {
           state.rotationBaseX = state.rotationX;
           state.rotationBaseY = state.rotationY;
+          state.interiorPitchBase = state.interiorPitchDeg;
           state.interiorYawBase = state.interiorYawDeg;
         },
         onRotateMove: (deltaX, deltaY) => {
           if (this.properties.cameraMode === "interior") {
-            // 单指水平拖 = 连续偏航；不做角度钳制，允许水平转满 360°。
+            // 单指拖动同时调整偏航与俯仰；偏航可转满 360°，俯仰由相机函数安全钳制。
             const candidate = state.interiorYawBase + deltaX * INTERIOR_YAW_SENSITIVITY;
             state.interiorYawDeg = normalizeCanvasRotation(candidate);
+            state.interiorPitchDeg =
+              state.interiorPitchBase - deltaY * INTERIOR_PITCH_SENSITIVITY;
             this.renderFrame();
             return;
           }
@@ -377,7 +398,10 @@ Component({
       }
 
       const state = getState(this);
-      const rotated = cameraAtRelativeYaw(preset, state.interiorYawDeg);
+      const rotated = cameraAtRelativePitch(
+        cameraAtRelativeYaw(preset, state.interiorYawDeg),
+        state.interiorPitchDeg,
+      );
       return {
         ...rotated,
         fovHorizontalDeg:
@@ -604,11 +628,11 @@ Component({
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = three.PCFSoftShadowMap; // 软阴影
 
-            // 半球光(天光偏冷、地反偏暖)给白墙自然明暗过渡 + 低环境光托底
-            scene.add(new three.HemisphereLight(0xeef2ff, 0xe6d8c2, 0.7));
-            scene.add(new three.AmbientLight(0xffffff, 0.26));
+            // 暖天光与木地板反射形成参考图的居住氛围，保留微冷补光避免暗部糊成一片。
+            scene.add(new three.HemisphereLight(0xfff6e8, 0x8a735e, 0.74));
+            scene.add(new three.AmbientLight(0xfffbf2, 0.3));
             // 主光投软阴影:家具落影到地板,是真实感的主要来源
-            const keyLight = new three.DirectionalLight(0xffffff, 0.62);
+            const keyLight = new three.DirectionalLight(0xffefd2, 0.68);
             keyLight.position.set(3.4, 9.2, 4.6);
             keyLight.castShadow = true;
             keyLight.shadow.mapSize.width = 1024;
@@ -625,7 +649,7 @@ Component({
             shadowCam.updateProjectionMatrix();
             scene.add(keyLight);
             // 补光:无阴影,压暗面死灰
-            const fillLight = new three.DirectionalLight(0xffffff, 0.16);
+            const fillLight = new three.DirectionalLight(0xdce8ff, 0.14);
             fillLight.position.set(-4, 6, -4.5);
             scene.add(fillLight);
 
@@ -787,6 +811,43 @@ Component({
       ]);
     },
 
+    /**
+     * 室内出图使用固定 3:4 逻辑取景框；响应式舞台多出的区域只作留边，禁止拉伸画面。
+     */
+    configureRenderViewport(canonical: boolean) {
+      const runtime = getState(this).runtime;
+      if (!runtime) {
+        return null;
+      }
+      const full = {
+        height: runtime.canvasHeight,
+        width: runtime.canvasWidth,
+        x: 0,
+        y: 0,
+      };
+      runtime.renderer.setScissorTest(false);
+      runtime.renderer.setViewport(0, 0, full.width, full.height);
+      runtime.renderer.clear(true, true, true);
+      if (!canonical) {
+        return full;
+      }
+      const viewport = cameraViewportRect(full.width, full.height);
+      runtime.renderer.setViewport(
+        viewport.x,
+        viewport.y,
+        viewport.width,
+        viewport.height,
+      );
+      runtime.renderer.setScissor(
+        viewport.x,
+        viewport.y,
+        viewport.width,
+        viewport.height,
+      );
+      runtime.renderer.setScissorTest(true);
+      return viewport;
+    },
+
     renderFrame(overrideCamera?: UserCamera) {
       const state = getState(this);
       const runtime = state.runtime;
@@ -806,7 +867,7 @@ Component({
           if (runtime.modelGroup) {
             runtime.modelGroup.rotation.set(0, 0, 0); // 固定取景,不随手势旋转
           }
-          const scale = getThreeWorldScale(sceneData.bounds);
+          const scale = getThreeWorldScale(sceneData.contentBounds);
           const eye = toThreePoint({ x: over.eyeXMm, y: over.eyeYMm }, sceneData.bounds, scale);
           const target = toThreePoint(
             { x: over.targetXMm, y: over.targetYMm },
@@ -814,6 +875,7 @@ Component({
             scale,
           );
           const aspect = runtime.canvasWidth / Math.max(runtime.canvasHeight, 1);
+          camera.aspect = aspect;
           camera.fov = this.verticalFovDeg(over.fovDeg, aspect);
           camera.updateProjectionMatrix();
           // 捏合缩放:沿视线方向推拉机位(dolly),注视点不动、构图中心不变
@@ -824,6 +886,7 @@ Component({
             target.z + (eye.z - target.z) / zoom,
           );
           camera.lookAt(target.x, over.targetHeightMm * scale, target.z);
+          this.configureRenderViewport(false);
           runtime.renderer.render(runtime.scene, camera);
           return;
         }
@@ -841,7 +904,7 @@ Component({
           if (runtime.modelGroup) {
             runtime.modelGroup.rotation.set(0, 0, 0);
           }
-          const scale = getThreeWorldScale(sceneData.bounds);
+          const scale = getThreeWorldScale(sceneData.contentBounds);
           const eye = toThreePoint(
             { x: worldCamera.eyeXMm, y: worldCamera.eyeYMm },
             sceneData.bounds,
@@ -852,10 +915,13 @@ Component({
             sceneData.bounds,
             scale,
           );
-          const aspect = runtime.canvasWidth / Math.max(runtime.canvasHeight, 1);
-          // UserCamera 是室内模式唯一 FOV 来源。
+          // UserCamera 与固定 3:4 逻辑取景框共同定义最终画面，舞台尺寸不再改变构图。
           const horizontalFov = clampUserCameraFov(worldCamera.fovHorizontalDeg);
-          camera.fov = this.verticalFovDeg(horizontalFov, aspect);
+          camera.aspect = CAMERA_VIEWPORT_ASPECT_RATIO;
+          camera.fov = this.verticalFovDeg(
+            horizontalFov,
+            CAMERA_VIEWPORT_ASPECT_RATIO,
+          );
           const perspectiveCamera = camera as ThreeCamera & {
             far: number;
             near: number;
@@ -869,19 +935,24 @@ Component({
             perspectiveCamera.near + 0.0001,
           );
           camera.updateProjectionMatrix();
-          const eyeHeightMm =
-            Number(this.properties.interiorEyeHeightMm) || INTERIOR_EYE_HEIGHT_MM;
-          const targetHeightMm =
-            Number(this.properties.interiorTargetHeightMm) || INTERIOR_TARGET_HEIGHT_MM;
+          const eyeHeightMm = worldCamera.eyeHeightMm === undefined
+            ? Number(this.properties.interiorEyeHeightMm)
+              || DEFAULT_USER_CAMERA_EYE_HEIGHT_MM
+            : userCameraEyeHeightMm(worldCamera);
+          const targetHeightMm = worldCamera.targetHeightMm === undefined
+            ? Number(this.properties.interiorTargetHeightMm)
+              || DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM
+            : userCameraTargetHeightMm(worldCamera);
           camera.position.set(eye.x, eyeHeightMm * scale, eye.z);
           camera.lookAt(target.x, targetHeightMm * scale, target.z);
+          this.configureRenderViewport(true);
           runtime.renderer.render(runtime.scene, camera);
           return;
         }
       }
 
-      runtime.camera.zoom = clampCanvasScale(this.properties.scale);
-      runtime.camera.updateProjectionMatrix();
+      const gestureScale = clampCanvasScale(this.properties.scale);
+      let fitZoom = 1;
 
       const rotX = toRadians(state.rotationX);
       const rotY = toRadians(state.rotationY);
@@ -893,11 +964,23 @@ Component({
       // 画面居中自校准:把模型三维包围盒角点投影到当前相机平面,量出实际偏移,
       // 瞄准点平移同样的量——不依赖任何预设经验值,任意户型/画布比例/旋转角都居中
       if (sceneData && sceneData.walls.length > 0) {
-        const bounds = sceneData.bounds;
+        const bounds = sceneData.contentBounds;
         const worldScale = getThreeWorldScale(bounds);
-        const halfX = ((bounds.maxX - bounds.minX) / 2) * worldScale;
-        const halfZ = ((bounds.maxY - bounds.minY) / 2) * worldScale;
         const top = Math.max(...sceneData.walls.map((wall) => wall.top)) * worldScale;
+
+        // 直接取真实墙线、房间轮廓与结构件顶点，而不是整个轴对齐外包矩形。
+        // L/U 形或带阳台户型的外包矩形存在大量空角，旧算法会把空白也塞进安全框，
+        // 视觉上模型因此比设定占比小一圈。
+        const sourcePoints: { x: number; y: number }[] = [];
+        sceneData.floors.forEach((floor) => sourcePoints.push(...floor.points));
+        sceneData.walls.forEach((wall) => sourcePoints.push(wall.p0, wall.p1));
+        sceneData.elements.forEach((element) => sourcePoints.push(...element.points));
+        const projectedFootprint = sourcePoints.length > 0
+          ? sourcePoints.map((point) => toThreePoint(point, sceneData.bounds, worldScale))
+          : [
+              { x: ((bounds.minX - bounds.maxX) / 2) * worldScale, z: 0 },
+              { x: ((bounds.maxX - bounds.minX) / 2) * worldScale, z: 0 },
+            ];
 
         // 相机基向量(眼位置取自相机,初始瞄准点 = 模型中心)
         const eye = runtime.camera.position;
@@ -927,34 +1010,58 @@ Component({
         let maxSx = -Infinity;
         let minSy = Infinity;
         let maxSy = -Infinity;
-        for (const px of [-halfX, halfX]) {
+        for (const point of projectedFootprint) {
           for (const py of [0, top]) {
-            for (const pz of [-halfZ, halfZ]) {
-              // 与 modelGroup.rotation 同口径的 Euler XYZ(z=0) 旋转
-              const qx = cosY * px + sinY * pz;
-              const qy = sinX * sinY * px + cosX * py - sinX * cosY * pz;
-              const qz = -cosX * sinY * px + sinX * py + cosX * cosY * pz;
-              const dx = qx - target0.x;
-              const dy = qy - target0.y;
-              const dz = qz - target0.z;
-              const sx = dx * rx + dz * rz;
-              const sy = dx * ux + dy * uy + dz * uz;
-              minSx = Math.min(minSx, sx);
-              maxSx = Math.max(maxSx, sx);
-              minSy = Math.min(minSy, sy);
-              maxSy = Math.max(maxSy, sy);
-            }
+            // 与 modelGroup.rotation 同口径的 Euler XYZ(z=0) 旋转
+            const qx = cosY * point.x + sinY * point.z;
+            const qy = sinX * sinY * point.x + cosX * py - sinX * cosY * point.z;
+            const qz = -cosX * sinY * point.x + sinX * py + cosX * cosY * point.z;
+            const dx = qx - target0.x;
+            const dy = qy - target0.y;
+            const dz = qz - target0.z;
+            const sx = dx * rx + dz * rz;
+            const sy = dx * ux + dy * uy + dz * uz;
+            minSx = Math.min(minSx, sx);
+            maxSx = Math.max(maxSx, sx);
+            minSy = Math.min(minSy, sy);
+            maxSy = Math.max(maxSy, sy);
           }
         }
         const offsetX = (minSx + maxSx) / 2;
         const offsetY = (minSy + maxSy) / 2;
+        fitZoom = overviewFitZoom(
+          maxSx - minSx,
+          maxSy - minSy,
+          runtime.canvasWidth,
+          runtime.canvasHeight,
+          this.properties.overviewPreset === "dollhouse" ? "dollhouse" : "default",
+        );
+        const appliedZoom = fitZoom * gestureScale;
+        const aspect = runtime.canvasWidth / Math.max(runtime.canvasHeight, 1);
+        const baseAspect = THREE_CAMERA_WIDTH / THREE_CAMERA_HEIGHT;
+        const viewportWidth = aspect < baseAspect
+          ? THREE_CAMERA_WIDTH
+          : THREE_CAMERA_HEIGHT * aspect;
+        const leftBiasRatio = Math.max(
+          0,
+          Math.min(0.08, Number(this.properties.overviewLeftBiasRatio) || 0),
+        );
+        // lookAt 向相机右轴平移时，模型在屏幕中向左移动；按可见视口宽度换算，
+        // 保证不同屏幕与自动缩放倍率下仍维持相同的像素占比。
+        const targetShiftX = (viewportWidth * leftBiasRatio) / appliedZoom;
         runtime.camera.lookAt(
-          target0.x + rx * offsetX + ux * offsetY,
+          target0.x + rx * (offsetX + targetShiftX) + ux * offsetY,
           target0.y + uy * offsetY,
-          target0.z + rz * offsetX + uz * offsetY,
+          target0.z + rz * (offsetX + targetShiftX) + uz * offsetY,
         );
       }
 
+      // scale 是用户相对自动适配框的捏合倍率；旋转后每帧重算 fitZoom，避免纵向
+      // 户型缩成小块，也避免斜向户型越过左右工具栏安全区。
+      runtime.camera.zoom = fitZoom * gestureScale;
+      runtime.camera.updateProjectionMatrix();
+
+      this.configureRenderViewport(false);
       runtime.renderer.render(runtime.scene, runtime.camera);
     },
 
@@ -968,12 +1075,15 @@ Component({
       }
 
       // 截图期间换不透明暖色底:jpg 无透明通道,透明底会导出成黑色。
-      // 直接导出完整 canvas，确保用户预览与冻结 CameraViewportContract 一致。
+      // 只导出画布内的 3:4 逻辑取景框，避免响应式舞台比例造成拉伸。
       runtime.renderer.setClearColor(THUMB_BACKGROUND_COLOR, 1);
       this.renderFrame(camera);
 
       const canvasW = runtime.canvasWidth;
       const canvasH = runtime.canvasHeight;
+      const exportViewport = camera || this.properties.cameraMode === "interior"
+        ? cameraViewportRect(canvasW, canvasH)
+        : { height: canvasH, width: canvasW, x: 0, y: 0 };
       return new Promise((resolve, reject) => {
         const restore = () => {
           runtime.renderer.setClearColor(0xf7f8fa, 0);
@@ -1022,10 +1132,10 @@ Component({
           };
           wx.canvasToTempFilePath({
             canvas,
-            x: 0,
-            y: 0,
-            width: canvasW,
-            height: canvasH,
+            x: exportViewport.x,
+            y: exportViewport.y,
+            width: exportViewport.width,
+            height: exportViewport.height,
             destWidth: THUMB_EXPORT_WIDTH,
             destHeight: THUMB_EXPORT_HEIGHT,
             fileType: "jpg",

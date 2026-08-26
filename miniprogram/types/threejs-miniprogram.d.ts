@@ -11,6 +11,10 @@ declare module "threejs-miniprogram" {
     add(object: ThreeObject): void;
     castShadow?: boolean;
     clone(): ThreeObject;
+    geometry?: ThreeGeometry;
+    isMesh?: boolean;
+    material?: ThreeMaterial | ThreeMaterial[];
+    parent?: ThreeObject | null;
     position: ThreeVector;
     quaternion: ThreeQuaternion;
     receiveShadow?: boolean;
@@ -20,6 +24,7 @@ declare module "threejs-miniprogram" {
     traverse(callback: (object: ThreeObject) => void): void;
     updateMatrixWorld(force?: boolean): void;
     userData: Record<string, unknown>;
+    visible?: boolean;
   };
 
   type ThreeVector2 = { set(x: number, y: number): void; x: number; y: number };
@@ -41,6 +46,7 @@ declare module "threejs-miniprogram" {
     max: ThreeVector;
     min: ThreeVector;
     setFromObject(object: ThreeObject): ThreeBox3;
+    union(box: ThreeBox3): ThreeBox3;
   };
 
   export type ThreeBufferGeometry = ThreeGeometry & {
@@ -106,6 +112,7 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeCamera = ThreeObject & {
+    aspect?: number;
     fov: number;
     lookAt(x: number, y: number, z: number): void;
     updateProjectionMatrix(): void;
@@ -113,12 +120,16 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeRenderer = {
+    clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
     dispose(): void;
     outputEncoding: number;
     render(scene: ThreeObject, camera: ThreeCamera): void;
     setClearColor(color: number, alpha?: number): void;
     setPixelRatio(pixelRatio: number): void;
+    setScissor(x: number, y: number, width: number, height: number): void;
+    setScissorTest(enabled: boolean): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;
+    setViewport(x: number, y: number, width: number, height: number): void;
     shadowMap: { enabled: boolean; type: number };
   };
 
@@ -129,6 +140,8 @@ declare module "threejs-miniprogram" {
 
   export type ThreeMaterial = {
     dispose(): void;
+    opacity?: number;
+    visible?: boolean;
   };
 
   type ThreeShape = {

@@ -51,7 +51,7 @@
           wx:if="{{thumbnailFreezeUrl}}"
           class="stage-freeze"
           src="{{thumbnailFreezeUrl}}"
-          mode="aspectFill"
+          mode="aspectFit"
         ></image>
 
         <view

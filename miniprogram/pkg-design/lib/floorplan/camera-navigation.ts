@@ -1,16 +1,18 @@
 // 用户选视角的最小几何工具。
 //
 // 系统只负责给3D浏览器找到一个可进入房间的导航起点，不生成多机位。卫生间起点
-// 会优先保证主要卫浴设施同时可见；用户移动和旋转后的当前相机才会提交后端。
+// 会优先保证主要卫浴设施同时可见；用户旋转、俯仰和缩放后的当前相机才会提交后端。
 import type { Point2D } from "./geometry";
 import { pointInPolygon } from "./geometry";
 
 export type UserCamera = {
   eyeXMm: number;
   eyeYMm: number;
+  eyeHeightMm?: number;
   fovHorizontalDeg: number;
   targetXMm: number;
   targetYMm: number;
+  targetHeightMm?: number;
 };
 
 export type FurniturePoint = {
@@ -42,14 +44,97 @@ export type OverviewCamera = {
   fovDeg: number;
 };
 
-const CAMERA_EYE_HEIGHT_MM = 1600;
-const CAMERA_TARGET_HEIGHT_MM = 1000;
-export const DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG = 65;
+export const CAMERA_VIEWPORT_ASPECT_RATIO = 3 / 4;
+export const DEFAULT_USER_CAMERA_EYE_HEIGHT_MM = 1600;
+export const DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM = 1000;
+export const MIN_USER_CAMERA_EYE_HEIGHT_MM = 1200;
+export const MAX_USER_CAMERA_EYE_HEIGHT_MM = 2300;
+export const MIN_USER_CAMERA_TARGET_HEIGHT_MM = 300;
+export const MAX_USER_CAMERA_TARGET_HEIGHT_MM = 1800;
+export const DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG = 60;
 export const MIN_USER_CAMERA_FOV_HORIZONTAL_DEG = 50;
 export const MAX_USER_CAMERA_FOV_HORIZONTAL_DEG = 74;
+const DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG = 68;
+const DEFAULT_RENDER_MAX_DOWNWARD_PITCH_DEG = 12;
+const DEFAULT_RENDER_MIN_GROUP_COVERAGE_RATIO = 0.16;
+const DEFAULT_RENDER_IDEAL_GROUP_COVERAGE_RATIO = 0.3;
+const DEFAULT_RENDER_CLUSTER_RADIUS_MM = 2200;
+const MAX_USER_CAMERA_ABS_PITCH_DEG = 28;
 const MIN_FURNITURE_CLEARANCE_MM = 180;
 const SIGHTLINE_SAMPLE_STEP_MM = 50;
 const SIGHTLINE_OBSTACLE_CLEARANCE_MM = 120;
+
+export type CameraViewportRect = {
+  height: number;
+  width: number;
+  x: number;
+  y: number;
+};
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/** 在任意响应式舞台内居中放置不变形的 3:4 逻辑取景框。 */
+export function cameraViewportRect(width: number, height: number): CameraViewportRect {
+  const safeWidth = Math.max(1, width);
+  const safeHeight = Math.max(1, height);
+  if (safeWidth / safeHeight > CAMERA_VIEWPORT_ASPECT_RATIO) {
+    const viewportWidth = safeHeight * CAMERA_VIEWPORT_ASPECT_RATIO;
+    return {
+      height: safeHeight,
+      width: viewportWidth,
+      x: (safeWidth - viewportWidth) / 2,
+      y: 0,
+    };
+  }
+  const viewportHeight = safeWidth / CAMERA_VIEWPORT_ASPECT_RATIO;
+  return {
+    height: viewportHeight,
+    width: safeWidth,
+    x: 0,
+    y: (safeHeight - viewportHeight) / 2,
+  };
+}
+
+export function userCameraEyeHeightMm(camera: UserCamera): number {
+  const value = Number.isFinite(camera.eyeHeightMm)
+    ? Number(camera.eyeHeightMm)
+    : DEFAULT_USER_CAMERA_EYE_HEIGHT_MM;
+  return Math.round(clampNumber(
+    value,
+    MIN_USER_CAMERA_EYE_HEIGHT_MM,
+    MAX_USER_CAMERA_EYE_HEIGHT_MM,
+  ));
+}
+
+export function userCameraTargetHeightMm(camera: UserCamera): number {
+  const value = Number.isFinite(camera.targetHeightMm)
+    ? Number(camera.targetHeightMm)
+    : DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM;
+  return Math.round(clampNumber(
+    value,
+    MIN_USER_CAMERA_TARGET_HEIGHT_MM,
+    MAX_USER_CAMERA_TARGET_HEIGHT_MM,
+  ));
+}
+
+export function userCameraPitchDeg(camera: UserCamera): number {
+  const horizontalDistance = Math.hypot(
+    camera.targetXMm - camera.eyeXMm,
+    camera.targetYMm - camera.eyeYMm,
+  );
+  if (horizontalDistance < 1) {
+    return 0;
+  }
+  return (
+    Math.atan2(
+      userCameraTargetHeightMm(camera) - userCameraEyeHeightMm(camera),
+      horizontalDistance,
+    )
+    * 180
+  ) / Math.PI;
+}
 
 export function clampUserCameraFov(horizontalDeg: number): number {
   const finiteValue = Number.isFinite(horizontalDeg)
@@ -98,11 +183,44 @@ export function cameraAtRelativeYaw(
   const angleRad = Math.atan2(deltaY, deltaX) + (yawDeg * Math.PI) / 180;
 
   return {
+    ...camera,
     eyeXMm: camera.eyeXMm,
     eyeYMm: camera.eyeYMm,
     fovHorizontalDeg: clampUserCameraFov(camera.fovHorizontalDeg),
     targetXMm: camera.eyeXMm + Math.cos(angleRad) * baseDistance,
     targetYMm: camera.eyeYMm + Math.sin(angleRad) * baseDistance,
+  };
+}
+
+/**
+ * 保持平面眼位、朝向与水平视线长度不变，仅调整俯仰角。正值抬头，负值低头。
+ */
+export function cameraAtRelativePitch(
+  camera: UserCamera,
+  pitchDeltaDeg: number,
+): UserCamera {
+  const horizontalDistance = Math.hypot(
+    camera.targetXMm - camera.eyeXMm,
+    camera.targetYMm - camera.eyeYMm,
+  );
+  if (horizontalDistance < 1) {
+    return { ...camera };
+  }
+  const pitchDeg = clampNumber(
+    userCameraPitchDeg(camera) + pitchDeltaDeg,
+    -MAX_USER_CAMERA_ABS_PITCH_DEG,
+    MAX_USER_CAMERA_ABS_PITCH_DEG,
+  );
+  const eyeHeightMm = userCameraEyeHeightMm(camera);
+  const targetHeightMm = clampNumber(
+    eyeHeightMm + Math.tan((pitchDeg * Math.PI) / 180) * horizontalDistance,
+    MIN_USER_CAMERA_TARGET_HEIGHT_MM,
+    MAX_USER_CAMERA_TARGET_HEIGHT_MM,
+  );
+  return {
+    ...camera,
+    eyeHeightMm,
+    targetHeightMm: Math.round(targetHeightMm),
   };
 }
 
@@ -186,6 +304,136 @@ function furnitureFootprint(item: FurniturePoint): Point2D[] {
   ];
 }
 
+export type FurnitureViewportProjection = {
+  centerX: number;
+  centerY: number;
+  coverageRatio: number;
+  fullyVisible: boolean;
+  height: number;
+  maxX: number;
+  maxY: number;
+  minX: number;
+  minY: number;
+  safeMargin: number;
+  width: number;
+};
+
+/**
+ * 把家具三维包围盒投影到供应商同口径的 3:4 逻辑画幅。
+ * 返回值使用 NDC（画面左右/上下边缘分别为 -1/1），用于默认构图评分与回归测试。
+ */
+export function furnitureViewportProjection(
+  camera: UserCamera,
+  item: FurniturePoint,
+): FurnitureViewportProjection | null {
+  const deltaX = camera.targetXMm - camera.eyeXMm;
+  const deltaY = camera.targetYMm - camera.eyeYMm;
+  const horizontalDistance = Math.hypot(deltaX, deltaY);
+  if (horizontalDistance < 1) {
+    return null;
+  }
+
+  const horizontalX = deltaX / horizontalDistance;
+  const horizontalY = deltaY / horizontalDistance;
+  const pitchRad = (userCameraPitchDeg(camera) * Math.PI) / 180;
+  const cosPitch = Math.cos(pitchRad);
+  const sinPitch = Math.sin(pitchRad);
+  const forward = {
+    x: horizontalX * cosPitch,
+    y: horizontalY * cosPitch,
+    z: sinPitch,
+  };
+  const right = { x: -horizontalY, y: horizontalX, z: 0 };
+  // up = forward × right，保证世界竖直方向在平视时投影为画面向上。
+  const up = {
+    x: -sinPitch * horizontalX,
+    y: -sinPitch * horizontalY,
+    z: cosPitch,
+  };
+  const tanHalfHorizontal = Math.tan(
+    (clampUserCameraFov(camera.fovHorizontalDeg) * Math.PI) / 360,
+  );
+  const tanHalfVertical = tanHalfHorizontal / CAMERA_VIEWPORT_ASPECT_RATIO;
+  const eyeHeightMm = userCameraEyeHeightMm(camera);
+  const topMm = Math.max(100, item.heightMm ?? 0);
+  const projected: Array<{ x: number; y: number }> = [];
+
+  for (const corner of furnitureFootprint(item)) {
+    for (const heightMm of [0, topMm]) {
+      const dx = corner.x - camera.eyeXMm;
+      const dy = corner.y - camera.eyeYMm;
+      const dz = heightMm - eyeHeightMm;
+      const depth = dx * forward.x + dy * forward.y + dz * forward.z;
+      if (depth <= 1) {
+        return null;
+      }
+      projected.push({
+        x: (dx * right.x + dy * right.y) / (depth * tanHalfHorizontal),
+        y: (dx * up.x + dy * up.y + dz * up.z) / (depth * tanHalfVertical),
+      });
+    }
+  }
+
+  const minX = Math.min(...projected.map((point) => point.x));
+  const maxX = Math.max(...projected.map((point) => point.x));
+  const minY = Math.min(...projected.map((point) => point.y));
+  const maxY = Math.max(...projected.map((point) => point.y));
+  const width = maxX - minX;
+  const height = maxY - minY;
+  return {
+    centerX: (minX + maxX) / 2,
+    centerY: (minY + maxY) / 2,
+    coverageRatio: clampNumber(width, 0, 2) * clampNumber(height, 0, 2) / 4,
+    fullyVisible: minX >= -1 && maxX <= 1 && minY >= -1 && maxY <= 1,
+    height,
+    maxX,
+    maxY,
+    minX,
+    minY,
+    safeMargin: Math.min(1 + minX, 1 - maxX, 1 + minY, 1 - maxY),
+    width,
+  };
+}
+
+/**
+ * 合并一组家具的投影外框。与单件覆盖率不同，这个值描述“生活区”整体在画面中的
+ * 占比，可避免大房间默认机位为了展示整间空房而把家具压缩成远处的小点。
+ */
+export function furnitureGroupViewportProjection(
+  camera: UserCamera,
+  furniture: FurniturePoint[],
+): FurnitureViewportProjection | null {
+  if (furniture.length === 0) {
+    return null;
+  }
+  const projections = furniture.map((item) =>
+    furnitureViewportProjection(camera, item),
+  );
+  if (projections.some((projection) => projection === null)) {
+    return null;
+  }
+  const resolved = projections as FurnitureViewportProjection[];
+  const minX = Math.min(...resolved.map((projection) => projection.minX));
+  const maxX = Math.max(...resolved.map((projection) => projection.maxX));
+  const minY = Math.min(...resolved.map((projection) => projection.minY));
+  const maxY = Math.max(...resolved.map((projection) => projection.maxY));
+  const width = maxX - minX;
+  const height = maxY - minY;
+  return {
+    centerX: (minX + maxX) / 2,
+    centerY: (minY + maxY) / 2,
+    coverageRatio: clampNumber(width, 0, 2) * clampNumber(height, 0, 2) / 4,
+    fullyVisible: minX >= -1 && maxX <= 1 && minY >= -1 && maxY <= 1,
+    height,
+    maxX,
+    maxY,
+    minX,
+    minY,
+    safeMargin: Math.min(1 + minX, 1 - maxX, 1 + minY, 1 - maxY),
+    width,
+  };
+}
+
 function pointAtRatio(eye: Point2D, target: Point2D, ratio: number): Point2D {
   return {
     x: eye.x + (target.x - eye.x) * ratio,
@@ -255,8 +503,11 @@ export function isFurnitureVisibleFromCamera(
 ): boolean {
   const eye = { x: camera.eyeXMm, y: camera.eyeYMm };
   const target = { x: item.xMm, y: item.yMm };
+  const projection = furnitureViewportProjection(camera, item);
+  const eyeHeightMm = userCameraEyeHeightMm(camera);
+  const targetHeightMm = userCameraTargetHeightMm(camera);
   if (
-    !footprintFitsHorizontalFov(camera, item)
+    !projection?.fullyVisible
     || !pointInPolygon(target, roomPolygon)
     || !sightlineStaysInsidePolygon(eye, target, roomPolygon)
   ) {
@@ -267,7 +518,7 @@ export function isFurnitureVisibleFromCamera(
     if (
       blocker === item
       || furnitureAllowsSightline(blocker)
-      || (blocker.heightMm ?? 0) < CAMERA_TARGET_HEIGHT_MM
+      || (blocker.heightMm ?? 0) < targetHeightMm
     ) {
       continue;
     }
@@ -283,8 +534,8 @@ export function isFurnitureVisibleFromCamera(
 
   return obstacles.every(
     (obstacle) => obstacle.points.length < 3
-      || obstacle.bottomMm >= CAMERA_EYE_HEIGHT_MM
-      || obstacle.topMm <= CAMERA_TARGET_HEIGHT_MM
+      || obstacle.bottomMm >= eyeHeightMm
+      || obstacle.topMm <= targetHeightMm
       || sightlineAvoidsPolygon(eye, target, obstacle.points, false),
   );
 }
@@ -360,17 +611,26 @@ export function isUserCameraSafe(
   obstacles: CameraObstacle[] = [],
   minSeparationMm = 300,
 ): boolean {
+  const eyeHeightMm = camera.eyeHeightMm ?? DEFAULT_USER_CAMERA_EYE_HEIGHT_MM;
+  const targetHeightMm = camera.targetHeightMm ?? DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM;
   const coordinates = [
     camera.eyeXMm,
     camera.eyeYMm,
+    eyeHeightMm,
     camera.fovHorizontalDeg,
     camera.targetXMm,
     camera.targetYMm,
+    targetHeightMm,
   ];
   if (
     !coordinates.every(Number.isFinite)
     || camera.fovHorizontalDeg < MIN_USER_CAMERA_FOV_HORIZONTAL_DEG
     || camera.fovHorizontalDeg > MAX_USER_CAMERA_FOV_HORIZONTAL_DEG
+    || eyeHeightMm < MIN_USER_CAMERA_EYE_HEIGHT_MM
+    || eyeHeightMm > MAX_USER_CAMERA_EYE_HEIGHT_MM
+    || targetHeightMm < MIN_USER_CAMERA_TARGET_HEIGHT_MM
+    || targetHeightMm > MAX_USER_CAMERA_TARGET_HEIGHT_MM
+    || Math.abs(userCameraPitchDeg(camera)) > MAX_USER_CAMERA_ABS_PITCH_DEG
     || roomPolygon.length < 3
   ) {
     return false;
@@ -390,7 +650,7 @@ export function isUserCameraSafe(
     ...obstacles
       .filter(
         (item) => item.points.length >= 3
-          && item.bottomMm < CAMERA_EYE_HEIGHT_MM
+          && item.bottomMm < eyeHeightMm
           && item.topMm > 0,
       )
       .map((item) => item.points),
@@ -404,7 +664,7 @@ export function isUserCameraSafe(
   }
   for (const item of furniture) {
     if (
-      (item.heightMm ?? 0) >= CAMERA_TARGET_HEIGHT_MM
+      (item.heightMm ?? 0) >= targetHeightMm
       && !furnitureAllowsSightline(item)
       && !sightlineAvoidsPolygon(eye, target, furnitureFootprint(item), true)
     ) {
@@ -413,8 +673,8 @@ export function isUserCameraSafe(
   }
   return obstacles.every(
     (item) => item.points.length < 3
-      || item.bottomMm >= CAMERA_EYE_HEIGHT_MM
-      || item.topMm <= CAMERA_TARGET_HEIGHT_MM
+      || item.bottomMm >= eyeHeightMm
+      || item.topMm <= targetHeightMm
       || sightlineAvoidsPolygon(eye, target, item.points, false),
   );
 }
@@ -426,7 +686,8 @@ function navigationGrid(polygon: Point2D[]): Point2D[] {
   const maxX = Math.max(...xs);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
-  const ratios = [0.5, 0.35, 0.65, 0.2, 0.8];
+  // 中心点用于狭小空间兜底；靠墙点更接近真实站位并能容纳完整主体。
+  const ratios = [0.5, 0.25, 0.75, 0.12, 0.88];
   const points: Point2D[] = [];
   for (const yRatio of ratios) {
     for (const xRatio of ratios) {
@@ -578,10 +839,102 @@ function cameraTieBreak(camera: UserCamera): number {
   return (
     camera.eyeXMm * 1e-6
     + camera.eyeYMm * 1e-9
+    + userCameraEyeHeightMm(camera) * 1e-10
     + camera.targetXMm * 1e-12
     + camera.targetYMm * 1e-15
+    + userCameraTargetHeightMm(camera) * 1e-16
     + camera.fovHorizontalDeg * 1e-18
   );
+}
+
+function compositionFurniture(furniture: FurniturePoint[]): FurniturePoint[] {
+  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
+  return primary.length > 0 ? primary : furniture;
+}
+
+/** 主家具及其附近配套件共同组成默认镜头需要强调的生活区。 */
+function framingFurniture(furniture: FurniturePoint[]): FurniturePoint[] {
+  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
+  if (primary.length === 0) {
+    return furniture;
+  }
+  const dominantWeight = Math.max(...primary.map(furnitureRenderWeight));
+  const anchors = primary.filter((item) =>
+    furnitureRenderWeight(item) === dominantWeight,
+  );
+  return furniture.filter((item) =>
+    anchors.includes(item)
+    || anchors.some((anchor) =>
+      Math.hypot(item.xMm - anchor.xMm, item.yMm - anchor.yMm)
+        <= DEFAULT_RENDER_CLUSTER_RADIUS_MM,
+    ),
+  );
+}
+
+function furnitureBoundsFocusPoint(
+  furniture: FurniturePoint[],
+  polygon: Point2D[],
+): Point2D | null {
+  const corners = furniture.flatMap(furnitureFootprint);
+  if (corners.length === 0) {
+    return null;
+  }
+  const focus = {
+    x: (Math.min(...corners.map((point) => point.x))
+      + Math.max(...corners.map((point) => point.x))) / 2,
+    y: (Math.min(...corners.map((point) => point.y))
+      + Math.max(...corners.map((point) => point.y))) / 2,
+  };
+  return pointInPolygon(focus, polygon)
+    ? focus
+    : furnitureFocusPoint(furniture, polygon);
+}
+
+function preferredFramingDistanceMm(furniture: FurniturePoint[]): number {
+  const corners = furniture.flatMap(furnitureFootprint);
+  if (corners.length === 0) {
+    return 2800;
+  }
+  const width = Math.max(...corners.map((point) => point.x))
+    - Math.min(...corners.map((point) => point.x));
+  const depth = Math.max(...corners.map((point) => point.y))
+    - Math.min(...corners.map((point) => point.y));
+  // 生活区越大，机位相应后退；上下限保持家具突出且不过度裁切。
+  return clampNumber(Math.max(width, depth) * 1.1, 2400, 4200);
+}
+
+function preferredCameraHeights(
+  furniture: FurniturePoint[],
+  horizontalDistanceMm: number,
+): { eyeHeightMm: number; targetHeightMm: number } {
+  const subjects = compositionFurniture(furniture);
+  let weightTotal = 0;
+  let weightedTopMm = 0;
+  for (const item of subjects) {
+    const weight = Math.max(1, furnitureRenderWeight(item));
+    weightTotal += weight;
+    weightedTopMm += Math.max(100, item.heightMm ?? 900) * weight;
+  }
+  const subjectTopMm = weightTotal > 0 ? weightedTopMm / weightTotal : 1000;
+  const preferredTargetMm = clampNumber(450 + subjectTopMm * 0.55, 700, 1250);
+  const eyeHeightMm = clampNumber(
+    preferredTargetMm + 400,
+    MIN_USER_CAMERA_EYE_HEIGHT_MM,
+    1550,
+  );
+  const maximumDropMm = Math.tan(
+    (DEFAULT_RENDER_MAX_DOWNWARD_PITCH_DEG * Math.PI) / 180,
+  ) * horizontalDistanceMm;
+  // 小房间抬高注视点，避免固定 600mm 高差造成 20°–30° 的强俯拍。
+  const targetHeightMm = Math.max(preferredTargetMm, eyeHeightMm - maximumDropMm);
+  return {
+    eyeHeightMm: Math.round(eyeHeightMm / 10) * 10,
+    targetHeightMm: Math.round(clampNumber(
+      targetHeightMm,
+      MIN_USER_CAMERA_TARGET_HEIGHT_MM,
+      MAX_USER_CAMERA_TARGET_HEIGHT_MM,
+    ) / 10) * 10,
+  };
 }
 
 function enumerateSafeCameraCandidates(
@@ -611,16 +964,20 @@ function enumerateSafeCameraCandidates(
       - Math.hypot(left.x - target.x, left.y - target.y),
     );
     for (const eye of eyes) {
+      const distance = Math.hypot(eye.x - target.x, eye.y - target.y);
+      const heights = preferredCameraHeights(furniture, distance);
       for (const fovHorizontalDeg of [
         DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
-        MAX_USER_CAMERA_FOV_HORIZONTAL_DEG,
+        DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG,
       ]) {
         const camera = {
           eyeXMm: eye.x,
           eyeYMm: eye.y,
+          eyeHeightMm: heights.eyeHeightMm,
           fovHorizontalDeg,
           targetXMm: target.x,
           targetYMm: target.y,
+          targetHeightMm: heights.targetHeightMm,
         };
         if (isUserCameraSafe(camera, polygon, furniture, obstacles, minSeparationMm)) {
           candidates.push(camera);
@@ -629,6 +986,76 @@ function enumerateSafeCameraCandidates(
     }
   }
   return candidates;
+}
+
+/**
+ * 导航网格保证安全性，默认渲染再沿每条安全视线补充推近/拉远候选。
+ * 这样 8–10 米的大空间不会因为网格点稀疏，只剩“从房间另一端看家具”的远景。
+ */
+function expandDefaultRenderCameraCandidates(
+  candidates: UserCamera[],
+  polygon: Point2D[],
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[],
+  minSeparationMm: number,
+): UserCamera[] {
+  const subjects = framingFurniture(furniture);
+  if (subjects.length === 0) {
+    return candidates;
+  }
+  const preferredDistanceMm = preferredFramingDistanceMm(subjects);
+  const distances = [
+    preferredDistanceMm * 0.82,
+    preferredDistanceMm,
+    preferredDistanceMm * 1.18,
+  ].map((distance) => Math.round(clampNumber(distance, 1800, 4800) / 10) * 10);
+  const expanded: UserCamera[] = [];
+  const seen = new Set<string>();
+  const append = (camera: UserCamera): void => {
+    const key = [
+      camera.eyeXMm,
+      camera.eyeYMm,
+      userCameraEyeHeightMm(camera),
+      camera.targetXMm,
+      camera.targetYMm,
+      userCameraTargetHeightMm(camera),
+      camera.fovHorizontalDeg,
+    ].map((value) => Math.round(value * 10) / 10).join(":");
+    if (!seen.has(key)) {
+      seen.add(key);
+      expanded.push(camera);
+    }
+  };
+
+  for (const camera of candidates) {
+    append(camera);
+    const deltaX = camera.eyeXMm - camera.targetXMm;
+    const deltaY = camera.eyeYMm - camera.targetYMm;
+    const baseDistance = Math.hypot(deltaX, deltaY);
+    if (baseDistance < 1) {
+      continue;
+    }
+    for (const distance of distances) {
+      const heights = preferredCameraHeights(furniture, distance);
+      const candidate = {
+        ...camera,
+        eyeXMm: camera.targetXMm + (deltaX / baseDistance) * distance,
+        eyeYMm: camera.targetYMm + (deltaY / baseDistance) * distance,
+        eyeHeightMm: heights.eyeHeightMm,
+        targetHeightMm: heights.targetHeightMm,
+      };
+      if (isUserCameraSafe(
+        candidate,
+        polygon,
+        furniture,
+        obstacles,
+        minSeparationMm,
+      )) {
+        append(candidate);
+      }
+    }
+  }
+  return expanded;
 }
 
 function scoreBathroomRenderCamera(
@@ -655,11 +1082,24 @@ function scoreBathroomRenderCamera(
     camera.eyeXMm - camera.targetXMm,
     camera.eyeYMm - camera.targetYMm,
   );
+  let compositionScore = 0;
+  for (const item of bathroomFixtures) {
+    const projection = furnitureViewportProjection(camera, item);
+    if (!projection?.fullyVisible) {
+      compositionScore -= 80_000;
+      continue;
+    }
+    const centerDistance = Math.hypot(projection.centerX, projection.centerY);
+    compositionScore += Math.max(0, 1 - centerDistance / 0.9) * 30_000;
+    compositionScore += clampNumber((projection.safeMargin - 0.04) / 0.2, 0, 1) * 25_000;
+  }
   return (
     visibleKinds * 1_000_000
     + visibleFixtures * 10_000
+    + compositionScore
     + distance
-    - (camera.fovHorizontalDeg - DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG) * 100
+    - (camera.fovHorizontalDeg - DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG) * 2_000
+    - Math.abs(userCameraPitchDeg(camera)) * 1_000
     + cameraTieBreak(camera)
   );
 }
@@ -671,14 +1111,67 @@ function scoreDefaultRenderCamera(
   obstacles: CameraObstacle[],
 ): number {
   let score = camera.fovHorizontalDeg === DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG
-    ? 50_000
-    : 0;
-  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
-  const scoredItems = primary.length > 0 ? primary : furniture;
-  for (const item of scoredItems) {
+    ? 100_000
+    : camera.fovHorizontalDeg === DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG
+      ? 40_000
+      : 0;
+  const framingSubjects = framingFurniture(furniture);
+  const groupProjection = furnitureGroupViewportProjection(camera, framingSubjects);
+  if (groupProjection) {
+    if (groupProjection.fullyVisible) {
+      const centerDistance = Math.hypot(
+        groupProjection.centerX,
+        groupProjection.centerY,
+      );
+      score += Math.max(0, 1 - centerDistance / 0.75) * 700_000;
+      score += clampNumber(
+        (groupProjection.safeMargin - 0.04) / 0.12,
+        0,
+        1,
+      ) * 450_000;
+      score += Math.max(
+        0,
+        1 - Math.abs(
+          groupProjection.coverageRatio - DEFAULT_RENDER_IDEAL_GROUP_COVERAGE_RATIO,
+        ) / 0.22,
+      ) * 2_200_000;
+      if (groupProjection.coverageRatio < DEFAULT_RENDER_MIN_GROUP_COVERAGE_RATIO) {
+        score -= (
+          (DEFAULT_RENDER_MIN_GROUP_COVERAGE_RATIO - groupProjection.coverageRatio)
+          / DEFAULT_RENDER_MIN_GROUP_COVERAGE_RATIO
+        ) * 2_800_000;
+      }
+    } else {
+      // 允许评分继续比较溢出程度，但默认镜头不能用裁切家具来换取虚假的“大占比”。
+      score -= 2_000_000 + Math.max(0, -groupProjection.safeMargin) * 2_000_000;
+    }
+  } else if (framingSubjects.length > 0) {
+    // 家具落到相机背后时投影为空；其优先级必须低于任何可比较的正向构图。
+    score -= 4_000_000;
+  }
+  // 主家具用高权重定调，小件仍参与边缘/留白评分，避免床头柜或茶几被默认裁掉。
+  for (const item of furniture) {
     const weight = furnitureRenderWeight(item);
-    if (footprintFitsHorizontalFov(camera, item)) {
+    const projection = furnitureViewportProjection(camera, item);
+    if (!projection) {
+      score -= weight * 30_000;
+      continue;
+    }
+    if (projection.fullyVisible) {
       score += weight * 12_000;
+      const centerDistance = Math.hypot(projection.centerX, projection.centerY);
+      score += Math.max(0, 1 - centerDistance / 0.9) * weight * 8_000;
+      score += clampNumber(
+        (projection.safeMargin - 0.05) / 0.2,
+        0,
+        1,
+      ) * weight * 7_000;
+      score += Math.max(
+        0,
+        1 - Math.abs(projection.coverageRatio - 0.22) / 0.22,
+      ) * weight * 2_500;
+    } else {
+      score -= weight * 24_000;
     }
     if (isFurnitureVisibleFromCamera(
       camera,
@@ -691,19 +1184,40 @@ function scoreDefaultRenderCamera(
       score += frontFacingBonus(camera, item) * weight * 12_000;
     }
   }
-  const distance = Math.hypot(
-    camera.eyeXMm - camera.targetXMm,
-    camera.eyeYMm - camera.targetYMm,
-  );
-  if (distance >= 1800 && distance <= 4200) {
-    score += 4_000;
-  } else if (distance >= 1200) {
-    score += 1_500;
+  const subjectFocus = furnitureBoundsFocusPoint(framingSubjects, polygon);
+  if (subjectFocus) {
+    const subjectDistance = Math.hypot(
+      camera.eyeXMm - subjectFocus.x,
+      camera.eyeYMm - subjectFocus.y,
+    );
+    const preferredDistance = preferredFramingDistanceMm(framingSubjects);
+    score += Math.max(
+      0,
+      1 - Math.abs(subjectDistance - preferredDistance) / (preferredDistance * 0.7),
+    ) * 650_000;
+    if (subjectDistance > preferredDistance * 1.55) {
+      score -= Math.min(
+        (subjectDistance / preferredDistance - 1.55) * 1_500_000,
+        1_500_000,
+      );
+    }
+  } else {
+    const distance = Math.hypot(
+      camera.eyeXMm - camera.targetXMm,
+      camera.eyeYMm - camera.targetYMm,
+    );
+    score += Math.max(0, 1 - Math.abs(distance - 2800) / 2000) * 90_000;
   }
-  score += Math.min(pointToPolygonBoundaryDistance(
+  const boundaryDistance = pointToPolygonBoundaryDistance(
     { x: camera.eyeXMm, y: camera.eyeYMm },
     polygon,
-  ), 800);
+  );
+  if (boundaryDistance >= 280 && boundaryDistance <= 900) {
+    score += 70_000;
+  } else if (boundaryDistance > 1400) {
+    score -= Math.min(boundaryDistance - 1400, 1600) * 35;
+  }
+  score -= Math.abs(userCameraPitchDeg(camera)) * 2_000;
   score += cameraTieBreak(camera);
   return score;
 }
@@ -778,16 +1292,24 @@ export function roomDefaultRenderCamera(
     .filter((item) => furnitureRenderWeight(item) >= 70)
     .map((item) => ({ x: item.xMm, y: item.yMm }))
     .filter((point) => pointInPolygon(point, polygon));
-  const candidates = enumerateSafeCameraCandidates(
+  const groupFocus = furnitureBoundsFocusPoint(framingFurniture(furniture), polygon);
+  const baseCandidates = enumerateSafeCameraCandidates(
     polygon,
     furniture,
     obstacles,
     1000,
-    primaryTargets,
+    [...(groupFocus ? [groupFocus] : []), ...primaryTargets],
   );
-  if (candidates.length === 0) {
+  if (baseCandidates.length === 0) {
     return null;
   }
+  const candidates = expandDefaultRenderCameraCandidates(
+    baseCandidates,
+    polygon,
+    furniture,
+    obstacles,
+    1000,
+  );
   const bathroomFixtures = furniture.filter((item) =>
     bathroomFixtureKind(item) !== null,
   );

@@ -29,15 +29,11 @@ export function furnitureIconForName(name: string): string {
   return FURNITURE_ICONS[name] ?? "";
 }
 
-// 平面图展示尺寸:餐桌含四椅占位,大于求解器桌面 1400×800,贴近参考图客餐厅比例。
-const FURNITURE_PLAN_SIZE_MM: Record<string, { depthMm: number; widthMm: number }> = {
-  "餐桌": { depthMm: 1150, widthMm: 2000 },
-};
-
 export function furniturePlanSizeMm(
-  name: string,
+  _name: string,
   widthMm: number,
   depthMm: number,
 ): { depthMm: number; widthMm: number } {
-  return FURNITURE_PLAN_SIZE_MM[name] ?? { depthMm, widthMm };
+  // 布局尺寸是 2D、3D 与后端出图的唯一事实源，不能按品类覆盖成固定展示尺寸。
+  return { depthMm, widthMm };
 }

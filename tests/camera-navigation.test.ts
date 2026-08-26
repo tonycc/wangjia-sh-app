@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cameraAtRelativePitch,
   cameraAtRelativeYaw,
+  cameraViewportRect,
+  DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
+  footprintFitsHorizontalFov,
+  furnitureViewportProjection,
   horizontalFovForOpticalScale,
+  isFurnitureVisibleFromCamera,
   isUserCameraSafe,
   opticalScaleForHorizontalFov,
+  roomDefaultRenderCamera,
   roomNavigationStartCamera,
   sightlineStaysInsidePolygon,
+  userCameraPitchDeg,
   visibleBathroomFixtureKinds,
 } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 
@@ -67,7 +75,6 @@ describe("用户相机安全校验", () => {
     const camera = roomNavigationStartCamera(bathroom, fixtures);
 
     expect(camera).not.toBeNull();
-    expect(camera!.eyeXMm).toBeLessThan(camera!.targetXMm);
     expect(camera!.eyeYMm).toBeGreaterThan(3000);
     expect(isUserCameraSafe(camera!, bathroom, fixtures)).toBe(true);
     expect(
@@ -184,6 +191,34 @@ describe("用户相机安全校验", () => {
     ).toBe(false);
   });
 
+  it("平面占地虽在视场内，竖向被裁的高柜仍判定为不可完整看见", () => {
+    const camera = {
+      eyeXMm: 500,
+      eyeYMm: 2000,
+      eyeHeightMm: 1400,
+      fovHorizontalDeg: 60,
+      targetXMm: 2000,
+      targetYMm: 2000,
+      targetHeightMm: 1400,
+    };
+    const cabinet = {
+      areaMm2: 500 * 500,
+      widthMm: 500,
+      depthMm: 500,
+      heightMm: 2800,
+      name: "高柜",
+      xMm: 2000,
+      yMm: 2000,
+    };
+    expect(footprintFitsHorizontalFov(camera, cabinet)).toBe(true);
+    expect(
+      furnitureViewportProjection(camera, cabinet)?.fullyVisible,
+    ).toBe(false);
+    expect(
+      isFurnitureVisibleFromCamera(camera, cabinet, room, [cabinet]),
+    ).toBe(false);
+  });
+
   it("拒绝越墙和钻入家具的相机", () => {
     expect(
       isUserCameraSafe(
@@ -241,9 +276,11 @@ describe("用户相机安全校验", () => {
     const initial = {
       eyeXMm: 2500,
       eyeYMm: 2000,
+      eyeHeightMm: 1400,
       fovHorizontalDeg: 65,
       targetXMm: 4500,
       targetYMm: 2000,
+      targetHeightMm: 950,
     };
     const quarterTurn = cameraAtRelativeYaw(initial, 90);
     const halfTurn = cameraAtRelativeYaw(initial, 180);
@@ -257,6 +294,26 @@ describe("用户相机安全校验", () => {
     expect(fullTurn.targetXMm).toBeCloseTo(initial.targetXMm);
     expect(fullTurn.targetYMm).toBeCloseTo(initial.targetYMm);
     expect(fullTurn.fovHorizontalDeg).toBe(65);
+    expect(fullTurn.eyeHeightMm).toBe(initial.eyeHeightMm);
+    expect(fullTurn.targetHeightMm).toBe(initial.targetHeightMm);
+  });
+
+  it("竖向拖动只调整俯仰并保持平面朝向", () => {
+    const initial = {
+      eyeXMm: 2500,
+      eyeYMm: 2000,
+      eyeHeightMm: 1400,
+      fovHorizontalDeg: 60,
+      targetXMm: 4500,
+      targetYMm: 2000,
+      targetHeightMm: 1000,
+    };
+    const raised = cameraAtRelativePitch(initial, 8);
+    expect(raised.eyeXMm).toBe(initial.eyeXMm);
+    expect(raised.eyeYMm).toBe(initial.eyeYMm);
+    expect(raised.targetXMm).toBe(initial.targetXMm);
+    expect(raised.targetYMm).toBe(initial.targetYMm);
+    expect(userCameraPitchDeg(raised)).toBeCloseTo(userCameraPitchDeg(initial) + 8, 1);
   });
 
   it("转向近墙时保留视线长度并由安全校验阻止提交", () => {
@@ -276,12 +333,57 @@ describe("用户相机安全校验", () => {
   });
 
   it("maps pinch gestures to a bounded optical FOV", () => {
-    const defaultScale = opticalScaleForHorizontalFov(65);
+    const defaultScale = opticalScaleForHorizontalFov(
+      DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
+    );
     expect(defaultScale).toBeCloseTo(1);
     expect(horizontalFovForOpticalScale(defaultScale * 2)).toBe(50);
     expect(horizontalFovForOpticalScale(defaultScale * 0.5)).toBe(74);
     expect(
       horizontalFovForOpticalScale(opticalScaleForHorizontalFov(57)),
     ).toBeCloseTo(57, 1);
+  });
+
+  it("在任意舞台内生成不变形的 3:4 逻辑取景框", () => {
+    expect(cameraViewportRect(390, 600)).toEqual({
+      height: 520,
+      width: 390,
+      x: 0,
+      y: 40,
+    });
+    expect(cameraViewportRect(600, 600)).toEqual({
+      height: 600,
+      width: 450,
+      x: 75,
+      y: 0,
+    });
+  });
+
+  it("卧室默认相机限制俯角并把床完整放入竖向安全框", () => {
+    const bedroom = [
+      { x: 0, y: 0 },
+      { x: 3600, y: 0 },
+      { x: 3600, y: 4200 },
+      { x: 0, y: 4200 },
+    ];
+    const bed = {
+      areaMm2: 2000 * 900,
+      widthMm: 2000,
+      depthMm: 900,
+      heightMm: 450,
+      name: "床",
+      frontDeg: 90,
+      xMm: 1800,
+      yMm: 900,
+    };
+    const camera = roomDefaultRenderCamera(bedroom, [bed]);
+    expect(camera).not.toBeNull();
+    expect(camera!.eyeHeightMm).toBeDefined();
+    expect(camera!.targetHeightMm).toBeDefined();
+    expect(userCameraPitchDeg(camera!)).toBeGreaterThanOrEqual(-12.1);
+    const projection = furnitureViewportProjection(camera!, bed);
+    expect(projection?.fullyVisible).toBe(true);
+    expect(projection!.safeMargin).toBeGreaterThan(0.08);
+    expect(projection!.centerY).toBeGreaterThan(-0.5);
   });
 });

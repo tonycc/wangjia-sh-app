@@ -1,22 +1,49 @@
 <view class="screen screen-with-tab style-page">
   <view class="plan-summary soft-card" wx:if="{{plan}}">
     <view class="summary-floorplan">
-      <image class="floorplan-image" mode="aspectFit" src="/assets/images/floorplan-a2.png" />
+      <image
+        class="floorplan-image"
+        mode="aspectFill"
+        src="{{planThumbnail}}"
+      />
     </view>
     <view class="summary-copy">
+      <view class="summary-community">{{plan.community_name}}</view>
       <view class="summary-title">{{plan.name}}</view>
       <view class="summary-meta">{{plan.room_summary}} · {{plan.area_square_meters}}㎡</view>
-      <view class="summary-quota" wx:if="{{quota}}">剩余渲染次数 {{quota.remaining}}/{{quota.daily_limit}}</view>
+      <view class="summary-quota" wx:if="{{quota}}">今日剩余 {{quota.remaining}}/{{quota.daily_limit}} 次渲染</view>
     </view>
   </view>
 
   <view class="style-heading">选择您喜欢的装修风格</view>
   <view class="style-note">系统将根据所选风格自动生成空间效果图</view>
 
-  <view wx:if="{{loading}}" class="soft-card loading-card">正在加载风格模板</view>
+  <view wx:if="{{loading}}" class="style-skeleton-list">
+    <view class="style-skeleton-card" wx:for="{{[1, 2, 3]}}" wx:key="*this">
+      <view class="style-skeleton-cover"></view>
+      <view class="style-skeleton-line style-skeleton-line-title"></view>
+      <view class="style-skeleton-line"></view>
+    </view>
+  </view>
+
   <view wx:if="{{errorMessage}}" class="error-text">{{errorMessage}}</view>
 
-  <view class="style-list">
+  <view wx:if="{{!loading && styles.length === 0 && !errorMessage}}" class="soft-card empty-card">
+    暂无可选风格，请下拉刷新后重试
+  </view>
+
+  <view class="style-hero soft-card" wx:if="{{selectedStyle && !loading}}">
+    <image class="style-hero-image" mode="aspectFill" src="{{selectedStyle.imageUrl}}" />
+    <view class="style-hero-scrim"></view>
+    <view class="style-hero-copy">
+      <view class="style-hero-label">当前选择</view>
+      <view class="style-hero-title">{{selectedStyle.name}}</view>
+      <view class="style-hero-desc">{{selectedStyle.description}}</view>
+    </view>
+    <view wx:if="{{selectedStyle.badge}}" class="style-hero-badge">{{selectedStyle.badge}}</view>
+  </view>
+
+  <view class="style-grid" wx:if="{{!loading && styles.length > 0}}">
     <view
       wx:for="{{styles}}"
       wx:key="id"
@@ -26,19 +53,17 @@
     >
       <view class="style-image-wrap">
         <image class="image-cover" mode="aspectFill" src="{{item.imageUrl}}" />
+        <view wx:if="{{selectedStyleId === item.id}}" class="style-selected-mark">✓</view>
+        <view wx:if="{{item.badge}}" class="style-card-badge">{{item.badge}}</view>
       </view>
       <view class="style-copy">
-        <view class="style-title-row">
-          <text class="style-title">{{item.name}}</text>
-          <text wx:if="{{item.badge}}" class="style-badge">{{item.badge}}</text>
-        </view>
+        <view class="style-title">{{item.name}}</view>
         <view class="style-desc">{{item.description}}</view>
       </view>
-      <view class="style-check {{selectedStyleId === item.id ? 'style-check-active' : ''}}"></view>
     </view>
   </view>
 
-  <button class="forest-button start-button" disabled="{{!selectedStyleId}}" bindtap="handleConfirmStyle">
+  <button class="forest-button start-button" disabled="{{!selectedStyleId || loading}}" bindtap="handleConfirmStyle">
     下一步：查看户型布局
   </button>
-  </view>
+</view>

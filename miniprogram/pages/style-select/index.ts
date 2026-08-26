@@ -12,6 +12,8 @@ type StyleView = StyleTemplate & {
   imageUrl: string;
 };
 
+const DEFAULT_PLAN_THUMBNAIL = "/assets/images/floorplan-a2.png";
+
 const STYLE_PRESENTATION: Record<string, { badge: string; fallbackImageUrl: string }> = {
   light_luxury: {
     badge: "",
@@ -44,13 +46,23 @@ function toStyleView(style: StyleTemplate): StyleView {
   };
 }
 
+function resolvePlanThumbnail(plan: FloorPlanSearchResult): string {
+  return plan.thumbnail_url?.startsWith("http") ? plan.thumbnail_url : DEFAULT_PLAN_THUMBNAIL;
+}
+
+function findStyleById(styles: StyleView[], styleId: string): StyleView | null {
+  return styles.find((style) => style.id === styleId) ?? null;
+}
+
 Page({
   data: {
     errorMessage: "",
     loading: false,
     plan: null as FloorPlanSearchResult | null,
+    planThumbnail: DEFAULT_PLAN_THUMBNAIL,
     quota: null as QuotaSummary | null,
     selectedStyleId: "",
+    selectedStyle: null as StyleView | null,
     styles: [] as StyleView[],
   },
 
@@ -78,21 +90,26 @@ Page({
       errorMessage: "",
       loading: true,
       plan,
+      planThumbnail: resolvePlanThumbnail(plan),
     });
 
     try {
       const [styles, quota] = await Promise.all([listStyleTemplates(), getTodayQuota()]);
-      // 公开列表仅返回可展示风格，无需再按 enabled 过滤
       const styleViews = styles.map(toStyleView);
+      const selectedStyleId = styleViews[0]?.id ?? "";
 
       this.setData({
         quota,
-        selectedStyleId: styleViews[0]?.id ?? "",
+        selectedStyleId,
+        selectedStyle: findStyleById(styleViews, selectedStyleId),
         styles: styleViews,
       });
     } catch (error) {
       this.setData({
         errorMessage: getErrorMessage(error, "风格模板加载失败"),
+        selectedStyleId: "",
+        selectedStyle: null,
+        styles: [],
       });
     } finally {
       this.setData({ loading: false });
@@ -100,8 +117,10 @@ Page({
   },
 
   handleSelectStyle(event: WechatMiniprogram.TouchEvent) {
+    const selectedStyleId = String(event.currentTarget.dataset.styleId ?? "");
     this.setData({
-      selectedStyleId: String(event.currentTarget.dataset.styleId ?? ""),
+      selectedStyleId,
+      selectedStyle: findStyleById(this.data.styles, selectedStyleId),
     });
   },
 

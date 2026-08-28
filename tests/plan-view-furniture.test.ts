@@ -45,7 +45,7 @@ describe("品类俯视图与房间标注", () => {
     expect(structure.rooms.map((room) => room.name)).toEqual(["次卧1", "次卧2", "主卧"]);
   });
 
-  it("平面家具用品类本地图标，忽略 layout 上的 plan_2d", () => {
+  it("平面家具用品类 CAD 图标，忽略 layout 上的 plan_2d", () => {
     const snapshot = {
       edit_revision: 0,
       id: "snapshot-1",
@@ -117,13 +117,13 @@ describe("品类俯视图与房间标注", () => {
     const bed = items.find((item) => item.name === "床");
     const unknown = items.find((item) => item.name === "未知件");
 
-    expect(bed?.icon).toBe("/pkg-design/assets/furniture-icons/bed.png");
-    expect(bed?.assetClass).toBe("furniture-photo");
+    expect(bed?.icon).toBe("/pkg-design/assets/furniture-cad/bed.svg");
+    expect(bed?.assetClass).toBe("furniture-cad");
     expect(unknown?.icon).toBe("");
     expect(unknown?.assetClass).toBe("furniture-block");
   });
 
-  it("平面家具直接使用布局目标尺寸,随空间连续缩放", () => {
+  it("平面家具与求解器、拖拽校验共用完全相同的占地尺寸", () => {
     expect(furniturePlanSizeMm("餐桌", 1400, 800)).toEqual({
       depthMm: 800,
       widthMm: 1400,
@@ -138,10 +138,59 @@ describe("品类俯视图与房间标注", () => {
     });
   });
 
-  it("求解器品类都有本地俯视 PNG", () => {
+  it("房间标签避让床等家具真实占地", () => {
+    const snapshot = {
+      edit_revision: 0,
+      id: "snapshot-label",
+      floor_plan_snapshot_id: "floorplan-label",
+      rooms: [
+        { roomId: "bedroom", name: "主卧", roomContour: rectangle(0, 0, 4000, 4000) },
+      ],
+      walls: [],
+      openings: [],
+      element_mesh_summary: [],
+    } as unknown as StructureSnapshot;
+    const layout = {
+      rooms: [
+        {
+          items: [
+            {
+              depth_mm: 2400,
+              height_mm: 500,
+              name: "床",
+              orientation_deg: 90,
+              role: "primary",
+              slot_id: "bedroom:primary:0",
+              width_mm: 2200,
+              x_mm: 2000,
+              y_mm: 2000,
+            },
+          ],
+          origin_world_x: 0,
+          origin_world_y: 0,
+          polygon: [
+            [0, 0],
+            [4000, 0],
+            [4000, 4000],
+            [0, 4000],
+          ],
+          room_id: "bedroom",
+          room_label: "主卧",
+          skipped: [],
+        },
+      ],
+    } as unknown as StructureLayout;
+
+    const centered = toConfirmStructure(snapshot).rooms[0];
+    const furnitureAware = toConfirmStructure(snapshot, undefined, layout).rooms[0];
+
+    expect(furnitureAware.labelStyleText).not.toBe(centered.labelStyleText);
+  });
+
+  it("求解器品类都有本地 CAD SVG", () => {
     expect(Object.keys(FURNITURE_ICONS).length).toBeGreaterThan(0);
     for (const src of Object.values(FURNITURE_ICONS)) {
-      expect(src).toMatch(/^\/pkg-design\/assets\/furniture-icons\/.+\.png$/);
+      expect(src).toMatch(/^\/pkg-design\/assets\/furniture-cad\/.+\.svg$/);
     }
   });
 });

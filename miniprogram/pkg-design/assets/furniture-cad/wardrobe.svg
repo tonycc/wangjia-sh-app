@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="150" viewBox="0 0 400 150">
+<title>衣柜 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:3.75;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:2.55;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:2.55;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:2.55;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:2.55;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="8" y="7.5" width="384" height="135" rx="3"/><rect class="soft" x="20" y="18" width="360" height="114" rx="1.5"/><line class="detail" x1="100" y1="18" x2="100" y2="132"/><line class="detail" x1="200" y1="18" x2="200" y2="132"/><line class="detail" x1="300" y1="18" x2="300" y2="132"/><line class="detail" x1="184" y1="75" x2="196" y2="75"/><line class="detail" x1="204" y1="75" x2="216" y2="75"/>
+</svg>

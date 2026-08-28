@@ -1,5 +1,6 @@
 import type { StructureLayout, StructureSnapshot } from "../../../services/api";
 import { furnitureIconForName, furniturePlanSizeMm } from "./furniture-icons";
+import type { FurnitureWallOpening } from "./furniture-edit";
 import { furnitureBlockColor } from "./layout-asset-bindings";
 import type { GeometryBounds, Point2D, Segment2D } from "./geometry";
 import {
@@ -564,6 +565,34 @@ function toOpeningKind(opening: Record<string, unknown>): "door" | "window" | "p
     return "window";
   }
   return "pass";
+}
+
+// 家具编辑使用世界毫米坐标的真实洞口跨度；转换为房间局部坐标后由吸附算法
+// 排除门窗墙段。宿主墙用于修正供应商偶尔返回的穿墙深度线。
+export function toLocalFurnitureWallOpenings(
+  structureSnapshot: StructureSnapshot,
+  originX: number,
+  originY: number,
+): FurnitureWallOpening[] {
+  const sourceWalls = getRecordList(structureSnapshot.walls);
+  const wallSegmentById = toWallSegmentById(sourceWalls);
+  const result: FurnitureWallOpening[] = [];
+  for (const opening of getRecordList(structureSnapshot.openings)) {
+    const hostId = toOpeningHostIds(opening)[0];
+    const span = toOpeningSpan(
+      toOpeningPoints(opening),
+      wallSegmentById.get(hostId),
+    );
+    if (!span) {
+      continue;
+    }
+    result.push({
+      kind: toOpeningKind(opening),
+      p0: { x: span.p0.x - originX, y: span.p0.y - originY },
+      p1: { x: span.p1.x - originX, y: span.p1.y - originY },
+    });
+  }
+  return result;
 }
 
 function toOpeningHostThickness(
@@ -1413,10 +1442,94 @@ function polygonCentroid(points: Point2D[]): Point2D {
   return { x: cx / (6 * area), y: cy / (6 * area) };
 }
 
-// 浮动标签锚点:优先多边形质心;凹形(L形等)质心可能落在多边形外,
-// 依次回退包围盒中心、距质心最近顶点,保证标签落在房间内
-function toRoomLabelAnchor(points: Point2D[], mapper: StageMapper): Point2D {
+const LABEL_EDGE_CLEARANCE_STAGE = 18;
+const LABEL_FURNITURE_CLEARANCE_STAGE = 24;
+
+type LabelLayoutRoom = StructureLayout["rooms"][number];
+
+function furnitureOccupiesLabelAnchor(
+  point: Point2D,
+  room: LabelLayoutRoom,
+  mapper: StageMapper,
+): boolean {
+  const clearanceMm = LABEL_FURNITURE_CLEARANCE_STAGE / mapper.scale;
+  return room.items.some((item) => {
+    const centerX = room.origin_world_x + item.x_mm;
+    const centerY = room.origin_world_y + item.y_mm;
+    const theta = (item.orientation_deg * Math.PI) / 180;
+    const normal = { x: Math.cos(theta), y: Math.sin(theta) };
+    const tangent = { x: -normal.y, y: normal.x };
+    const delta = { x: point.x - centerX, y: point.y - centerY };
+    const tangentDistance = Math.abs(delta.x * tangent.x + delta.y * tangent.y);
+    const normalDistance = Math.abs(delta.x * normal.x + delta.y * normal.y);
+    return (
+      tangentDistance <= item.width_mm / 2 + clearanceMm &&
+      normalDistance <= item.depth_mm / 2 + clearanceMm
+    );
+  });
+}
+
+function roomLabelCandidateIsSafe(
+  point: Point2D,
+  points: Point2D[],
+  room: LabelLayoutRoom,
+  mapper: StageMapper,
+): boolean {
+  if (!pointInPolygon(point, points)) {
+    return false;
+  }
+  const edgeClearanceMm = LABEL_EDGE_CLEARANCE_STAGE / mapper.scale;
+  if (
+    Math.min(...toSegments(points).map((segment) => pointToSegmentDistance(point, segment))) <
+    edgeClearanceMm
+  ) {
+    return false;
+  }
+  return !furnitureOccupiesLabelAnchor(point, room, mapper);
+}
+
+function openRoomLabelAnchor(
+  points: Point2D[],
+  mapper: StageMapper,
+  room: LabelLayoutRoom,
+  centroid: Point2D,
+): Point2D | null {
+  const bounds = toBounds(points);
+  if (!bounds) {
+    return null;
+  }
+  const candidates: Point2D[] = [centroid];
+  for (let row = 1; row < 10; row += 1) {
+    for (let column = 1; column < 10; column += 1) {
+      candidates.push({
+        x: bounds.minX + ((bounds.maxX - bounds.minX) * column) / 10,
+        y: bounds.minY + ((bounds.maxY - bounds.minY) * row) / 10,
+      });
+    }
+  }
+  candidates.sort(
+    (left, right) =>
+      (left.x - centroid.x) ** 2 + (left.y - centroid.y) ** 2 -
+      ((right.x - centroid.x) ** 2 + (right.y - centroid.y) ** 2),
+  );
+  return candidates.find((point) => roomLabelCandidateIsSafe(point, points, room, mapper)) ?? null;
+}
+
+// 浮动标签锚点:有家具时先在房间内寻找不与真实家具足迹重叠的近质心位置;
+// 无家具或无安全空位时，再依次回退多边形质心、包围盒中心与最近顶点。
+function toRoomLabelAnchor(
+  points: Point2D[],
+  mapper: StageMapper,
+  layoutRoom?: LabelLayoutRoom,
+): Point2D {
   const centroid = polygonCentroid(points);
+
+  if (layoutRoom?.items.length) {
+    const openAnchor = openRoomLabelAnchor(points, mapper, layoutRoom, centroid);
+    if (openAnchor) {
+      return toStagePoint(openAnchor, mapper);
+    }
+  }
 
   if (pointInPolygon(centroid, points)) {
     return toStagePoint(centroid, mapper);
@@ -1440,8 +1553,12 @@ function toRoomLabelAnchor(points: Point2D[], mapper: StageMapper): Point2D {
   return toStagePoint(nearest, mapper);
 }
 
-function toRoomLabelStyleText(points: Point2D[], mapper: StageMapper): string {
-  const anchor = toRoomLabelAnchor(points, mapper);
+function toRoomLabelStyleText(
+  points: Point2D[],
+  mapper: StageMapper,
+  layoutRoom?: LabelLayoutRoom,
+): string {
+  const anchor = toRoomLabelAnchor(points, mapper, layoutRoom);
   return [`left: ${toRpx(anchor.x)}`, `top: ${toRpx(anchor.y)}`].join("; ");
 }
 
@@ -1496,6 +1613,7 @@ function toConfirmRooms(
   sourceRooms: Record<string, unknown>[],
   mapper: StageMapper,
   focusRoomId?: string,
+  layout?: StructureLayout,
 ): ConfirmRoom[] {
   const rooms = sourceRooms
     .filter((room) => !isAcRoomName(roomName(room)))
@@ -1520,7 +1638,11 @@ function toConfirmRooms(
         hueClass: toRoomHueClass(name),
         id,
         labelClass: toRoomLabelClass(bounds, mapper),
-        labelStyleText: toRoomLabelStyleText(points, mapper),
+        labelStyleText: toRoomLabelStyleText(
+          points,
+          mapper,
+          layout?.rooms.find((room) => room.room_id === id),
+        ),
         materialSrc: "",
         name,
         planStyleText: toPolygonStyleText(points, mapper),
@@ -1645,6 +1767,7 @@ function toFocusDimensions(
 export function toConfirmStructure(
   structureSnapshot: StructureSnapshot,
   focusRoomId?: string,
+  layout?: StructureLayout,
 ): ConfirmStructure {
   const sourceRooms = getRecordList(structureSnapshot.rooms);
   const sourceWalls = getRecordList(structureSnapshot.walls);
@@ -1679,7 +1802,7 @@ export function toConfirmStructure(
       acShapes,
       focusShape,
     ),
-    rooms: toConfirmRooms(sourceRooms, mapper, focusRoomId),
+    rooms: toConfirmRooms(sourceRooms, mapper, focusRoomId, layout),
     structureElements: toStructureElements(sourceElements, mapper, focusShape),
     wallSegments: toWallSegments(sourceWalls, mapper, roomShapes, acShapes, focusShape),
   };
@@ -1688,12 +1811,12 @@ export function toConfirmStructure(
 // 家具叠加层(布局预览/编辑):x/y 为房间局部中心(相对 origin_world),
 // orientation 为世界系正面法向(0=+x);屏幕 y 翻转后世界角 θ 对应屏幕角 -θ,
 // 俯视图正面朝屏幕 +y(下),故 rotate(-θ-90)。
-// C 端平面图用品类固定 PNG 俯视图,不绘制派生 plan_2d;缺图回退无字色块。拖拽仍用 layout 坐标。
+// C 端平面图用品类 CAD 矢量符号,不绘制派生 plan_2d;缺图回退无字色块。拖拽仍用 layout 坐标。
 export type PlanFurniture = {
-  assetClass: "furniture-photo" | "furniture-block";
+  assetClass: "furniture-cad" | "furniture-block";
   blockColor: string;
   id: string;
-  icon: string; // 品类 PNG 路径；空则色块
+  icon: string; // 品类 CAD SVG 路径；空则色块
   invalid: boolean;
   name: string;
   slotId: string;
@@ -1749,7 +1872,7 @@ export function toFurnitureOverlay(
       const icon = furnitureIconForName(item.name);
       const blockColor = furnitureBlockColor(item.name);
       items.push({
-        assetClass: icon ? "furniture-photo" : "furniture-block",
+        assetClass: icon ? "furniture-cad" : "furniture-block",
         blockColor,
         icon,
         id,

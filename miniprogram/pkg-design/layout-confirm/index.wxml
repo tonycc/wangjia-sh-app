@@ -4,7 +4,6 @@
   </view>
 
   <view wx:else class="layout-canvas {{viewMode === '3d' ? 'layout-canvas-immersive' : ''}}">
-    <view wx:if="{{layoutNotice}}" class="layout-notice">{{layoutNotice}}</view>
     <!-- 2D 布局图 / 鸟瞰 3D 切换(整屋娃娃屋);view chip 不用原生 button;左上角与户型确认页一致 -->
     <view
       wx:if="{{previewStructure && !loading && !previewError}}"

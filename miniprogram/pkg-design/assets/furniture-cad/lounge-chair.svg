@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="280" viewBox="0 0 280 280">
+<title>休闲椅 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:4.76;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:4.76;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:4.76;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:4.76;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<path class="outline" d="M50.4 22.4 L229.6 22.4 L263.2 84 L246.4 229.6 L190.4 268.8 L89.6 268.8 L33.6 229.6 L16.8 84 Z"/><rect class="soft" x="56" y="50.4" width="168" height="187.6" rx="28"/><rect class="accent" x="70" y="36.4" width="140" height="67.2" rx="22.4"/><line class="detail" x1="56" y1="156.8" x2="224" y2="156.8"/>
+</svg>

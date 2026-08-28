@@ -33,6 +33,7 @@ export type WallEditOperation = MoveWallOperation | DeleteWallOperation;
 export type WallEditCapabilitiesResponse = components["schemas"]["WallEditCapabilitiesResponse"];
 export type ApplyWallEditsRequest = components["schemas"]["ApplyWallEditsRequest"];
 export type ApplyWallEditsResponse = components["schemas"]["ApplyWallEditsResponse"];
+export type LayoutSolverErrorDetail = components["schemas"]["LayoutSolverErrorDetail"];
 /** C 端风格模板（公开契约，不含 prompt/enabled）。 */
 export type StyleTemplate = components["schemas"]["PublicStyleTemplate"];
 export type RenderJob = components["schemas"]["RenderJob"];
@@ -113,7 +114,12 @@ interface ApiRequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean | null | undefined>;
+  timeoutMs?: number;
 }
+
+// 服务端会在 105 秒主动终止整户型求解；客户端多留 10 秒接收结构化错误，
+// 但必须早于生产代理之外的长时间悬挂。
+const LAYOUT_SOLVER_REQUEST_TIMEOUT_MS = 115_000;
 
 interface CreateRenderJobOptions {
   idempotencyKey?: string;
@@ -258,6 +264,23 @@ export function getApiErrorCode(error: unknown): string | null {
   return typeof code === "string" && code ? code : null;
 }
 
+export function isLayoutSolverError(
+  error: unknown,
+): error is ApiError & { detail: LayoutSolverErrorDetail } {
+  if (!(error instanceof ApiError) || typeof error.detail !== "object" || error.detail === null) {
+    return false;
+  }
+  const detail = error.detail as Partial<LayoutSolverErrorDetail>;
+  const hasSolverCode = typeof detail.code === "string"
+    && (detail.code.startsWith("LAYOUT_SOLVER_")
+      || detail.code.startsWith("LAYOUT_GEOMETRY_"));
+  return hasSolverCode
+    && typeof detail.message === "string"
+    && typeof detail.retryable === "boolean"
+    && (detail.room_id === null
+      || typeof detail.room_id === "string");
+}
+
 export function getWallEditErrorCode(error: unknown): string | null {
   return getApiErrorCode(error);
 }
@@ -356,7 +379,7 @@ function performRequest<TResponse>(options: ApiRequestOptions): Promise<TRespons
       data,
       header,
       method: options.method,
-      timeout: env.requestTimeoutMs,
+      timeout: options.timeoutMs ?? env.requestTimeoutMs,
       url: buildUrl(options.path, options.query),
       fail(error) {
         const message = error.errMsg || "网络请求失败";
@@ -609,6 +632,7 @@ export async function getStructureLayout(snapshotId: string): Promise<StructureL
     auth: true,
     method: "GET",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout`,
+    timeoutMs: LAYOUT_SOLVER_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -621,6 +645,7 @@ export async function saveLayoutOverride(
     method: "PUT",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout`,
     body,
+    timeoutMs: LAYOUT_SOLVER_REQUEST_TIMEOUT_MS,
   });
 }
 

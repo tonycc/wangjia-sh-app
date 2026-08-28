@@ -22,6 +22,12 @@ export interface EditViolation {
   kind: "out_of_bounds";
 }
 
+export interface FurnitureWallOpening {
+  kind: "door" | "pass" | "window";
+  p0: Point2D;
+  p1: Point2D;
+}
+
 export function toEditable(item: FurnitureItemView): EditableFurniture {
   return {
     slotId: item.slot_id,
@@ -73,37 +79,105 @@ export function furnitureCorners(
   ];
 }
 
-type Aabb = [number, number, number, number];
+const GEOMETRY_EPSILON_MM = 0.01;
 
-function aabbOf(corners: Point2D[]): Aabb {
-  const xs = corners.map((c) => c.x);
-  const ys = corners.map((c) => c.y);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
-
-function pointInPolygon(x: number, y: number, polygon: Point2D[]): boolean {
+function pointInPolygon(point: Point2D, polygon: Point2D[]): boolean {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const xi = polygon[i].x;
     const yi = polygon[i].y;
     const xj = polygon[j].x;
     const yj = polygon[j].y;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+    if (
+      yi > point.y !== yj > point.y &&
+      point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi
+    ) {
       inside = !inside;
     }
   }
   return inside;
 }
 
-function polygonContainsAabb(aabb: Aabb, polygon: Point2D[]): boolean {
-  const [minX, minY, maxX, maxY] = aabb;
-  const corners: Point2D[] = [
-    { x: minX, y: minY },
-    { x: maxX, y: minY },
-    { x: maxX, y: maxY },
-    { x: minX, y: maxY },
-  ];
-  return corners.every((c) => pointInPolygon(c.x, c.y, polygon));
+function cross(first: Point2D, second: Point2D, third: Point2D): number {
+  return (
+    (second.x - first.x) * (third.y - first.y) -
+    (second.y - first.y) * (third.x - first.x)
+  );
+}
+
+function pointOnSegment(point: Point2D, first: Point2D, second: Point2D): boolean {
+  const length = Math.hypot(second.x - first.x, second.y - first.y);
+  if (
+    Math.abs(cross(first, second, point)) >
+    GEOMETRY_EPSILON_MM * Math.max(1, length)
+  ) {
+    return false;
+  }
+  return (
+    point.x >= Math.min(first.x, second.x) - GEOMETRY_EPSILON_MM &&
+    point.x <= Math.max(first.x, second.x) + GEOMETRY_EPSILON_MM &&
+    point.y >= Math.min(first.y, second.y) - GEOMETRY_EPSILON_MM &&
+    point.y <= Math.max(first.y, second.y) + GEOMETRY_EPSILON_MM
+  );
+}
+
+function pointInOrOnPolygon(point: Point2D, polygon: Point2D[]): boolean {
+  for (let index = 0; index < polygon.length; index += 1) {
+    if (pointOnSegment(point, polygon[index], polygon[(index + 1) % polygon.length])) {
+      return true;
+    }
+  }
+  return pointInPolygon(point, polygon);
+}
+
+function segmentsProperlyIntersect(
+  firstStart: Point2D,
+  firstEnd: Point2D,
+  secondStart: Point2D,
+  secondEnd: Point2D,
+): boolean {
+  const firstSideA = cross(firstStart, firstEnd, secondStart);
+  const firstSideB = cross(firstStart, firstEnd, secondEnd);
+  const secondSideA = cross(secondStart, secondEnd, firstStart);
+  const secondSideB = cross(secondStart, secondEnd, firstEnd);
+  return (
+    firstSideA * firstSideB < -GEOMETRY_EPSILON_MM &&
+    secondSideA * secondSideB < -GEOMETRY_EPSILON_MM
+  );
+}
+
+function polygonContainsFurniture(corners: Point2D[], polygon: Point2D[]): boolean {
+  if (corners.length !== 4 || polygon.length < 3) {
+    return false;
+  }
+  const center = corners.reduce(
+    (result, point) => ({ x: result.x + point.x / 4, y: result.y + point.y / 4 }),
+    { x: 0, y: 0 },
+  );
+  const edgeMidpoints = corners.map((point, index) => {
+    const next = corners[(index + 1) % corners.length];
+    return { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 };
+  });
+  if (![...corners, center, ...edgeMidpoints].every((point) => pointInOrOnPolygon(point, polygon))) {
+    return false;
+  }
+  for (let furnitureIndex = 0; furnitureIndex < corners.length; furnitureIndex += 1) {
+    const furnitureStart = corners[furnitureIndex];
+    const furnitureEnd = corners[(furnitureIndex + 1) % corners.length];
+    for (let roomIndex = 0; roomIndex < polygon.length; roomIndex += 1) {
+      if (
+        segmentsProperlyIntersect(
+          furnitureStart,
+          furnitureEnd,
+          polygon[roomIndex],
+          polygon[(roomIndex + 1) % polygon.length],
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 // 客户端即时校验(局部坐标):唯一拦截项「家具不出房间」;后端保存时同口径权威复核
@@ -113,10 +187,14 @@ export function validateFurniture(
 ): EditViolation[] {
   const violations: EditViolation[] = [];
   for (const item of items) {
-    const aabb = aabbOf(
-      furnitureCorners(item.xMm, item.yMm, item.widthMm, item.depthMm, item.orientationDeg),
+    const corners = furnitureCorners(
+      item.xMm,
+      item.yMm,
+      item.widthMm,
+      item.depthMm,
+      item.orientationDeg,
     );
-    if (!polygonContainsAabb(aabb, polygonLocal)) {
+    if (!polygonContainsFurniture(corners, polygonLocal)) {
       violations.push({ slotId: item.slotId, kind: "out_of_bounds" });
     }
   }
@@ -132,6 +210,206 @@ function pointSegmentDistance(p: Point2D, a: Point2D, b: Point2D): number {
   }
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / seg2));
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function collapseCollinearVertices(polygon: Point2D[]): Point2D[] {
+  const points = polygon.map((point) => ({ ...point }));
+  let changed = true;
+  while (changed && points.length > 3) {
+    changed = false;
+    for (let index = 0; index < points.length; index += 1) {
+      const previous = points[(index - 1 + points.length) % points.length];
+      const current = points[index];
+      const following = points[(index + 1) % points.length];
+      const first = { x: current.x - previous.x, y: current.y - previous.y };
+      const second = { x: following.x - current.x, y: following.y - current.y };
+      const firstLength = Math.hypot(first.x, first.y);
+      const secondLength = Math.hypot(second.x, second.y);
+      const directionDot = first.x * second.x + first.y * second.y;
+      const directionCross = first.x * second.y - first.y * second.x;
+      if (
+        firstLength <= GEOMETRY_EPSILON_MM ||
+        secondLength <= GEOMETRY_EPSILON_MM ||
+        (
+          Math.abs(directionCross) <= firstLength * secondLength * 1e-8 &&
+          directionDot > 0
+        )
+      ) {
+        points.splice(index, 1);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return points;
+}
+
+function inwardNormal(
+  first: Point2D,
+  second: Point2D,
+  polygon: Point2D[],
+  centroid: Point2D,
+): Point2D {
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  const length = Math.hypot(dx, dy) || 1;
+  let normal = { x: -dy / length, y: dx / length };
+  const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+  for (const probeMm of [1, 10, 50]) {
+    const positive = {
+      x: midpoint.x + normal.x * probeMm,
+      y: midpoint.y + normal.y * probeMm,
+    };
+    const negative = {
+      x: midpoint.x - normal.x * probeMm,
+      y: midpoint.y - normal.y * probeMm,
+    };
+    const positiveInside = pointInPolygon(positive, polygon);
+    const negativeInside = pointInPolygon(negative, polygon);
+    if (positiveInside !== negativeInside) {
+      return positiveInside ? normal : { x: -normal.x, y: -normal.y };
+    }
+  }
+  if (
+    (centroid.x - midpoint.x) * normal.x +
+      (centroid.y - midpoint.y) * normal.y <
+    0
+  ) {
+    normal = { x: -normal.x, y: -normal.y };
+  }
+  return normal;
+}
+
+export type WallSnapPose = {
+  orientationDeg: number;
+  xMm: number;
+  yMm: number;
+};
+
+const OPENING_HOST_TOLERANCE_MM = 350;
+
+function openingClearanceMm(kind: FurnitureWallOpening["kind"]): number {
+  if (kind === "door") {
+    return 450;
+  }
+  if (kind === "pass") {
+    return 300;
+  }
+  return 100;
+}
+
+function wallPlacementBlocksOpening(
+  wallStart: Point2D,
+  wallEnd: Point2D,
+  tangent: Point2D,
+  along: number,
+  furnitureWidthMm: number,
+  openings: readonly FurnitureWallOpening[],
+): boolean {
+  const furnitureStart = along - furnitureWidthMm / 2;
+  const furnitureEnd = along + furnitureWidthMm / 2;
+  for (const opening of openings) {
+    const midpoint = {
+      x: (opening.p0.x + opening.p1.x) / 2,
+      y: (opening.p0.y + opening.p1.y) / 2,
+    };
+    if (
+      pointSegmentDistance(midpoint, wallStart, wallEnd) >
+      OPENING_HOST_TOLERANCE_MM
+    ) {
+      continue;
+    }
+    const firstAlong =
+      (opening.p0.x - wallStart.x) * tangent.x +
+      (opening.p0.y - wallStart.y) * tangent.y;
+    const secondAlong =
+      (opening.p1.x - wallStart.x) * tangent.x +
+      (opening.p1.y - wallStart.y) * tangent.y;
+    const clearance = openingClearanceMm(opening.kind);
+    const openingStart = Math.min(firstAlong, secondAlong) - clearance;
+    const openingEnd = Math.max(firstAlong, secondAlong) + clearance;
+    if (
+      furnitureStart < openingEnd - GEOMETRY_EPSILON_MM &&
+      furnitureEnd > openingStart + GEOMETRY_EPSILON_MM
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// 把家具后沿吸附到最近的可容纳墙段；连续共线节点先合并，并排除门窗及其使用净空。
+export function snapFurnitureAgainstWall(
+  item: EditableFurniture,
+  polygonLocal: Point2D[],
+  openings: readonly FurnitureWallOpening[] = [],
+): WallSnapPose | null {
+  if (polygonLocal.length < 3) {
+    return null;
+  }
+  const wallVertices = collapseCollinearVertices(polygonLocal);
+  const centroid = polygonLocal.reduce(
+    (result, point) => ({
+      x: result.x + point.x / polygonLocal.length,
+      y: result.y + point.y / polygonLocal.length,
+    }),
+    { x: 0, y: 0 },
+  );
+  let best: (WallSnapPose & { distance: number }) | null = null;
+  for (let index = 0; index < wallVertices.length; index += 1) {
+    const first = wallVertices[index];
+    const second = wallVertices[(index + 1) % wallVertices.length];
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+    const length = Math.hypot(dx, dy);
+    if (length + GEOMETRY_EPSILON_MM < item.widthMm) {
+      continue;
+    }
+    const tangent = { x: dx / length, y: dy / length };
+    const normal = inwardNormal(first, second, polygonLocal, centroid);
+    const projected =
+      (item.xMm - first.x) * tangent.x + (item.yMm - first.y) * tangent.y;
+    const along = Math.min(
+      Math.max(projected, item.widthMm / 2),
+      length - item.widthMm / 2,
+    );
+    if (
+      wallPlacementBlocksOpening(
+        first,
+        second,
+        tangent,
+        along,
+        item.widthMm,
+        openings,
+      )
+    ) {
+      continue;
+    }
+    const wallPoint = {
+      x: first.x + tangent.x * along,
+      y: first.y + tangent.y * along,
+    };
+    const pose: WallSnapPose = {
+      orientationDeg: (Math.atan2(normal.y, normal.x) * 180) / Math.PI,
+      xMm: wallPoint.x + normal.x * item.depthMm / 2,
+      yMm: wallPoint.y + normal.y * item.depthMm / 2,
+    };
+    const corners = furnitureCorners(
+      pose.xMm,
+      pose.yMm,
+      item.widthMm,
+      item.depthMm,
+      pose.orientationDeg,
+    );
+    if (!polygonContainsFurniture(corners, polygonLocal)) {
+      continue;
+    }
+    const distance = Math.hypot(pose.xMm - item.xMm, pose.yMm - item.yMm);
+    if (best === null || distance < best.distance) {
+      best = { ...pose, distance };
+    }
+  }
+  return best;
 }
 
 // 自动吸附朝向:家具中心 → 最近墙的内法向(落位后背靠墙、正面朝房间内)
@@ -168,5 +446,3 @@ export function snapOrientation(cx: number, cy: number, polygonLocal: Point2D[])
   }
   return bestOrientation;
 }
-
-

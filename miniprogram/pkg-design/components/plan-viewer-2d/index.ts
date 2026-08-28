@@ -144,7 +144,7 @@ Component({
 
   data: {
     // 远程家具贴图加载失败的项(回退本地 SVG)
-    photoFailed: {} as Record<string, boolean>,
+    iconFailed: {} as Record<string, boolean>,
     transformOriginStyle: "transform-origin: 352rpx 440rpx;",
     transformStyle: "",
   },
@@ -156,8 +156,8 @@ Component({
 
     // 家具列表更新时清失败标记，避免旧失败态挡住新签名 URL
     furniture() {
-      if (Object.keys(this.data.photoFailed).length > 0) {
-        this.setData({ photoFailed: {} });
+      if (Object.keys(this.data.iconFailed).length > 0) {
+        this.setData({ iconFailed: {} });
       }
     },
 
@@ -274,8 +274,8 @@ Component({
     handleFurnitureIconError(event: WechatMiniprogram.TouchEvent) {
       const fid = String(event.currentTarget.dataset.fid ?? "");
 
-      if (fid && !this.data.photoFailed[fid]) {
-        this.setData({ [`photoFailed.${fid}`]: true });
+      if (fid && !this.data.iconFailed[fid]) {
+        this.setData({ [`iconFailed.${fid}`]: true });
       }
     },
 

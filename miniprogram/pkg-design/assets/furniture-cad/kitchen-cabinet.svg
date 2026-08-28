@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120" viewBox="0 0 400 120">
+<title>橱柜 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:2.04;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:2.04;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:2.04;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:2.04;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="4" y="6" width="392" height="108" rx="2.4"/><rect class="accent" x="16" y="12" width="368" height="33.6" rx="1.2"/><line class="detail" x1="16" y1="45.6" x2="384" y2="45.6"/><line class="detail" x1="88" y1="12" x2="88" y2="114"/><line class="detail" x1="192" y1="12" x2="192" y2="114"/><line class="detail" x1="296" y1="12" x2="296" y2="114"/><circle class="detail" cx="140" cy="79.2" r="2.4"/><circle class="detail" cx="244" cy="79.2" r="2.4"/>
+</svg>

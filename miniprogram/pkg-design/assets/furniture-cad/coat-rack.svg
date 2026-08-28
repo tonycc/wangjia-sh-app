@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+<title>挂衣架 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:4.08;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:4.08;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:4.08;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:4.08;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="8" y="9.6" width="384" height="220.8" rx="7.2"/><line class="detail" x1="32" y1="45.6" x2="368" y2="45.6"/><line class="detail" x1="88" y1="60" x2="88" y2="96"/><path class="detail" d="M88 96 L60 136.8 L116 136.8 Z"/><line class="detail" x1="160" y1="60" x2="160" y2="96"/><path class="detail" d="M160 96 L132 136.8 L188 136.8 Z"/><line class="detail" x1="232" y1="60" x2="232" y2="96"/><path class="detail" d="M232 96 L204 136.8 L260 136.8 Z"/><line class="detail" x1="304" y1="60" x2="304" y2="96"/><path class="detail" d="M304 96 L276 136.8 L332 136.8 Z"/><rect class="soft" x="32" y="160.8" width="336" height="50.4" rx="4.8"/>
+</svg>

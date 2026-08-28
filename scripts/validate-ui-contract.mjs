@@ -543,6 +543,7 @@ const floorplanConfirmConfig = readText("miniprogram/pkg-design/floorplan-confir
 const planViewer2dScript = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.ts");
 const planViewer2dMarkup = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxml");
 const planViewer2dStyle = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxss");
+const furnitureIconMap = readText("miniprogram/pkg-design/lib/floorplan/furniture-icons.ts");
 const structureViewer3dScript = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.ts");
 const structureViewer3dMarkup = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.wxml");
 const structureViewer3dStyle = readText("miniprogram/pkg-design/components/structure-viewer-3d/index.wxss");
@@ -553,8 +554,68 @@ const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/th
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
-if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="aspectFit"/.test(planViewer2dMarkup)) {
-  failures.push("2D 家具 PNG 必须使用 aspectFit 等比显示，禁止随占位框拉伸变形");
+if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="scaleToFill"/.test(planViewer2dMarkup)) {
+  failures.push("2D 家具 CAD 符号必须铺满求解器真实占地");
+}
+for (const snippet of ["#f1f1ef", "#e4ded5", "#666866", "#a4a7a4"]) {
+  if (!planViewer2dStyle.includes(snippet)) {
+    failures.push(`2D CAD 彩平缺少参考图中性配色: ${snippet}`);
+  }
+}
+if (planViewer2dStyle.includes("#c6b7a9")) {
+  failures.push("2D CAD 彩平不得回退到旧版高饱和米色颗粒地面");
+}
+if (!/<block wx:if="\{\{theme !== 'decor'\}\}">[\s\S]{0,260}room-float-label/.test(planViewer2dMarkup)) {
+  failures.push("彩平布局必须隐藏空间名称与面积，户型确认蓝图仍保留完整标注");
+}
+for (const [file, source] of [
+  ["furniture-icons.ts", furnitureIconMap],
+  ["plan-view.ts", floorplanPlanViewLib],
+  ["plan-viewer-2d/index.wxss", planViewer2dStyle],
+]) {
+  for (const forbidden of ["furniture-photo", "assets/furniture-icons/"]) {
+    if (source.includes(forbidden)) {
+      failures.push(`${file} 不得回退到写实家具图片链路: ${forbidden}`);
+    }
+  }
+}
+const furnitureCadSources = [
+  ...furnitureIconMap.matchAll(/"\/pkg-design\/assets\/furniture-cad\/([^"\n]+\.svg)"/g),
+].map((match) => match[1]);
+if (furnitureCadSources.length < 23) {
+  failures.push("2D 家具 CAD 符号未覆盖完整求解器品类");
+}
+for (const fileName of furnitureCadSources) {
+  const assetPath = `miniprogram/pkg-design/assets/furniture-cad/${fileName}`;
+  if (!existsSync(join(root, assetPath))) {
+    failures.push(`缺少 2D 家具 CAD 符号: ${assetPath}`);
+    continue;
+  }
+  const source = readText(assetPath);
+  for (const snippet of ["<svg", "CAD 俯视符号", "#777e79"]) {
+    if (!source.includes(snippet)) {
+      failures.push(`${assetPath} 缺少 CAD 线稿契约: ${snippet}`);
+    }
+  }
+  for (const forbidden of ["<image", "filter:"]) {
+    if (source.includes(forbidden)) {
+      failures.push(`${assetPath} 不得引用写实图片或图像滤镜: ${forbidden}`);
+    }
+  }
+}
+for (const fileName of ["bed.svg", "kids-bed.svg"]) {
+  const source = readText(`miniprogram/pkg-design/assets/furniture-cad/${fileName}`);
+  if (!/<rect class="accent"[^>]* y="0"/.test(source)) {
+    failures.push(`床头端必须从 CAD 图标边界起画，避免视觉悬空: ${fileName}`);
+  }
+}
+const sofaCad = readText("miniprogram/pkg-design/assets/furniture-cad/sofa.svg");
+if (!/<rect class="outline"[^>]* y="0"/.test(sofaCad)) {
+  failures.push("沙发后沿必须从 CAD 图标边界起画，避免贴墙后仍有视觉空隙");
+}
+const diningTableCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-table.svg");
+if (!diningTableCad.includes('id="dining-chairs"')) {
+  failures.push("餐桌 CAD 必须使用桌体与四把独立餐椅组合符号");
 }
 for (const snippet of ["forest-button", "next-step-button", "下一步"]) {
   if (!floorplanConfirmMarkup.includes(snippet)) {

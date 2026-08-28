@@ -33,10 +33,10 @@
     catchtouchcancel="handleFurnitureTouchEnd"
   >
     <image
-      wx:if="{{item.icon && !photoFailed[item.id]}}"
+      wx:if="{{item.icon && !iconFailed[item.id]}}"
       class="plan-furniture-icon"
       src="{{item.icon}}"
-      mode="aspectFit"
+      mode="scaleToFill"
       data-fid="{{item.id}}"
       binderror="handleFurnitureIconError"
     ></image>
@@ -46,15 +46,18 @@
       style="background: {{item.blockColor}}"
     ></view>
   </view>
-  <view
-    wx:for="{{rooms}}"
-    wx:key="id"
-    class="room-float-label {{item.labelClass}}"
-    style="{{item.labelStyleText}}"
-  >
-    <view class="room-float-name">{{item.name}}</view>
-    <view class="room-float-area">{{item.areaText}}</view>
-  </view>
+  <!-- 彩平布局不显示空间名称和面积；户型确认蓝图仍保留完整标注与命名能力。 -->
+  <block wx:if="{{theme !== 'decor'}}">
+    <view
+      wx:for="{{rooms}}"
+      wx:key="id"
+      class="room-float-label {{item.labelClass}}"
+      style="{{item.labelStyleText}}"
+    >
+      <view class="room-float-name">{{item.name}}</view>
+      <view class="room-float-area">{{item.areaText}}</view>
+    </view>
+  </block>
   <view
     wx:for="{{structureElements}}"
     wx:key="id"

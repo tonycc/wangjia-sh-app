@@ -13,6 +13,7 @@ import {
   getSelectedStyleTemplate,
   getStructureLayout,
   getStructureSnapshot,
+  isLayoutSolverError,
   postRoomPreviewArtifact,
   saveLayoutOverride,
 } from "../../services/api";
@@ -21,12 +22,17 @@ import type { ConfirmStructure, PlanFurniture } from "../lib/floorplan/plan-view
 import {
   getSnapshotStageScale,
   isAcRoomName,
+  toLocalFurnitureWallOpenings,
   toConfirmStructure,
   toFurnitureOverlay,
   withNumberedRoomNames,
 } from "../lib/floorplan/plan-view";
-import type { EditableFurniture } from "../lib/floorplan/furniture-edit";
+import type {
+  EditableFurniture,
+  FurnitureWallOpening,
+} from "../lib/floorplan/furniture-edit";
 import {
+  snapFurnitureAgainstWall,
   toEditable,
   toOverrideItem,
   validateFurniture,
@@ -51,6 +57,7 @@ type LayoutPresentation = "structure" | "draft" | "final";
 type EditRoomState = {
   items: EditableFurniture[];
   label: string;
+  openingsLocal: FurnitureWallOpening[];
   originX: number;
   originY: number;
   polygonLocal: Point2D[];
@@ -61,6 +68,11 @@ function cloneEditRooms(rooms: EditRoomState[]): EditRoomState[] {
   return rooms.map((room) => ({
     ...room,
     items: room.items.map((item) => ({ ...item })),
+    openingsLocal: room.openingsLocal.map((opening) => ({
+      ...opening,
+      p0: { ...opening.p0 },
+      p1: { ...opening.p1 },
+    })),
     polygonLocal: room.polygonLocal.map((point) => ({ x: point.x, y: point.y })),
   }));
 }
@@ -78,12 +90,40 @@ function furnitureLayoutChanged(before: EditRoomState[], after: EditRoomState[])
     for (let itemIndex = 0; itemIndex < left.items.length; itemIndex += 1) {
       const previous = left.items[itemIndex];
       const next = right.items[itemIndex];
-      if (previous.xMm !== next.xMm || previous.yMm !== next.yMm) {
+      if (
+        previous.xMm !== next.xMm ||
+        previous.yMm !== next.yMm ||
+        previous.orientationDeg !== next.orientationDeg
+      ) {
         return true;
       }
     }
   }
   return false;
+}
+
+const shownLayoutUpgradeNotices = new Set<string>();
+
+function showLayoutUpgradeNoticeOnce(layout: StructureLayout): void {
+  if (!layout.override_stale) {
+    return;
+  }
+  const noticeKey = [
+    layout.structure_snapshot_id,
+    layout.structure_hash,
+    layout.schema_version,
+    layout.catalog_version,
+    layout.ruleset_version,
+  ].join(":");
+  if (shownLayoutUpgradeNotices.has(noticeKey)) {
+    return;
+  }
+  shownLayoutUpgradeNotices.add(noticeKey);
+  wx.showToast({
+    title: "布局已按新版规则重新生成",
+    icon: "none",
+    duration: 2600,
+  });
 }
 
 type LayoutRoom = {
@@ -347,7 +387,6 @@ Page({
     previewFurniture: [] as PlanFurniture[],
     previewScale: 1,
     layoutPresentation: "structure" as LayoutPresentation,
-    layoutNotice: "",
     layoutDecorStyle: "modern-minimal" as ReturnType<typeof toLayoutDecorStyle>,
     // 鸟瞰 3D:整屋娃娃屋(木地板+真实家具模型),与 2D 布局图切换。浏览态,家具编辑仍在 2D
     viewMode: "2d" as "2d" | "3d",
@@ -372,6 +411,7 @@ Page({
   stageScale: 0,
   editRoomsState: [] as EditRoomState[],
   layoutDirty: false,
+  layoutEditGeneration: 0,
   savingLayout: false,
   pendingSave: false,
   layoutPresentationToken: 0,
@@ -431,7 +471,6 @@ Page({
     this.setData({
       errorMessage: "",
       layoutPresentation: "structure",
-      layoutNotice: "",
       loading: true,
       previewFurniture: [],
       rooms: [],
@@ -477,12 +516,17 @@ Page({
   },
 
   // 结构层视图:应用用户空间命名 + 当前聚焦空间
-  buildStructureView(): ConfirmStructure | null {
+  buildStructureView(layout?: StructureLayout | null): ConfirmStructure | null {
     if (!this.structureSnapshot) {
       return null;
     }
 
-    const structure = toConfirmStructure(this.structureSnapshot, this.data.focusRoomId);
+    const resolvedLayout = layout === undefined ? this.layoutData : layout;
+    const structure = toConfirmStructure(
+      this.structureSnapshot,
+      this.data.focusRoomId,
+      resolvedLayout ?? undefined,
+    );
     const nameById = new Map(
       getSelectedRoomNameOverrides().map((item) => [item.room_id, item.name]),
     );
@@ -565,12 +609,20 @@ Page({
       .map((room) => ({
         items: room.items.map(toEditable),
         label: room.room_label,
+        openingsLocal: this.structureSnapshot
+          ? toLocalFurnitureWallOpenings(
+            this.structureSnapshot,
+            room.origin_world_x,
+            room.origin_world_y,
+          )
+          : [],
         originX: room.origin_world_x,
         originY: room.origin_world_y,
         polygonLocal: (room.polygon ?? []).map((p) => ({ x: p[0], y: p[1] })),
         roomId: room.room_id,
       }));
     this.layoutDirty = false;
+    this.layoutEditGeneration = 0;
     this.furnitureUndoStack = [];
     this.furnitureRedoStack = [];
     this.furnitureDragSnapshot = null;
@@ -593,6 +645,7 @@ Page({
 
     const invalidIds: string[] = [];
     const rooms = this.editRoomsState.map((room) => {
+      const sourceRoom = this.layoutData?.rooms.find((item) => item.room_id === room.roomId);
       for (const violation of validateFurniture(room.items, room.polygonLocal)) {
         invalidIds.push(`${room.roomId}-${violation.slotId}`);
       }
@@ -604,10 +657,13 @@ Page({
         room_id: room.roomId,
         room_label: room.label,
         skipped: [],
+        actual_coverage: sourceRoom?.actual_coverage ?? 0,
+        target_coverage: sourceRoom?.target_coverage ?? 0,
       };
     });
     const draftLayout = { ...this.layoutData, rooms } as StructureLayout;
     this.setData({
+      previewStructure: this.buildStructureView(draftLayout),
       previewFurniture: toFurnitureOverlay(
         this.structureSnapshot,
         draftLayout,
@@ -651,8 +707,31 @@ Page({
       item.xMm += stageDx / this.stageScale;
       item.yMm -= stageDy / this.stageScale;
       this.layoutDirty = true;
+      this.layoutEditGeneration += 1;
       this.refreshEditOverlay();
     } else {
+      // 沙发、床和餐桌属于沿墙锚点家具。松手时同时更新中心点与朝向，确保
+      // 后沿真正落在墙线上；茶几、座椅等中心家具仍保持用户自由摆位。
+      if (item.role === "primary" || item.name === "餐桌") {
+        const snapped = snapFurnitureAgainstWall(
+          item,
+          room.polygonLocal,
+          room.openingsLocal,
+        );
+        if (snapped) {
+          const poseChanged =
+            item.xMm !== snapped.xMm ||
+            item.yMm !== snapped.yMm ||
+            item.orientationDeg !== snapped.orientationDeg;
+          item.xMm = snapped.xMm;
+          item.yMm = snapped.yMm;
+          item.orientationDeg = snapped.orientationDeg;
+          if (poseChanged) {
+            this.layoutDirty = true;
+            this.layoutEditGeneration += 1;
+          }
+        }
+      }
       if (
         this.furnitureDragSnapshot &&
         furnitureLayoutChanged(this.furnitureDragSnapshot, this.editRoomsState)
@@ -684,6 +763,7 @@ Page({
     }
 
     this.savingLayout = true;
+    const saveGeneration = this.layoutEditGeneration;
     this.layoutDirty = false;
     try {
       const updated = await saveLayoutOverride(snapshotId, {
@@ -695,11 +775,36 @@ Page({
       });
       this.layoutData = updated;
       this.layoutRevision = updated.layout_revision;
+      // 没有更新的本地编辑时，以服务端归一化后的尺寸和坐标刷新 2D；若保存
+      // 期间又发生拖动，则保留该编辑，待本轮结束后继续保存。
+      if (this.layoutEditGeneration === saveGeneration) {
+        this.editRoomsState = updated.rooms
+          .filter((room) => !isAcRoomName(room.room_label))
+          .map((room) => ({
+            items: room.items.map(toEditable),
+            label: room.room_label,
+            openingsLocal: this.structureSnapshot
+              ? toLocalFurnitureWallOpenings(
+                this.structureSnapshot,
+                room.origin_world_x,
+                room.origin_world_y,
+              )
+              : [],
+            originX: room.origin_world_x,
+            originY: room.origin_world_y,
+            polygonLocal: (room.polygon ?? []).map((point) => ({
+              x: point[0],
+              y: point[1],
+            })),
+            roomId: room.room_id,
+          }));
+      }
       // 保存后的布局同步给鸟瞰 3D,切到 3D 时家具位置与 2D 一致(聚焦时只取该空间)
       this.setData({
         threeFurniture: toThreeFurnitureItems(updated, this.data.focusRoomId || undefined),
-        previewFurniture: this.buildFurnitureView(),
       });
+      // 统一从已按 generation 协调过的编辑态刷新，避免旧响应覆盖新拖动。
+      this.refreshEditOverlay();
       void this.loadThreePreviewFurniture(this.data.focusRoomId);
       return true;
     } catch (error) {
@@ -708,6 +813,14 @@ Page({
         // 版本冲突(其它端已保存新布局):拉取最新覆盖本地,避免反复冲突
         wx.showToast({ icon: "none", title: "布局已在其它设备更新,已同步最新" });
         void this.loadGeometricPreview(snapshotId);
+        return false;
+      }
+      if (isLayoutSolverError(error)) {
+        wx.showToast({
+          icon: "none",
+          title: getErrorMessage(error, "家具布局生成失败,请稍后重试"),
+          duration: 2600,
+        });
         return false;
       }
       if (error instanceof ApiError && error.statusCode === 422) {
@@ -754,13 +867,12 @@ Page({
       this.buildEditState(layout);
       this.setData({
         layoutPresentation: "final",
-        layoutNotice: layout.override_stale
-          ? "户型结构已调整，原家具摆位已失效，已按新户型重新生成布局"
-          : "",
+        previewStructure: this.buildStructureView(),
         previewFurniture: this.buildFurnitureView(),
         threeFurniture: toThreeFurnitureItems(layout, this.data.focusRoomId || undefined),
         previewLoading: false,
       });
+      showLayoutUpgradeNoticeOnce(layout);
       void this.loadThreePreviewFurniture(this.data.focusRoomId);
     } catch (error) {
       if (presentationToken !== this.layoutPresentationToken) {
@@ -788,6 +900,7 @@ Page({
   applyFurnitureSnapshot(rooms: EditRoomState[]) {
     this.editRoomsState = cloneEditRooms(rooms);
     this.layoutDirty = true;
+    this.layoutEditGeneration += 1;
     this.refreshEditOverlay();
     this.syncFurnitureHistoryFlags();
     void this.autoSaveLayout();

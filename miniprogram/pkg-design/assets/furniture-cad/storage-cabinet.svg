@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200">
+<title>储物柜 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="8" y="6" width="384" height="188" rx="6"/><rect class="soft" x="24" y="16" width="352" height="168" rx="4"/><line class="detail" x1="200" y1="16" x2="200" y2="184"/><line class="detail" x1="24" y1="104" x2="376" y2="104"/><line class="detail" x1="180" y1="62" x2="196" y2="62"/><line class="detail" x1="204" y1="62" x2="220" y2="62"/><line class="detail" x1="180" y1="146" x2="196" y2="146"/><line class="detail" x1="204" y1="146" x2="220" y2="146"/>
+</svg>

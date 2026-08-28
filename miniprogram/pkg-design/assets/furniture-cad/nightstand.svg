@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="256" viewBox="0 0 320 256">
+<title>床头柜 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:6.4;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:4.35;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:4.35;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:4.35;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:4.35;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="12.8" y="10.24" width="294.4" height="235.52" rx="12.8"/><rect class="soft" x="38.4" y="30.72" width="243.2" height="194.56" rx="7.68"/><line class="detail" x1="38.4" y1="133.12" x2="281.6" y2="133.12"/><circle class="detail" cx="160" cy="176.64" r="7.68"/>
+</svg>

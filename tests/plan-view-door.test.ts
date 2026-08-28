@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { toConfirmStructure } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
+import {
+  toConfirmStructure,
+  toLocalFurnitureWallOpenings,
+} from "../miniprogram/pkg-design/lib/floorplan/plan-view";
 
 function rectangle(x0: number, y0: number, x1: number, y1: number) {
   return {
@@ -14,6 +17,33 @@ function rectangle(x0: number, y0: number, x1: number, y1: number) {
 }
 
 describe("2D floorplan door symbols", () => {
+  it("为家具贴墙吸附生成经过宿主墙修正的局部洞口跨度", () => {
+    const snapshot = {
+      edit_revision: 0,
+      id: "snapshot-local-opening",
+      floor_plan_snapshot_id: "floorplan-local-opening",
+      rooms: [],
+      walls: [{
+        id: "horizontal-wall",
+        location: { p0: { x: 1000, y: 3000 }, p1: { x: 5000, y: 3000 } },
+        thickness: 120,
+      }],
+      openings: [{
+        id: "depth-line-door",
+        doorType: 1,
+        plan_span: [{ x: 3000, y: 2400 }, { x: 3000, y: 3600 }],
+        segmentInfos: [{ hosts: ["horizontal-wall"] }],
+      }],
+      element_mesh_summary: [],
+    };
+
+    expect(toLocalFurnitureWallOpenings(snapshot, 1000, 2000)).toEqual([{
+      kind: "door",
+      p0: { x: 1400, y: 1000 },
+      p1: { x: 2600, y: 1000 },
+    }]);
+  });
+
   it("does not infer a double door from a wide provider span", () => {
     const structure = toConfirmStructure({
       edit_revision: 0,

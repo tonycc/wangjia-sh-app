@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+<title>淋浴 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="10.8" y="10.8" width="338.4" height="338.4" rx="10.8"/><rect class="soft" x="32.4" y="32.4" width="295.2" height="295.2" rx="7.2"/><line class="detail" x1="43.2" y1="316.8" x2="316.8" y2="43.2"/><line class="detail" x1="111.6" y1="327.6" x2="327.6" y2="111.6"/><circle class="detail" cx="86.4" cy="86.4" r="36"/><circle class="detail" cx="86.4" cy="86.4" r="10.8"/><circle class="detail" cx="273.6" cy="273.6" r="14.4"/>
+</svg>

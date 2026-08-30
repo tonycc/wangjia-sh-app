@@ -33,7 +33,7 @@ import {
   isRenderJobFailed,
   isRenderJobResultReady,
 } from "../../models/render";
-import type { UserCamera } from "../lib/floorplan/camera-navigation";
+import type { OverviewCamera, UserCamera } from "../lib/floorplan/camera-navigation";
 import {
   DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
   DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
@@ -92,6 +92,8 @@ interface SnapshotViewerInstance {
   relayoutCanvas(): void;
 }
 
+type ThreeDViewMode = "interior" | "roomOverview";
+
 Page({
   data: {
     loading: true,
@@ -104,7 +106,10 @@ Page({
     navPaddingRight: 16,
     sceneData: null as ThreeSceneData | null,
     furniture: [] as ThreeFurnitureItem[],
+    threeDViewMode: "interior" as ThreeDViewMode,
     viewerCamera: null as UserCamera | null,
+    viewerOverviewCamera: null as OverviewCamera | null,
+    overviewScale: 1,
     viewerEyeHeightMm: DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
     viewerTargetHeightMm: DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
     viewerNearMm: 50,
@@ -410,6 +415,10 @@ Page({
     }
     const space = found;
     const camera = selectedCameraForSpace(space, this.cameraByRoom);
+    const threeDViewMode: ThreeDViewMode =
+      this.data.threeDViewMode === "roomOverview" && space.overviewCamera
+        ? "roomOverview"
+        : "interior";
     const currentViewCameraSafe = isSpaceCameraSafe(space, camera);
     if (camera) {
       this.cameraByRoom[roomId] = camera;
@@ -430,7 +439,10 @@ Page({
       furnitureProgress: reload.shouldReload
         ? furnitureLoadProgressPercent({ artifactDone: false, loaded: 0, total: 0 })
         : this.data.furnitureProgress,
+      threeDViewMode,
       viewerCamera: camera,
+      viewerOverviewCamera: space.overviewCamera,
+      overviewScale: 1,
       viewingThreeD: !(space.state === "done" && Boolean(space.imageUrl)),
       currentViewCameraSafe,
     });
@@ -624,6 +636,7 @@ Page({
     this.setData({
       sceneData: toThreeSceneData(structure, roomId),
       viewerCamera: camera,
+      viewerOverviewCamera: space?.overviewCamera ?? null,
     });
     const reload = resolveFurnitureReload({
       furnitureLoadedRoomId: this.furnitureLoadedRoomId,
@@ -674,6 +687,9 @@ Page({
   },
 
   handleCameraChange(e: WechatMiniprogram.CustomEvent<UserCamera>): void {
+    if (this.data.threeDViewMode !== "interior") {
+      return;
+    }
     const roomId = this.data.activeRoomId;
     const space = this.data.spaces.find((item) => item.roomId === roomId);
     if (!roomId || !space) {
@@ -1038,6 +1054,44 @@ Page({
     });
   },
 
+  handleSelectThreeDMode(e: WechatMiniprogram.TouchEvent): void {
+    const mode = String(
+      (e.currentTarget.dataset as { mode?: string }).mode ?? "",
+    ) as ThreeDViewMode;
+    if (mode !== "interior" && mode !== "roomOverview") {
+      return;
+    }
+    void this.selectThreeDViewMode(mode);
+  },
+
+  async selectThreeDViewMode(mode: ThreeDViewMode): Promise<void> {
+    if (mode === this.data.threeDViewMode && this.data.viewingThreeD) {
+      return;
+    }
+    if (mode === "roomOverview" && !this.data.active?.overviewCamera) {
+      wx.showToast({ title: "当前空间暂不支持俯瞰", icon: "none" });
+      return;
+    }
+    if (this.data.thumbnailWarmupActive || this.data.thumbnailFreezeUrl) {
+      await this.cancelThumbnailWarmupAndRestore();
+    }
+    this.setData({
+      threeDViewMode: mode,
+      viewingThreeD: true,
+      overviewScale: 1,
+    });
+    this.syncStage();
+  },
+
+  handleOverviewScaleChange(
+    e: WechatMiniprogram.CustomEvent<{ scale: number }>,
+  ): void {
+    if (this.data.threeDViewMode !== "roomOverview") {
+      return;
+    }
+    this.setData({ overviewScale: e.detail.scale });
+  },
+
   handleTapRender(): void {
     if (this.data.restoringRenderStates) {
       return;
@@ -1047,6 +1101,10 @@ Page({
     }
     const space = this.data.active;
     if (!space || space.state === "rendering") {
+      return;
+    }
+    if (this.data.threeDViewMode === "roomOverview") {
+      wx.showToast({ title: "请先切到 360° 选择出图视角", icon: "none" });
       return;
     }
     if (!this.data.currentViewCameraSafe) {
@@ -1352,6 +1410,9 @@ Page({
       && this.data.currentViewCameraSafe
       && isSpaceCameraSafe(active, selectedCamera),
     );
+    const activeThreeDCameraAvailable = this.data.threeDViewMode === "roomOverview"
+      ? Boolean(active?.overviewCamera)
+      : Boolean(selectedCamera);
     // 后台补截时强制挂载 Viewer（可离屏），即便主舞台正在看效果图
     const showViewer = Boolean(
       this.data.sceneData
@@ -1360,7 +1421,7 @@ Page({
           ? Boolean(this.data.viewerCamera)
           : (
             active
-            && selectedCamera
+            && activeThreeDCameraAvailable
             && !showImage
             && !isRendering
           )
@@ -1368,7 +1429,7 @@ Page({
     );
     const showEmptyStage = Boolean(
       active
-      && !selectedCamera
+      && !activeThreeDCameraAvailable
       && this.data.sceneData
       && !showImage
       && !isRendering,
@@ -1388,6 +1449,7 @@ Page({
         this.data.restoringRenderStates
         || !active
         || !hasSafeCamera
+        || this.data.threeDViewMode === "roomOverview"
         || active.state === "rendering"
         || quotaBlocksNewJob,
       renderButtonText:
@@ -1395,6 +1457,8 @@ Page({
           ? "同步任务中…"
           : !selectedCamera
           ? "暂无安全视角"
+          : this.data.threeDViewMode === "roomOverview"
+            ? "切到 360° 后渲染"
           : !hasSafeCamera
             ? "换个方向后渲染"
           : active?.state === "rendering"

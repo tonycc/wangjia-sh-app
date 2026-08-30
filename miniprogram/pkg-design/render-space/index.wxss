@@ -82,6 +82,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16rpx;
+}
+
+.stage-toolbar-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
 }
 
 .view-badge,
@@ -101,6 +110,31 @@
   color: #C45A38;
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 6rpx 18rpx -8rpx rgba(0, 0, 0, 0.28);
+}
+
+.view-mode-switch {
+  padding: 4rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  background: rgba(67, 57, 47, 0.18);
+}
+
+.view-mode-option {
+  min-width: 64rpx;
+  padding: 7rpx 12rpx;
+  border-radius: 999rpx;
+  color: rgba(74, 64, 54, 0.68);
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.view-mode-option-active {
+  color: #ffffff;
+  background: rgba(74, 64, 54, 0.82);
+  box-shadow: 0 4rpx 12rpx -6rpx rgba(0, 0, 0, 0.45);
 }
 
 /* 主预览占据首屏剩余空间；小屏自动压缩，保证下方操作区始终可见。 */

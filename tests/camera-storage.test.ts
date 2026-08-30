@@ -51,6 +51,7 @@ const space: SpaceCore = {
   ],
   initialCamera: preset,
   label: "次卧",
+  overviewCamera: null,
   roomId: "bedroom",
   worldPolygon: roomPolygon,
 };

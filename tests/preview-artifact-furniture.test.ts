@@ -98,6 +98,28 @@ describe("preview-artifact 家具 LOD", () => {
     expect(sources.has("slot-missing")).toBe(false);
   });
 
+  it("保留 manifest 下发的有效模型朝向偏移", () => {
+    const sources = previewLodSourcesBySlot(
+      artifactWithBindings([
+        {
+          default_orientation_deg: 90,
+          match_rule_version: "scene-asset-match-v7",
+          preview_lod2: lod("https://signed.example/bed-lod2.glb", "hash-bed-lod2"),
+          semantic_category: "bed",
+          slot_id: "slot-bed",
+          status: "resolved",
+        },
+      ]),
+    );
+
+    expect(sources.get("slot-bed")).toEqual({
+      contentHash: "hash-bed-lod2",
+      offsetDeg: 90,
+      semanticCategory: "bed",
+      url: "https://signed.example/bed-lod2.glb",
+    });
+  });
+
   it("按 slot 注入 modelUrl；无 URL 时 resolveFurnitureLoad 返回 null", () => {
     const sources = new Map([
       [

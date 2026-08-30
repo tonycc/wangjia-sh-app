@@ -43,6 +43,21 @@ describe("furnitureFitScale", () => {
     expect(1.2 * fit.z).toBeLessThanOrEqual(0.9);
     expect(3 * fit.y).toBeLessThanOrEqual(2.25);
   });
+
+  it("床应用 90° 宽深轴校正后完整贴合布局尺寸", () => {
+    // 原始资产为 3229.49 × 2530.52 × 1006.07 mm；先绕 Y 轴旋转 90°，
+    // 客户端量到的 canonical 尺寸应交换为 X=2530.52、Z=3229.49。
+    const rotatedModelSize = { x: 2530.52, y: 1006.07, z: 3229.49 };
+    const fit = furnitureFitScale(
+      rotatedModelSize,
+      { widthMm: 1881, depthMm: 2400, heightMm: 748 },
+      0.001,
+    );
+
+    expect(rotatedModelSize.x * fit.x).toBeCloseTo(1.881, 3);
+    expect(rotatedModelSize.z * fit.z).toBeCloseTo(2.4, 3);
+    expect(rotatedModelSize.y * fit.y).toBeCloseTo(0.748, 3);
+  });
 });
 
 describe("visibleFurnitureBounds", () => {

@@ -13,10 +13,12 @@ import {
   opticalScaleForHorizontalFov,
   roomDefaultRenderCamera,
   roomNavigationStartCamera,
+  roomOverviewCamera,
   sightlineStaysInsidePolygon,
   userCameraPitchDeg,
   visibleBathroomFixtureKinds,
 } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
+import { pointInPolygon } from "../miniprogram/pkg-design/lib/floorplan/geometry";
 
 const room = [
   { x: 0, y: 0 },
@@ -357,6 +359,49 @@ describe("用户相机安全校验", () => {
       x: 75,
       y: 0,
     });
+  });
+
+  it("按空间尺度生成可框完整房间的浏览俯瞰机位", () => {
+    const small = roomOverviewCamera(room);
+    const large = roomOverviewCamera([
+      { x: 0, y: 0 },
+      { x: 9000, y: 0 },
+      { x: 9000, y: 7000 },
+      { x: 0, y: 7000 },
+    ]);
+
+    expect(small).not.toBeNull();
+    expect(large).not.toBeNull();
+    expect(small!.fovDeg).toBe(60);
+    expect(small!.eyeHeightMm).toBeGreaterThan(small!.targetHeightMm);
+    expect(large!.eyeHeightMm).toBeGreaterThan(small!.eyeHeightMm);
+  });
+
+  it("凹形空间的俯瞰眼位和注视点都落在有效房间内部", () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 5000, y: 0 },
+      { x: 5000, y: 1800 },
+      { x: 1800, y: 1800 },
+      { x: 1800, y: 5000 },
+      { x: 0, y: 5000 },
+    ];
+    const camera = roomOverviewCamera(concave, [{
+      areaMm2: 1800 * 900,
+      heightMm: 900,
+      xMm: 900,
+      yMm: 4000,
+    }]);
+
+    expect(camera).not.toBeNull();
+    expect(pointInPolygon(
+      { x: camera!.eyeXMm, y: camera!.eyeYMm },
+      concave,
+    )).toBe(true);
+    expect(pointInPolygon(
+      { x: camera!.targetXMm, y: camera!.targetYMm },
+      concave,
+    )).toBe(true);
   });
 
   it("卧室默认相机限制俯角并把床完整放入竖向安全框", () => {

@@ -541,6 +541,7 @@ describe("默认缩略图机位与缓存相机分离", () => {
       furniturePoints: bedroomFurniture,
       initialCamera,
       label: "主卧",
+      overviewCamera: null,
       roomId: "bed",
       worldPolygon: bedroom,
     };

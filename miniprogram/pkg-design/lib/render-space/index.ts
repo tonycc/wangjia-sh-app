@@ -1,6 +1,7 @@
 // 3D用户选视角页的纯函数与常量：相机指纹、空间列表、相机持久化和确认弹窗。
 import type {
   CameraObstacle,
+  OverviewCamera,
   UserCamera,
 } from "../floorplan/camera-navigation";
 import {
@@ -15,6 +16,7 @@ import {
   MIN_USER_CAMERA_FOV_HORIZONTAL_DEG,
   MIN_USER_CAMERA_TARGET_HEIGHT_MM,
   roomDefaultRenderCamera,
+  roomOverviewCamera,
   userCameraEyeHeightMm,
   userCameraTargetHeightMm,
 } from "../floorplan/camera-navigation";
@@ -345,6 +347,7 @@ export interface SpaceCore {
   label: string;
   areaText: string;
   initialCamera: UserCamera | null;
+  overviewCamera: OverviewCamera | null;
   furniturePoints: SpaceFurniturePoint[];
   cameraObstacles: CameraObstacle[];
   worldPolygon: Point2D[]; // 世界坐标多边形(mm):机位合法性校验与扇形裁剪用
@@ -587,6 +590,7 @@ export function buildSpaceCores(
         furniturePoints,
         cameraObstacles,
       ),
+      overviewCamera: roomOverviewCamera(worldPolygon, furniturePoints),
       furniturePoints,
       cameraObstacles,
       worldPolygon,

@@ -61,6 +61,11 @@ const DEFAULT_RENDER_IDEAL_GROUP_COVERAGE_RATIO = 0.3;
 const DEFAULT_RENDER_CLUSTER_RADIUS_MM = 2200;
 const MAX_USER_CAMERA_ABS_PITCH_DEG = 28;
 const MIN_FURNITURE_CLEARANCE_MM = 180;
+const ROOM_OVERVIEW_FIT_MARGIN = 1.18;
+const ROOM_OVERVIEW_FOV_DEG = 60;
+const ROOM_OVERVIEW_GRID_DIVISIONS = 16;
+const ROOM_OVERVIEW_MAX_EYE_HEIGHT_MM = 12000;
+const ROOM_OVERVIEW_MIN_EYE_HEIGHT_MM = 3200;
 const SIGHTLINE_SAMPLE_STEP_MM = 50;
 const SIGHTLINE_OBSTACLE_CLEARANCE_MM = 120;
 
@@ -701,6 +706,133 @@ function navigationGrid(polygon: Point2D[]): Point2D[] {
     }
   }
   return points;
+}
+
+/**
+ * 单空间俯瞰专用内点网格。它只负责浏览构图，不参与用户出图机位的安全校验；
+ * 使用比导航起点更密的采样，保证 L/U 形等凹空间也能找到稳定的房内视觉中心。
+ */
+function roomOverviewInteriorPoints(polygon: Point2D[]): Point2D[] {
+  const xs = polygon.map((point) => point.x);
+  const ys = polygon.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const points: Point2D[] = [];
+
+  for (let yIndex = 1; yIndex < ROOM_OVERVIEW_GRID_DIVISIONS; yIndex += 1) {
+    for (let xIndex = 1; xIndex < ROOM_OVERVIEW_GRID_DIVISIONS; xIndex += 1) {
+      const point = {
+        x: minX + ((maxX - minX) * xIndex) / ROOM_OVERVIEW_GRID_DIVISIONS,
+        y: minY + ((maxY - minY) * yIndex) / ROOM_OVERVIEW_GRID_DIVISIONS,
+      };
+      if (pointInPolygon(point, polygon)) {
+        points.push(point);
+      }
+    }
+  }
+  return points;
+}
+
+/**
+ * 生成只用于浏览的单空间透视俯瞰机位。
+ *
+ * 相机高度按空间包围半径与 FOV 动态计算，避免固定高度在大客厅里框不全、在小卫生间
+ * 里又显得过远。平面眼位放在远离主家具的一侧，近墙位于镜头后方，减少遮挡。
+ * 此机位不是 UserCamera，不能写入缓存或提交到后端 room_cameras。
+ */
+export function roomOverviewCamera(
+  polygon: Point2D[],
+  furniture: FurniturePoint[] = [],
+): OverviewCamera | null {
+  if (polygon.length < 3) {
+    return null;
+  }
+  const interior = roomOverviewInteriorPoints(polygon);
+  if (interior.length === 0) {
+    return null;
+  }
+
+  const xs = polygon.map((point) => point.x);
+  const ys = polygon.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const boundsCenter = {
+    x: (minX + maxX) / 2,
+    y: (minY + maxY) / 2,
+  };
+  const target = interior.reduce((best, point) =>
+    Math.hypot(point.x - boundsCenter.x, point.y - boundsCenter.y)
+      < Math.hypot(best.x - boundsCenter.x, best.y - boundsCenter.y)
+      ? point
+      : best,
+  );
+
+  const dominantFurniture = furniture
+    .filter((item) =>
+      Number.isFinite(item.xMm)
+      && Number.isFinite(item.yMm)
+      && Number.isFinite(item.areaMm2),
+    )
+    .reduce<FurniturePoint | null>(
+      (best, item) => !best || item.areaMm2 > best.areaMm2 ? item : best,
+      null,
+    );
+  const reference = dominantFurniture
+    ? { x: dominantFurniture.xMm, y: dominantFurniture.yMm }
+    : target;
+  const minimumDimension = Math.min(maxX - minX, maxY - minY);
+  const preferredInset = clampNumber(minimumDimension * 0.08, 180, 450);
+  const insetCandidates = interior.filter((point) =>
+    pointToPolygonBoundaryDistance(point, polygon) >= preferredInset,
+  );
+  const eyeCandidates = insetCandidates.length > 0 ? insetCandidates : interior;
+  const eye = eyeCandidates.reduce((best, point) => {
+    const score = Math.hypot(point.x - reference.x, point.y - reference.y)
+      + Math.hypot(point.x - target.x, point.y - target.y) * 0.25;
+    const bestScore = Math.hypot(best.x - reference.x, best.y - reference.y)
+      + Math.hypot(best.x - target.x, best.y - target.y) * 0.25;
+    return score > bestScore ? point : best;
+  });
+
+  const roomRadiusMm = Math.max(
+    500,
+    ...polygon.map((point) => Math.hypot(point.x - target.x, point.y - target.y)),
+  );
+  const halfFovRad = (ROOM_OVERVIEW_FOV_DEG * Math.PI) / 360;
+  const requiredSlantDistanceMm =
+    (roomRadiusMm / Math.sin(halfFovRad)) * ROOM_OVERVIEW_FIT_MARGIN;
+  const horizontalDistanceMm = Math.hypot(eye.x - target.x, eye.y - target.y);
+  const minimumVerticalDistanceMm = roomRadiusMm * 1.15;
+  const verticalDistanceMm = Math.sqrt(Math.max(
+    requiredSlantDistanceMm ** 2 - horizontalDistanceMm ** 2,
+    minimumVerticalDistanceMm ** 2,
+  ));
+  const tallestFurnitureMm = furniture.reduce(
+    (height, item) => Math.max(height, Number(item.heightMm) || 0),
+    0,
+  );
+  const targetHeightMm = Math.round(
+    clampNumber(550 + tallestFurnitureMm * 0.1, 600, 900) / 10,
+  ) * 10;
+  const eyeHeightMm = Math.round(clampNumber(
+    targetHeightMm + verticalDistanceMm,
+    ROOM_OVERVIEW_MIN_EYE_HEIGHT_MM,
+    ROOM_OVERVIEW_MAX_EYE_HEIGHT_MM,
+  ) / 10) * 10;
+
+  return {
+    eyeXMm: Math.round(eye.x),
+    eyeYMm: Math.round(eye.y),
+    eyeHeightMm,
+    targetXMm: Math.round(target.x),
+    targetYMm: Math.round(target.y),
+    targetHeightMm,
+    fovDeg: ROOM_OVERVIEW_FOV_DEG,
+  };
 }
 
 function furnitureFocusPoint(

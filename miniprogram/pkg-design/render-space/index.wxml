@@ -19,13 +19,32 @@
     <view class="hero-wrap">
       <view class="stage-toolbar">
         <view class="view-badge">
-          {{active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : '360° 空间预览'}}
+          {{active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : threeDViewMode === 'roomOverview' ? '单空间俯瞰' : '360° 空间预览'}}
         </view>
-        <view
-          wx:if="{{canShowResult}}"
-          class="view-toggle"
-          bindtap="handleToggleView"
-        >{{viewingThreeD ? '查看效果图' : '360° 看空间'}}</view>
+        <view class="stage-toolbar-actions">
+          <view
+            wx:if="{{viewingThreeD && active && active.overviewCamera && active.state !== 'rendering'}}"
+            class="view-mode-switch"
+          >
+            <view
+              class="view-mode-option {{threeDViewMode === 'interior' ? 'view-mode-option-active' : ''}}"
+              data-mode="interior"
+              aria-label="切换到360度空间预览"
+              bindtap="handleSelectThreeDMode"
+            >360°</view>
+            <view
+              class="view-mode-option {{threeDViewMode === 'roomOverview' ? 'view-mode-option-active' : ''}}"
+              data-mode="roomOverview"
+              aria-label="切换到单空间俯瞰"
+              bindtap="handleSelectThreeDMode"
+            >俯瞰</view>
+          </view>
+          <view
+            wx:if="{{canShowResult}}"
+            class="view-toggle"
+            bindtap="handleToggleView"
+          >{{viewingThreeD ? '效果图' : '返回3D'}}</view>
+        </view>
       </view>
 
       <view class="stage">
@@ -33,17 +52,20 @@
           <structure-viewer-3d
             id="space-viewer"
             active="{{!!sceneData}}"
-            camera-mode="interior"
+            camera-mode="{{threeDViewMode}}"
             interior-camera="{{viewerCamera}}"
             interior-eye-height-mm="{{viewerEyeHeightMm}}"
             interior-target-height-mm="{{viewerTargetHeightMm}}"
             interior-near-mm="{{viewerNearMm}}"
             interior-far-mm="{{viewerFarMm}}"
+            overview-camera="{{viewerOverviewCamera}}"
+            scale="{{overviewScale}}"
             furniture="{{furniture}}"
             scene-data="{{sceneData}}"
             bind:camerachange="handleCameraChange"
             bind:furnitureprogress="handleFurnitureProgress"
             bind:furnituresettled="handleFurnitureSettled"
+            bind:scalechange="handleOverviewScaleChange"
           />
         </view>
 

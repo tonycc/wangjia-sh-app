@@ -865,6 +865,20 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
     }
   }
   const layoutConfirmMarkup = readText("miniprogram/pkg-design/layout-confirm/index.wxml");
+  for (const snippet of [
+    'data-mode="2d"',
+    'data-mode="3d"',
+    'camera-mode="overview"',
+  ]) {
+    if (!layoutConfirmMarkup.includes(snippet)) {
+      failures.push(`户型布局确认页缺少 2D / 3D 视角入口或鸟瞰绑定: ${snippet}`);
+    }
+  }
+  for (const snippet of ["室内360", 'data-camera-mode="interior"', "threeInteriorCamera"]) {
+    if (layoutConfirmMarkup.includes(snippet)) {
+      failures.push(`户型布局确认页不得保留室内 360° 入口或相机绑定: ${snippet}`);
+    }
+  }
   if (!layoutConfirmMarkup.includes("creating || navigating || loading")) {
     failures.push("户型布局确认页跳转期间必须禁用渲染入口");
   }
@@ -904,17 +918,22 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "toThreeFurnitureItems",
     "furnitureLoading",
     "handleFurnitureSettled",
+    "threeDViewMode",
+    "selectThreeDViewMode",
   ]) {
     if (!renderSpaceScript.includes(snippet)) {
       failures.push(`逐空间效果页缺少机位选择渲染链路: ${snippet}`);
     }
   }
-  // 当前逐空间页只使用平视出图机位，房间多边形用于相机边界约束。
+  // 逐空间页复用一个 Viewer，在平视出图机位与只浏览、不提交的单空间俯瞰之间切换。
   for (const snippet of [
-    'camera-mode="interior"',
+    'camera-mode="{{threeDViewMode}}"',
     'interior-camera="{{viewerCamera}}"',
+    'overview-camera="{{viewerOverviewCamera}}"',
     "structure-viewer-3d",
     "360° 空间预览",
+    "单空间俯瞰",
+    "data-mode=\"roomOverview\"",
     "strip-track",
     "item.defaultThumbnailUrl",
     "{{renderButtonText}}",

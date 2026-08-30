@@ -4,7 +4,7 @@
   "miniprogramRoot": "miniprogram/",
   "projectname": "ai-interior-wechat-miniapp",
   "setting": {
-    "compileHotReLoad": true,
+    "compileHotReLoad": false,
     "enhance": true,
     "es6": true,
     "minified": true,

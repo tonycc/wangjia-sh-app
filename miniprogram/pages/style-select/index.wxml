@@ -63,7 +63,12 @@
     </view>
   </view>
 
-  <button class="forest-button start-button" disabled="{{!selectedStyleId || loading}}" bindtap="handleConfirmStyle">
+  <button
+    class="forest-button start-button"
+    loading="{{navigating}}"
+    disabled="{{!selectedStyleId || loading || navigating}}"
+    bindtap="handleConfirmStyle"
+  >
     下一步：查看户型布局
   </button>
 </view>

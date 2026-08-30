@@ -120,6 +120,10 @@ interface ApiRequestOptions {
 // 服务端会在 105 秒主动终止整户型求解；客户端多留 10 秒接收结构化错误，
 // 但必须早于生产代理之外的长时间悬挂。
 const LAYOUT_SOLVER_REQUEST_TIMEOUT_MS = 115_000;
+// preview-artifact 冷启需执行多轮模型感知 CP-SAT、SceneSpec 编译和对象存储。
+// 客户端不对超时请求自动重试，避免旧请求仍在服务端运行时重复启动昂贵编译；
+// 这里与整户型求解同样在代理 120 秒上限前留出响应传输余量。
+const PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS = 115_000;
 
 interface CreateRenderJobOptions {
   idempotencyKey?: string;
@@ -712,6 +716,7 @@ export function postRoomPreviewArtifact(
     body,
     method: "POST",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(structureSnapshotId)}/preview-artifact`,
+    timeoutMs: PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -724,6 +729,7 @@ export function putScenePreviewArtifact(
     auth: true,
     method: "PUT",
     path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}/preview-artifact`,
+    timeoutMs: PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS,
   });
 }
 

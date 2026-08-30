@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  furnitureRequiresWallAttachment,
   snapFurnitureAgainstWall,
   validateFurniture,
 } from "../miniprogram/pkg-design/lib/floorplan/furniture-edit";
@@ -77,5 +78,47 @@ describe("家具贴墙编辑", () => {
     expect(snapped?.orientationDeg).toBeCloseTo(-90, 6);
     expect(snapped?.xMm).toBeCloseTo(2500, 6);
     expect(snapped?.yMm).toBeCloseTo(4000 - item.depthMm / 2, 6);
+  });
+
+  it("按真实墙厚吸附到墙体内表面，避免家具进入墙体", () => {
+    const item = sofa();
+    const snapped = snapFurnitureAgainstWall(item, rectangle, [], [
+      {
+        p0: { x: 0, y: 0 },
+        p1: { x: 5000, y: 0 },
+        thicknessMm: 240,
+      },
+    ]);
+
+    expect(snapped).not.toBeNull();
+    expect(snapped?.orientationDeg).toBeCloseTo(90, 6);
+    expect(snapped?.yMm).toBeCloseTo(item.depthMm / 2 + 120, 6);
+  });
+
+  it("即时校验标记进入墙体厚度范围的家具", () => {
+    const wall = {
+      p0: { x: 0, y: 4000 },
+      p1: { x: 0, y: 0 },
+      thicknessMm: 240,
+    };
+    const throughWall = sofa({ xMm: 450, orientationDeg: 0 });
+    const touchingSurface = sofa({ xMm: 570, orientationDeg: 0 });
+
+    expect(validateFurniture([throughWall], rectangle, [wall])).toEqual([
+      { slotId: throughWall.slotId, kind: "wall_overlap" },
+    ]);
+    expect(validateFurniture([touchingSurface], rectangle, [wall])).toEqual([]);
+  });
+
+  it("柜体等所有靠墙角色都使用同一吸附规则", () => {
+    const cabinet = sofa({ name: "电视柜", role: "storage" });
+
+    expect(furnitureRequiresWallAttachment(cabinet)).toBe(true);
+    expect(furnitureRequiresWallAttachment(sofa({ name: "餐桌", role: "central" }))).toBe(
+      false,
+    );
+    expect(furnitureRequiresWallAttachment(sofa({ name: "茶几", role: "central" }))).toBe(
+      false,
+    );
   });
 });

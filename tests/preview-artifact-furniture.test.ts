@@ -3,6 +3,7 @@ import type { CompiledPreviewArtifactResponse } from "../miniprogram/services/ap
 import type { ThreeFurnitureItem } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
 import {
   applyPreviewLodToFurniture,
+  forEachPreviewArtifactRoom,
   previewLodSourcesBySlot,
 } from "../miniprogram/pkg-design/lib/gltf/preview-artifact-furniture";
 import { resolveFurnitureLoad } from "../miniprogram/pkg-design/lib/gltf/furniture-models";
@@ -150,5 +151,28 @@ describe("preview-artifact 家具 LOD", () => {
       ]),
     );
     expect(resolveFurnitureLoad(items[0])?.url).toBe("https://signed.example/bed.glb");
+  });
+});
+
+describe("preview-artifact 请求调度", () => {
+  it("整屋请求最多同时执行两个房间", async () => {
+    let active = 0;
+    let maximumActive = 0;
+    const completed: string[] = [];
+
+    await forEachPreviewArtifactRoom(
+      ["living", "bedroom", "kitchen", "bathroom"],
+      async (roomId) => {
+        active += 1;
+        maximumActive = Math.max(maximumActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        completed.push(roomId);
+        active -= 1;
+      },
+      2,
+    );
+
+    expect(maximumActive).toBe(2);
+    expect(completed.sort()).toEqual(["bathroom", "bedroom", "kitchen", "living"]);
   });
 });

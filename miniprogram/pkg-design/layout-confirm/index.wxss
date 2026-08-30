@@ -213,6 +213,10 @@
   box-shadow: 0 17rpx 0 -5rpx #ffffff, 0 17rpx 0 0 currentColor;
 }
 
+.toolbar-action-disabled {
+  opacity: 0.5;
+}
+
 .render-action {
   flex: 0 0 120rpx;
   width: 120rpx;

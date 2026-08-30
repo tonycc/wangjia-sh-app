@@ -10,8 +10,36 @@ export type PreviewLodSource = {
   url: string;
 };
 
+export const PREVIEW_ARTIFACT_MAX_CONCURRENCY = 2;
+
 type FurnitureBinding =
   CompiledPreviewArtifactResponse["manifest"]["furniture_bindings"][number];
+
+/**
+ * 有界并发执行整屋房间请求，避免多个 CP-SAT 冷启同时抢占 CPU。
+ */
+export async function forEachPreviewArtifactRoom<T>(
+  values: readonly T[],
+  worker: (value: T, index: number) => Promise<void>,
+  maximumConcurrency = PREVIEW_ARTIFACT_MAX_CONCURRENCY,
+): Promise<void> {
+  if (values.length === 0) {
+    return;
+  }
+  const workerCount = Math.min(
+    values.length,
+    Math.max(1, Math.floor(maximumConcurrency)),
+  );
+  let nextIndex = 0;
+  const runWorker = async () => {
+    while (nextIndex < values.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      await worker(values[currentIndex], currentIndex);
+    }
+  };
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+}
 
 // 名称 → 允许的 design-asset 类别。防止「床」子串命中「床头柜」后把床 GLB 缩到床头柜尺寸。
 const FURNITURE_ALLOWED_CATEGORIES: Record<string, readonly string[]> = {

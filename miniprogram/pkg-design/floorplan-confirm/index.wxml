@@ -104,8 +104,8 @@
     <view class="confirm-actions">
       <button
         class="forest-button next-step-button"
-        loading="{{submitting}}"
-        disabled="{{loading || submitting || rooms.length === 0 || wallMoveActive}}"
+        loading="{{submitting || navigating}}"
+        disabled="{{loading || submitting || navigating || rooms.length === 0 || wallMoveActive}}"
         bindtap="handleConfirm"
       >下一步</button>
     </view>

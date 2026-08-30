@@ -535,6 +535,14 @@ for (const snippet of ["{{item.name}}", "{{item.description}}"]) {
     failures.push(`风格选择页必须直接展示管理端模板字段: ${snippet}`);
   }
 }
+for (const snippet of ["navigationPending", "navigating: true", "fail: () =>"]) {
+  if (!styleSelectScript.includes(snippet)) {
+    failures.push(`风格选择页缺少防重复路由契约: ${snippet}`);
+  }
+}
+if (!styleSelectMarkup.includes('disabled="{{!selectedStyleId || loading || navigating}}"')) {
+  failures.push("风格选择页跳转期间必须禁用下一步按钮");
+}
 const miniappApiScript = readText("miniprogram/services/api.ts");
 const floorplanConfirmMarkup = readText("miniprogram/pkg-design/floorplan-confirm/index.wxml");
 const floorplanConfirmScript = readText("miniprogram/pkg-design/floorplan-confirm/index.ts");
@@ -554,8 +562,19 @@ const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/th
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
-if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="scaleToFill"/.test(planViewer2dMarkup)) {
-  failures.push("2D 家具 CAD 符号必须铺满求解器真实占地");
+for (const snippet of ["navigationPending", "pageAlive", "fail: () =>"]) {
+  if (!floorplanConfirmScript.includes(snippet)) {
+    failures.push(`确认户型页缺少路由竞态保护: ${snippet}`);
+  }
+}
+if (!floorplanConfirmMarkup.includes("loading || submitting || navigating")) {
+  failures.push("确认户型页跳转期间必须禁用下一步按钮");
+}
+if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="aspectFit"/.test(planViewer2dMarkup)) {
+  failures.push("2D 家具 CAD 符号必须等比缩放");
+}
+if (!planViewer2dMarkup.includes('style="{{item.iconStyleText}}"')) {
+  failures.push("2D 家具 CAD 符号必须使用真实占地内的等比定位样式");
 }
 for (const snippet of ["#f1f1ef", "#e4ded5", "#666866", "#a4a7a4"]) {
   if (!planViewer2dStyle.includes(snippet)) {
@@ -592,10 +611,20 @@ for (const fileName of furnitureCadSources) {
     continue;
   }
   const source = readText(assetPath);
-  for (const snippet of ["<svg", "CAD 俯视符号", "#777e79"]) {
+  for (const snippet of [
+    "<svg",
+    "CAD 俯视符号",
+    "#777e79",
+  ]) {
     if (!source.includes(snippet)) {
       failures.push(`${assetPath} 缺少 CAD 线稿契约: ${snippet}`);
     }
+  }
+  if (!/preserveAspectRatio="xMidY(?:Min|Mid) meet"/.test(source)) {
+    failures.push(`${assetPath} 必须等比缩放 CAD 线稿`);
+  }
+  if (source.includes('preserveAspectRatio="none"')) {
+    failures.push(`${assetPath} 不得非等比拉伸 CAD 线稿`);
   }
   for (const forbidden of ["<image", "filter:"]) {
     if (source.includes(forbidden)) {
@@ -610,10 +639,16 @@ for (const fileName of ["bed.svg", "kids-bed.svg"]) {
   }
 }
 const sofaCad = readText("miniprogram/pkg-design/assets/furniture-cad/sofa.svg");
+if (!sofaCad.includes('preserveAspectRatio="xMidYMin meet"')) {
+  failures.push("沙发 CAD 必须保持品类比例并把后沿对齐墙面");
+}
 if (!/<rect class="outline"[^>]* y="0"/.test(sofaCad)) {
   failures.push("沙发后沿必须从 CAD 图标边界起画，避免贴墙后仍有视觉空隙");
 }
 const diningTableCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-table.svg");
+if (!diningTableCad.includes('viewBox="0 0 400 300"')) {
+  failures.push("餐桌 CAD 必须使用四人桌椅整组比例");
+}
 if (!diningTableCad.includes('id="dining-chairs"')) {
   failures.push("餐桌 CAD 必须使用桌体与四把独立餐椅组合符号");
 }
@@ -717,6 +752,15 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
   }
   if (layoutConfirmScript.includes("createFloorplanSnapshot")) {
     failures.push("户型布局确认页不得按 plan_id 重新创建原始快照覆盖墙体编辑结果");
+  }
+  for (const snippet of ["navigationPending", "pageAlive", "navigating: true", "fail: () =>"]) {
+    if (!layoutConfirmScript.includes(snippet)) {
+      failures.push(`户型布局确认页缺少路由竞态保护: ${snippet}`);
+    }
+  }
+  const layoutConfirmMarkup = readText("miniprogram/pkg-design/layout-confirm/index.wxml");
+  if (!layoutConfirmMarkup.includes("creating || navigating || loading")) {
+    failures.push("户型布局确认页跳转期间必须禁用渲染入口");
   }
 }
 const renderSpaceScriptPath = "miniprogram/pkg-design/render-space/index.ts";

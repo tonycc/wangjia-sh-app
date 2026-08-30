@@ -1,6 +1,13 @@
 import type { StructureLayout, StructureSnapshot } from "../../../services/api";
-import { furnitureIconForName, furniturePlanSizeMm } from "./furniture-icons";
-import type { FurnitureWallOpening } from "./furniture-edit";
+import {
+  furnitureIconForName,
+  furnitureIconStyleText,
+  furniturePlanSizeMm,
+} from "./furniture-icons";
+import type {
+  FurnitureWallOpening,
+  FurnitureWallSegment,
+} from "./furniture-edit";
 import { furnitureBlockColor } from "./layout-asset-bindings";
 import type { GeometryBounds, Point2D, Segment2D } from "./geometry";
 import {
@@ -591,6 +598,27 @@ export function toLocalFurnitureWallOpenings(
       p0: { x: span.p0.x - originX, y: span.p0.y - originY },
       p1: { x: span.p1.x - originX, y: span.p1.y - originY },
     });
+  }
+  return result;
+}
+
+// 家具贴墙必须以墙体内表面为准。这里把结构墙中心线和真实墙厚转换到房间
+// 局部坐标，吸附算法据此判断房间轮廓位于中心线还是已经位于内表面。
+export function toLocalFurnitureWalls(
+  structureSnapshot: StructureSnapshot,
+  originX: number,
+  originY: number,
+): FurnitureWallSegment[] {
+  const result: FurnitureWallSegment[] = [];
+  for (const wall of getRecordList(structureSnapshot.walls)) {
+    const thicknessMm = resolveWallThicknessMm(wall.thickness);
+    for (const segment of toSegments(toWallPoints(wall))) {
+      result.push({
+        p0: { x: segment.p0.x - originX, y: segment.p0.y - originY },
+        p1: { x: segment.p1.x - originX, y: segment.p1.y - originY },
+        thicknessMm,
+      });
+    }
   }
   return result;
 }
@@ -1817,6 +1845,7 @@ export type PlanFurniture = {
   blockColor: string;
   id: string;
   icon: string; // 品类 CAD SVG 路径；空则色块
+  iconStyleText: string; // 在真实占地容器内等比缩放；靠墙件后沿对齐
   invalid: boolean;
   name: string;
   slotId: string;
@@ -1870,11 +1899,20 @@ export function toFurnitureOverlay(
 
       const id = `${room.room_id}-${item.slot_id}`;
       const icon = furnitureIconForName(item.name);
+      const iconStyleText = icon
+        ? furnitureIconStyleText(
+          item.name,
+          planSize.widthMm,
+          planSize.depthMm,
+          ["primary", "desk", "storage", "fixture"].includes(item.role),
+        )
+        : "";
       const blockColor = furnitureBlockColor(item.name);
       items.push({
         assetClass: icon ? "furniture-cad" : "furniture-block",
         blockColor,
         icon,
+        iconStyleText,
         id,
         invalid: invalidSet.has(id),
         name: item.name,

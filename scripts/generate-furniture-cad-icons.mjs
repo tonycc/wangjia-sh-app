@@ -319,7 +319,7 @@ const iconSpecs = [
   ["desk.svg", "书桌", 400, 200, desk],
   ["bookshelf.svg", "书架", 400, 150, bookshelf],
   ["chair.svg", "座椅", 256, 256, chair],
-  ["dining-table.svg", "餐桌", 400, 230, diningTable],
+  ["dining-table.svg", "餐桌", 400, 300, diningTable],
   ["sideboard.svg", "餐边柜", 400, 133, sideboard],
   ["kitchen-cabinet.svg", "橱柜", 400, 120, kitchenCabinet],
   ["stove.svg", "灶台", 350, 300, stove],
@@ -334,13 +334,41 @@ const iconSpecs = [
   ["storage-cabinet.svg", "储物柜", 400, 200, storageCabinet],
 ];
 
-function svgDocument(label, width, height, draw) {
+// 靠墙家具的图纸上沿表示后沿；当绑定模型的真实宽深比与品类基准不同时，
+// SVG 必须保持品类比例并把后沿对齐容器上沿，不能纵向拉伸或居中造成假空隙。
+const rearAnchoredIcons = new Set([
+  "sofa.svg",
+  "tv-cabinet.svg",
+  "bed.svg",
+  "nightstand.svg",
+  "wardrobe.svg",
+  "kids-bed.svg",
+  "desk.svg",
+  "bookshelf.svg",
+  "dining-table.svg",
+  "sideboard.svg",
+  "kitchen-cabinet.svg",
+  "stove.svg",
+  "sink.svg",
+  "toilet.svg",
+  "washbasin.svg",
+  "shower.svg",
+  "washing-machine.svg",
+  "shoe-cabinet.svg",
+  "coat-rack.svg",
+  "storage-cabinet.svg",
+]);
+
+function svgDocument(fileName, label, width, height, draw) {
   const strokeWidth = number(Math.max(2.4, Math.min(width, height) * 0.025));
   const detailWidth = number(strokeWidth * 0.68);
   const body = draw(geometry(width, height));
+  const preserveAspectRatio = rearAnchoredIcons.has(fileName)
+    ? "xMidYMin meet"
+    : "xMidYMid meet";
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="${preserveAspectRatio}">`,
     `<title>${label} CAD 俯视符号</title>`,
     `<style>`,
     `.outline{fill:${palette.fill};stroke:${palette.ink};stroke-width:${strokeWidth};stroke-linecap:round;stroke-linejoin:round}`,
@@ -359,7 +387,7 @@ mkdirSync(outputDirectory, { recursive: true });
 for (const [fileName, label, width, height, draw] of iconSpecs) {
   writeFileSync(
     join(outputDirectory, fileName),
-    svgDocument(label, width, height, draw),
+    svgDocument(fileName, label, width, height, draw),
     "utf8",
   );
 }

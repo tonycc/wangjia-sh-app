@@ -188,6 +188,11 @@ if (projectConfig.setting?.uploadWithSourceMap) {
     "project.config.json: 上传不得携带 sourceMap，threejs 等编译产物的 map 会超过微信单文件 2MB 限制（错误码 80051）",
   );
 }
+if (projectConfig.setting?.compileHotReLoad !== false) {
+  errors.push(
+    "project.config.json: 必须关闭 compileHotReLoad，避免开发者工具销毁旧 WebView 后仍回传 routeDone 导致页面路由错误",
+  );
+}
 const babelIgnore = projectConfig.setting?.babelSetting?.ignore ?? [];
 if (!babelIgnore.some((pattern) => String(pattern).includes("miniprogram_npm"))) {
   errors.push(

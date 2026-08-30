@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { FURNITURE_ICONS, furniturePlanSizeMm } from "../miniprogram/pkg-design/lib/floorplan/furniture-icons";
+import {
+  FURNITURE_ICONS,
+  furnitureIconStyleText,
+  furniturePlanSizeMm,
+} from "../miniprogram/pkg-design/lib/floorplan/furniture-icons";
 import {
   numberDuplicateDisplayNames,
   toConfirmStructure,
@@ -136,6 +140,17 @@ describe("品类俯视图与房间标注", () => {
       depthMm: 2000,
       widthMm: 1800,
     });
+  });
+
+  it("绑定模型比例异常时 CAD 线稿保持品类比例并对齐家具后沿", () => {
+    const sofaStyle = furnitureIconStyleText("沙发", 1853, 1350, true);
+    const chairStyle = furnitureIconStyleText("座椅", 700, 900, false);
+
+    expect(sofaStyle).toContain("top: 0.000%");
+    expect(sofaStyle).toContain("width: 100.000%");
+    expect(sofaStyle).not.toContain("height: 100.000%");
+    expect(chairStyle).toContain("left: 0.000%");
+    expect(chairStyle).toContain("top: 11.111%");
   });
 
   it("房间标签避让床等家具真实占地", () => {

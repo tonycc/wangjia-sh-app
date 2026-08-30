@@ -1,9 +1,10 @@
 // 家具布局编辑(布局页编辑模式):客户端即时校验 + 自动吸附朝向。
 // 几何逻辑与后端 furniture_layout.py 对齐(itemAabb/校验/吸附),客户端只做即时反馈。
-// 唯一拦截项「家具不出房间」(压门/重叠已放开,用户自由摆放),后端保存时同口径复核。
+// 拦截家具出房间或进入墙体；压门/家具重叠仍允许用户自由调整，后端保存时同口径复核。
 // 渲染与坐标映射统一在 plan-view.toFurnitureOverlay(与结构层同一 mapper)。
 import type { FurnitureItemView } from "../../../services/api";
 import type { Point2D } from "./geometry";
+import { DEFAULT_WALL_THICKNESS_MM } from "./wall-thickness";
 
 export interface EditableFurniture {
   slotId: string;
@@ -19,13 +20,25 @@ export interface EditableFurniture {
 
 export interface EditViolation {
   slotId: string;
-  kind: "out_of_bounds";
+  kind: "out_of_bounds" | "wall_overlap";
 }
 
 export interface FurnitureWallOpening {
   kind: "door" | "pass" | "window";
   p0: Point2D;
   p1: Point2D;
+}
+
+export interface FurnitureWallSegment {
+  p0: Point2D;
+  p1: Point2D;
+  thicknessMm: number;
+}
+
+const WALL_ATTACHED_ROLES = new Set(["primary", "desk", "storage", "fixture"]);
+
+export function furnitureRequiresWallAttachment(item: EditableFurniture): boolean {
+  return WALL_ATTACHED_ROLES.has(item.role);
 }
 
 export function toEditable(item: FurnitureItemView): EditableFurniture {
@@ -180,10 +193,11 @@ function polygonContainsFurniture(corners: Point2D[], polygon: Point2D[]): boole
   return true;
 }
 
-// 客户端即时校验(局部坐标):唯一拦截项「家具不出房间」;后端保存时同口径权威复核
+// 客户端即时校验(局部坐标):家具不得出房间或进入墙体；后端保存时同口径权威复核
 export function validateFurniture(
   items: EditableFurniture[],
   polygonLocal: Point2D[],
+  sourceWalls: readonly FurnitureWallSegment[] = [],
 ): EditViolation[] {
   const violations: EditViolation[] = [];
   for (const item of items) {
@@ -196,6 +210,8 @@ export function validateFurniture(
     );
     if (!polygonContainsFurniture(corners, polygonLocal)) {
       violations.push({ slotId: item.slotId, kind: "out_of_bounds" });
+    } else if (furnitureOverlapsWallBody(corners, polygonLocal, sourceWalls)) {
+      violations.push({ slotId: item.slotId, kind: "wall_overlap" });
     }
   }
   return violations;
@@ -210,6 +226,134 @@ function pointSegmentDistance(p: Point2D, a: Point2D, b: Point2D): number {
   }
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / seg2));
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function wallSurfaceInsetMm(
+  wallStart: Point2D,
+  wallEnd: Point2D,
+  inward: Point2D,
+  sourceWalls: readonly FurnitureWallSegment[],
+): number {
+  const dx = wallEnd.x - wallStart.x;
+  const dy = wallEnd.y - wallStart.y;
+  const length = Math.hypot(dx, dy);
+  if (length < GEOMETRY_EPSILON_MM) {
+    return 0;
+  }
+  const tangent = { x: dx / length, y: dy / length };
+  let best: { distance: number; insetMm: number } | null = null;
+  for (const source of sourceWalls) {
+    const sourceDx = source.p1.x - source.p0.x;
+    const sourceDy = source.p1.y - source.p0.y;
+    const sourceLength = Math.hypot(sourceDx, sourceDy);
+    if (sourceLength < GEOMETRY_EPSILON_MM) {
+      continue;
+    }
+    const alignmentCross = Math.abs(
+      tangent.x * sourceDy / sourceLength - tangent.y * sourceDx / sourceLength,
+    );
+    if (alignmentCross > 0.08) {
+      continue;
+    }
+    const projections = [source.p0, source.p1].map(
+      (point) =>
+        (point.x - wallStart.x) * tangent.x +
+        (point.y - wallStart.y) * tangent.y,
+    );
+    const overlap =
+      Math.min(length, Math.max(...projections)) -
+      Math.max(0, Math.min(...projections));
+    if (overlap <= 1) {
+      continue;
+    }
+    const midpoint = {
+      x: (source.p0.x + source.p1.x) / 2,
+      y: (source.p0.y + source.p1.y) / 2,
+    };
+    const signedOffset =
+      (midpoint.x - wallStart.x) * inward.x +
+      (midpoint.y - wallStart.y) * inward.y;
+    const thickness =
+      Number.isFinite(source.thicknessMm) && source.thicknessMm > 0
+        ? source.thicknessMm
+        : DEFAULT_WALL_THICKNESS_MM;
+    if (Math.abs(signedOffset) > Math.max(thickness, 400)) {
+      continue;
+    }
+    const match = {
+      distance: Math.abs(signedOffset),
+      insetMm: Math.min(thickness, Math.max(0, signedOffset + thickness / 2)),
+    };
+    if (best === null || match.distance < best.distance) {
+      best = match;
+    }
+  }
+  return best?.insetMm ?? 0;
+}
+
+function convexPolygonsHaveAreaOverlap(
+  first: readonly Point2D[],
+  second: readonly Point2D[],
+): boolean {
+  for (const polygon of [first, second]) {
+    for (let index = 0; index < polygon.length; index += 1) {
+      const start = polygon[index];
+      const end = polygon[(index + 1) % polygon.length];
+      const axis = { x: -(end.y - start.y), y: end.x - start.x };
+      const length = Math.hypot(axis.x, axis.y);
+      if (length < GEOMETRY_EPSILON_MM) {
+        continue;
+      }
+      axis.x /= length;
+      axis.y /= length;
+      const firstProjection = first.map((point) => point.x * axis.x + point.y * axis.y);
+      const secondProjection = second.map((point) => point.x * axis.x + point.y * axis.y);
+      if (
+        Math.max(...firstProjection) <= Math.min(...secondProjection) + GEOMETRY_EPSILON_MM ||
+        Math.max(...secondProjection) <= Math.min(...firstProjection) + GEOMETRY_EPSILON_MM
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function furnitureOverlapsWallBody(
+  corners: Point2D[],
+  polygonLocal: Point2D[],
+  sourceWalls: readonly FurnitureWallSegment[],
+): boolean {
+  if (sourceWalls.length === 0) {
+    return false;
+  }
+  const wallVertices = collapseCollinearVertices(polygonLocal);
+  const centroid = polygonLocal.reduce(
+    (result, point) => ({
+      x: result.x + point.x / polygonLocal.length,
+      y: result.y + point.y / polygonLocal.length,
+    }),
+    { x: 0, y: 0 },
+  );
+  for (let index = 0; index < wallVertices.length; index += 1) {
+    const first = wallVertices[index];
+    const second = wallVertices[(index + 1) % wallVertices.length];
+    const normal = inwardNormal(first, second, polygonLocal, centroid);
+    const inset = wallSurfaceInsetMm(first, second, normal, sourceWalls);
+    if (inset <= GEOMETRY_EPSILON_MM) {
+      continue;
+    }
+    const wallBody = [
+      first,
+      second,
+      { x: second.x + normal.x * inset, y: second.y + normal.y * inset },
+      { x: first.x + normal.x * inset, y: first.y + normal.y * inset },
+    ];
+    if (convexPolygonsHaveAreaOverlap(corners, wallBody)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function collapseCollinearVertices(polygon: Point2D[]): Point2D[] {
@@ -338,11 +482,12 @@ function wallPlacementBlocksOpening(
   return false;
 }
 
-// 把家具后沿吸附到最近的可容纳墙段；连续共线节点先合并，并排除门窗及其使用净空。
+// 把家具后沿吸附到最近墙体的内表面；连续共线节点先合并，并排除门窗及其使用净空。
 export function snapFurnitureAgainstWall(
   item: EditableFurniture,
   polygonLocal: Point2D[],
   openings: readonly FurnitureWallOpening[] = [],
+  sourceWalls: readonly FurnitureWallSegment[] = [],
 ): WallSnapPose | null {
   if (polygonLocal.length < 3) {
     return null;
@@ -369,10 +514,14 @@ export function snapFurnitureAgainstWall(
     const normal = inwardNormal(first, second, polygonLocal, centroid);
     const projected =
       (item.xMm - first.x) * tangent.x + (item.yMm - first.y) * tangent.y;
-    const along = Math.min(
-      Math.max(projected, item.widthMm / 2),
-      length - item.widthMm / 2,
+    const availableEndClearance = Math.max(0, (length - item.widthMm) / 2);
+    const endClearance = Math.min(
+      item.role === "fixture" ? 0 : 80,
+      availableEndClearance,
     );
+    const minimumAlong = item.widthMm / 2 + endClearance;
+    const maximumAlong = length - item.widthMm / 2 - endClearance;
+    const along = Math.min(Math.max(projected, minimumAlong), maximumAlong);
     if (
       wallPlacementBlocksOpening(
         first,
@@ -389,10 +538,11 @@ export function snapFurnitureAgainstWall(
       x: first.x + tangent.x * along,
       y: first.y + tangent.y * along,
     };
+    const surfaceInset = wallSurfaceInsetMm(first, second, normal, sourceWalls);
     const pose: WallSnapPose = {
       orientationDeg: (Math.atan2(normal.y, normal.x) * 180) / Math.PI,
-      xMm: wallPoint.x + normal.x * item.depthMm / 2,
-      yMm: wallPoint.y + normal.y * item.depthMm / 2,
+      xMm: wallPoint.x + normal.x * (item.depthMm / 2 + surfaceInset),
+      yMm: wallPoint.y + normal.y * (item.depthMm / 2 + surfaceInset),
     };
     const corners = furnitureCorners(
       pose.xMm,

@@ -23,6 +23,7 @@ import {
   getSnapshotStageScale,
   isAcRoomName,
   toLocalFurnitureWallOpenings,
+  toLocalFurnitureWalls,
   toConfirmStructure,
   toFurnitureOverlay,
   withNumberedRoomNames,
@@ -30,8 +31,10 @@ import {
 import type {
   EditableFurniture,
   FurnitureWallOpening,
+  FurnitureWallSegment,
 } from "../lib/floorplan/furniture-edit";
 import {
+  furnitureRequiresWallAttachment,
   snapFurnitureAgainstWall,
   toEditable,
   toOverrideItem,
@@ -48,6 +51,7 @@ import {
 } from "../lib/floorplan/three-scene";
 import {
   applyPreviewLodToFurniture,
+  forEachPreviewArtifactRoom,
   previewLodSourcesBySlot,
 } from "../lib/gltf/preview-artifact-furniture";
 
@@ -58,6 +62,7 @@ type EditRoomState = {
   items: EditableFurniture[];
   label: string;
   openingsLocal: FurnitureWallOpening[];
+  wallsLocal: FurnitureWallSegment[];
   originX: number;
   originY: number;
   polygonLocal: Point2D[];
@@ -72,6 +77,11 @@ function cloneEditRooms(rooms: EditRoomState[]): EditRoomState[] {
       ...opening,
       p0: { ...opening.p0 },
       p1: { ...opening.p1 },
+    })),
+    wallsLocal: room.wallsLocal.map((wall) => ({
+      ...wall,
+      p0: { ...wall.p0 },
+      p1: { ...wall.p1 },
     })),
     polygonLocal: room.polygonLocal.map((point) => ({ x: point.x, y: point.y })),
   }));
@@ -380,6 +390,7 @@ Page({
     createJobIdempotencyKey: "",
     errorMessage: "",
     loading: false,
+    navigating: false,
     plan: null as FloorPlanSearchResult | null,
     rooms: [] as LayoutRoom[],
     style: null as StyleTemplate | null,
@@ -419,8 +430,11 @@ Page({
   furnitureUndoStack: [] as EditRoomState[][],
   furnitureRedoStack: [] as EditRoomState[][],
   furnitureDragSnapshot: null as EditRoomState[] | null,
+  navigationPending: false,
+  pageAlive: false,
 
   onLoad() {
+    this.pageAlive = true;
     const plan = getSelectedPlan();
     const style = getSelectedStyleTemplate();
 
@@ -445,12 +459,21 @@ Page({
   },
 
   onUnload() {
+    this.pageAlive = false;
+    this.navigationPending = false;
     // 使离页后完成的 preview-artifact 失效，避免异步回写已销毁页面。
     this.layoutPresentationToken += 1;
     this.previewArtifactGeneration += 1;
   },
 
   onShow() {
+    this.pageAlive = true;
+    this.navigationPending = false;
+    // navigateTo 成功后本页仍在页面栈中；仅在重新显示时允许下一次跳转。
+    if (this.data.navigating || this.data.creating) {
+      this.setData({ creating: false, navigating: false });
+    }
+
     const plan = this.data.plan;
     if (!plan) {
       return;
@@ -570,28 +593,45 @@ Page({
       string,
       { contentHash: string; offsetDeg: number; url: string }
     >();
-    await Promise.all(
-      roomIds.map(async (roomId) => {
+    const applyLoadedSources = () => {
+      if (this.previewArtifactGeneration !== generation) {
+        return;
+      }
+      const base = toThreeFurnitureItems(layout, focusRoomId || undefined);
+      this.setData({
+        threeFurniture: applyPreviewLodToFurniture(base, lodSources),
+      });
+    };
+    await forEachPreviewArtifactRoom(
+      roomIds,
+      async (roomId) => {
+        if (this.previewArtifactGeneration !== generation) {
+          return;
+        }
         try {
           const artifact = await postRoomPreviewArtifact(snapshotId, roomId);
+          if (this.previewArtifactGeneration !== generation) {
+            return;
+          }
           for (const [slotId, source] of previewLodSourcesBySlot(artifact)) {
             lodSources.set(slotId, source);
           }
+          applyLoadedSources();
         } catch (error) {
+          if (this.previewArtifactGeneration !== generation) {
+            return;
+          }
           console.warn(
             `[layout-confirm] preview-artifact 不可用，该房跳过家具模型: ${roomId}`,
             error,
           );
         }
-      }),
+      },
     );
     if (this.previewArtifactGeneration !== generation) {
       return;
     }
-    const base = toThreeFurnitureItems(layout, focusRoomId || undefined);
-    this.setData({
-      threeFurniture: applyPreviewLodToFurniture(base, lodSources),
-    });
+    applyLoadedSources();
   },
 
   // 鸟瞰 3D 场景:聚焦单空间时只渲染该空间(与 2D 聚焦同口径),空 id = 全屋
@@ -611,6 +651,13 @@ Page({
         label: room.room_label,
         openingsLocal: this.structureSnapshot
           ? toLocalFurnitureWallOpenings(
+            this.structureSnapshot,
+            room.origin_world_x,
+            room.origin_world_y,
+          )
+          : [],
+        wallsLocal: this.structureSnapshot
+          ? toLocalFurnitureWalls(
             this.structureSnapshot,
             room.origin_world_x,
             room.origin_world_y,
@@ -646,7 +693,11 @@ Page({
     const invalidIds: string[] = [];
     const rooms = this.editRoomsState.map((room) => {
       const sourceRoom = this.layoutData?.rooms.find((item) => item.room_id === room.roomId);
-      for (const violation of validateFurniture(room.items, room.polygonLocal)) {
+      for (const violation of validateFurniture(
+        room.items,
+        room.polygonLocal,
+        room.wallsLocal,
+      )) {
         invalidIds.push(`${room.roomId}-${violation.slotId}`);
       }
       return {
@@ -710,13 +761,14 @@ Page({
       this.layoutEditGeneration += 1;
       this.refreshEditOverlay();
     } else {
-      // 沙发、床和餐桌属于沿墙锚点家具。松手时同时更新中心点与朝向，确保
-      // 后沿真正落在墙线上；茶几、座椅等中心家具仍保持用户自由摆位。
-      if (item.role === "primary" || item.name === "餐桌") {
+      // 沙发、床、柜体及设备等靠墙家具统一吸附。中心点按真实墙厚落到
+      // 墙体内表面，避免后沿压进墙体；餐桌、茶几、座椅等中心家具可自由摆位。
+      if (furnitureRequiresWallAttachment(item)) {
         const snapped = snapFurnitureAgainstWall(
           item,
           room.polygonLocal,
           room.openingsLocal,
+          room.wallsLocal,
         );
         if (snapped) {
           const poseChanged =
@@ -790,6 +842,13 @@ Page({
                 room.origin_world_y,
               )
               : [],
+            wallsLocal: this.structureSnapshot
+              ? toLocalFurnitureWalls(
+                this.structureSnapshot,
+                room.origin_world_x,
+                room.origin_world_y,
+              )
+              : [],
             originX: room.origin_world_x,
             originY: room.origin_world_y,
             polygonLocal: (room.polygon ?? []).map((point) => ({
@@ -826,7 +885,7 @@ Page({
       if (error instanceof ApiError && error.statusCode === 422) {
         wx.showToast({
           icon: "none",
-          title: "家具需摆放在房间内,请调整红框家具",
+          title: "家具越界或进入墙体,请调整红框家具",
           duration: 2200,
         });
         return false;
@@ -937,7 +996,21 @@ Page({
   },
 
   handleSwitchStyle() {
-    wx.navigateBack({ delta: 1 });
+    if (this.navigationPending) {
+      return;
+    }
+    this.navigationPending = true;
+    this.setData({ navigating: true });
+    wx.navigateBack({
+      delta: 1,
+      fail: () => {
+        this.navigationPending = false;
+        this.setData({
+          errorMessage: "风格页面返回失败，请重试",
+          navigating: false,
+        });
+      },
+    });
   },
 
   handleToggleSpacePanel() {
@@ -979,6 +1052,7 @@ Page({
 
     if (
       this.data.loading ||
+      this.navigationPending ||
       this.data.previewLoading ||
       this.data.layoutPresentation !== "final" ||
       this.data.rooms.length === 0
@@ -991,8 +1065,20 @@ Page({
       return;
     }
 
+    this.navigationPending = true;
+    this.setData({ creating: true, errorMessage: "", navigating: true });
+
     // 渲染前兜底:布局有未保存改动(自动保存失败残留)先保存,失败阻断
     if (this.layoutDirty && !(await this.autoSaveLayout())) {
+      if (this.pageAlive) {
+        this.navigationPending = false;
+        this.setData({ creating: false, navigating: false });
+      }
+      return;
+    }
+
+    // 自动保存期间用户可能已经通过系统返回离页，禁止销毁后的页面继续发起路由。
+    if (!this.pageAlive) {
       return;
     }
 
@@ -1004,6 +1090,17 @@ Page({
       : "";
     wx.navigateTo({
       url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(snapshotId)}${roomQuery}`,
+      fail: () => {
+        this.navigationPending = false;
+        if (!this.pageAlive) {
+          return;
+        }
+        this.setData({
+          creating: false,
+          errorMessage: "效果页面打开失败，请重试",
+          navigating: false,
+        });
+      },
     });
   },
 });

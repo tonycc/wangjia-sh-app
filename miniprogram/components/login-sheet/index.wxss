@@ -106,7 +106,7 @@
   border: none;
 }
 
-.login-btn[disabled] {
+.login-btn-disabled {
   opacity: 0.7;
 }
 

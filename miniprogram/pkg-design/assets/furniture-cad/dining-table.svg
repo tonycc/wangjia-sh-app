@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="230" viewBox="0 0 400 230">
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet">
 <title>餐桌 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:5.75;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:3.91;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:3.91;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:3.91;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:3.91;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<g id="dining-chairs"><rect class="detail-fill" x="88" y="2.3" width="72" height="57.5" rx="11.5"/><rect class="detail-fill" x="240" y="2.3" width="72" height="57.5" rx="11.5"/><rect class="detail-fill" x="88" y="170.2" width="72" height="57.5" rx="11.5"/><rect class="detail-fill" x="240" y="170.2" width="72" height="57.5" rx="11.5"/></g><rect class="outline" x="48" y="41.4" width="304" height="147.2" rx="4.6"/><rect class="soft" x="64" y="50.6" width="272" height="128.8" rx="2.3"/>
+<g id="dining-chairs"><rect class="detail-fill" x="88" y="3" width="72" height="75" rx="15"/><rect class="detail-fill" x="240" y="3" width="72" height="75" rx="15"/><rect class="detail-fill" x="88" y="222" width="72" height="75" rx="15"/><rect class="detail-fill" x="240" y="222" width="72" height="75" rx="15"/></g><rect class="outline" x="48" y="54" width="304" height="192" rx="6"/><rect class="soft" x="64" y="66" width="272" height="168" rx="3"/>
 </svg>

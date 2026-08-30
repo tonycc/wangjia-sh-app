@@ -36,7 +36,8 @@
       wx:if="{{item.icon && !iconFailed[item.id]}}"
       class="plan-furniture-icon"
       src="{{item.icon}}"
-      mode="scaleToFill"
+      mode="aspectFit"
+      style="{{item.iconStyleText}}"
       data-fid="{{item.id}}"
       binderror="handleFurnitureIconError"
     ></image>

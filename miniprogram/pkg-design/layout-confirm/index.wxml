@@ -125,7 +125,7 @@
     <view class="layout-toolbar">
       <view class="toolbar-group">
         <view
-          class="toolbar-action"
+          class="toolbar-action {{navigating ? 'toolbar-action-disabled' : ''}}"
           bindtap="handleSwitchStyle"
         >
           <view class="toolbar-icon toolbar-icon-style"></view>
@@ -140,7 +140,7 @@
         </view>
       </view>
       <view
-        class="render-action {{creating || loading || previewLoading || layoutPresentation !== 'final' || rooms.length === 0 ? 'render-action-disabled' : ''}}"
+        class="render-action {{creating || navigating || loading || previewLoading || layoutPresentation !== 'final' || rooms.length === 0 ? 'render-action-disabled' : ''}}"
         data-contract-action="createRenderJob"
         bindtap="handleCreateRenderJob"
       >

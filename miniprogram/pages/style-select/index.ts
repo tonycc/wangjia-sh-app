@@ -58,6 +58,7 @@ Page({
   data: {
     errorMessage: "",
     loading: false,
+    navigating: false,
     plan: null as FloorPlanSearchResult | null,
     planThumbnail: DEFAULT_PLAN_THUMBNAIL,
     quota: null as QuotaSummary | null,
@@ -66,8 +67,26 @@ Page({
     styles: [] as StyleView[],
   },
 
+  navigationPending: false,
+  pageAlive: false,
+
   async onLoad() {
+    this.pageAlive = true;
     await this.loadStyleData();
+  },
+
+  onShow() {
+    this.pageAlive = true;
+    this.navigationPending = false;
+    // navigateTo 成功后本页会保留在页面栈中，返回时才释放导航锁。
+    if (this.data.navigating) {
+      this.setData({ navigating: false });
+    }
+  },
+
+  onUnload() {
+    this.pageAlive = false;
+    this.navigationPending = false;
   },
 
   async onPullDownRefresh() {
@@ -125,6 +144,10 @@ Page({
   },
 
   handleConfirmStyle() {
+    if (this.data.loading || this.navigationPending) {
+      return;
+    }
+
     const plan = this.data.plan;
     const styleTemplateId = this.data.selectedStyleId;
 
@@ -141,6 +164,20 @@ Page({
     }
 
     saveSelectedStyleTemplate(selectedStyle);
-    wx.navigateTo({ url: "/pkg-design/layout-confirm/index" });
+    this.navigationPending = true;
+    this.setData({ errorMessage: "", navigating: true });
+    wx.navigateTo({
+      url: "/pkg-design/layout-confirm/index",
+      fail: () => {
+        this.navigationPending = false;
+        if (!this.pageAlive) {
+          return;
+        }
+        this.setData({
+          errorMessage: "户型布局页面打开失败，请重试",
+          navigating: false,
+        });
+      },
+    });
   },
 });

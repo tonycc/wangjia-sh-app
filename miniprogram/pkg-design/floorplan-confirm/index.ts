@@ -191,6 +191,7 @@ Page({
     errorMessage: "",
     hasEdits: false,
     loading: false,
+    navigating: false,
     openingSegments: [] as PlanOpening[],
     plan: null as FloorPlanSearchResult | null,
     roomNameOptions: ROOM_NAME_OPTIONS,
@@ -210,7 +211,11 @@ Page({
     wallSegments: [] as PlanLine[],
   },
 
+  navigationPending: false,
+  pageAlive: false,
+
   onLoad() {
+    this.pageAlive = true;
     editStateMap.set(this, createEditState());
     const plan = getSelectedPlan();
     if (!plan) {
@@ -223,6 +228,11 @@ Page({
   },
 
   onShow() {
+    this.pageAlive = true;
+    this.navigationPending = false;
+    if (this.data.navigating || this.data.submitting) {
+      this.setData({ navigating: false, submitting: false });
+    }
     if (!this.data.plan || this.data.loading || getEditState(this).sourceSnapshot) {
       return;
     }
@@ -230,6 +240,8 @@ Page({
   },
 
   onUnload() {
+    this.pageAlive = false;
+    this.navigationPending = false;
     editStateMap.delete(this);
   },
 
@@ -669,20 +681,43 @@ Page({
   },
 
   async handleBack() {
+    if (this.navigationPending) {
+      return;
+    }
+    this.navigationPending = true;
     if (
       getEditState(this).operations.length > 0
       && !(await confirmModal("放弃当前调整？", "未提交的墙体调整不会保留。", "放弃调整"))
     ) {
+      this.navigationPending = false;
       return;
     }
+    this.setData({ navigating: true });
+    const handleNavigationFailure = () => {
+      this.navigationPending = false;
+      if (!this.pageAlive) {
+        return;
+      }
+      this.setData({
+        editErrorMessage: "页面返回失败，请重试",
+        navigating: false,
+      });
+    };
     if (getCurrentPages().length > 1) {
-      wx.navigateBack();
+      wx.navigateBack({ fail: handleNavigationFailure });
       return;
     }
-    wx.reLaunch({ url: "/pages/plan-search/index" });
+    wx.reLaunch({
+      url: "/pages/plan-search/index",
+      fail: handleNavigationFailure,
+    });
   },
 
   async handleConfirm() {
+    if (this.data.submitting || this.navigationPending) {
+      return;
+    }
+
     const state = getEditState(this);
     if (!this.data.plan || this.data.rooms.length === 0 || !state.sourceSnapshot) {
       this.setData({ errorMessage: "请先选择户型" });
@@ -695,7 +730,22 @@ Page({
         name: room.name,
         room_id: room.id,
       })));
-      wx.navigateTo({ url: "/pages/style-select/index" });
+      this.navigationPending = true;
+      this.setData({ navigating: true, submitting: true });
+      wx.navigateTo({
+        url: "/pages/style-select/index",
+        fail: () => {
+          this.navigationPending = false;
+          if (!this.pageAlive) {
+            return;
+          }
+          this.setData({
+            editErrorMessage: "风格页面打开失败，请重试",
+            navigating: false,
+            submitting: false,
+          });
+        },
+      });
       return;
     }
 
@@ -708,6 +758,9 @@ Page({
         { operations: state.operations },
         state.submitIdempotencyKey,
       );
+      if (!this.pageAlive) {
+        return;
+      }
       const submittedRooms = toConfirmStructure(response.structure_snapshot).rooms;
       const localById = new Map(localRooms.map((room) => [room.id, room.name]));
       const localMergedNames = localRooms
@@ -724,15 +777,35 @@ Page({
       state.draftSnapshot = cloneSnapshot(response.structure_snapshot);
       state.operations = [];
       state.redoOperations = [];
-      wx.navigateTo({ url: "/pages/style-select/index" });
+      this.navigationPending = true;
+      this.setData({ navigating: true });
+      wx.navigateTo({
+        url: "/pages/style-select/index",
+        fail: () => {
+          this.navigationPending = false;
+          if (!this.pageAlive) {
+            return;
+          }
+          this.setData({
+            editErrorMessage: "风格页面打开失败，请重试",
+            navigating: false,
+            submitting: false,
+          });
+        },
+      });
     } catch (error) {
+      if (!this.pageAlive) {
+        return;
+      }
       const errorCode = getWallEditErrorCode(error);
       this.setData({
         editErrorMessage: SUBMIT_ERROR_MESSAGES[errorCode ?? ""]
           ?? getErrorMessage(error, "墙体调整提交失败，请稍后重试"),
       });
     } finally {
-      this.setData({ submitting: false });
+      if (this.pageAlive && !this.data.navigating) {
+        this.setData({ submitting: false });
+      }
     }
   },
 });

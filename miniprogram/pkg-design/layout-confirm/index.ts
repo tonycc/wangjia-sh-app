@@ -42,6 +42,10 @@ import {
 } from "../lib/floorplan/furniture-edit";
 import {
   applyRoomMaterialProfile,
+  didDisplayAllLayoutFurnitureModels,
+  isCurrentLayoutFurnitureLoad,
+  layoutFurnitureLoadProgressPercent,
+  layoutFurniturePreparationError,
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../lib/floorplan/three-scene";
@@ -403,8 +407,14 @@ Page({
     viewMode: "2d" as "2d" | "3d",
     threeSceneData: null as ThreeSceneData | null,
     threeFurniture: [] as ThreeFurnitureItem[],
+    threeFurnitureLoadKey: 0,
     // 1 表示相对自动适配框的原始倍率；实际正交 zoom 由旋转后包围盒动态求得。
     threeScale: 1,
+    threeFurnitureLoading: false,
+    threeFurnitureProgress: 0,
+    threeFurnitureLoaded: 0,
+    threeFurnitureTotal: 0,
+    threeFurnitureError: "",
     focusRoomId: "",
     previewLoading: false,
     previewError: "",
@@ -427,6 +437,12 @@ Page({
   pendingSave: false,
   layoutPresentationToken: 0,
   previewArtifactGeneration: 0,
+  // preview-artifact 与真实 GLB 是连续两段加载；只有当前批次两段都结束才收起 3D 遮罩。
+  threePreviewArtifactsPending: false,
+  threeFurnitureExpectedTotal: 0,
+  threeFurnitureExpectedLoadKey: 0,
+  threeFurnitureLoadSequence: 0,
+  threeFurniturePreparationError: "",
   furnitureUndoStack: [] as EditRoomState[][],
   furnitureRedoStack: [] as EditRoomState[][],
   furnitureDragSnapshot: null as EditRoomState[] | null,
@@ -464,6 +480,10 @@ Page({
     // 使离页后完成的 preview-artifact 失效，避免异步回写已销毁页面。
     this.layoutPresentationToken += 1;
     this.previewArtifactGeneration += 1;
+    this.threePreviewArtifactsPending = false;
+    this.threeFurnitureExpectedTotal = 0;
+    this.threeFurnitureExpectedLoadKey = 0;
+    this.threeFurniturePreparationError = "";
   },
 
   onShow() {
@@ -589,19 +609,40 @@ Page({
       : layout.rooms
           .filter((room) => !isAcRoomName(room.room_label))
           .map((room) => room.room_id);
+    const baseFurniture = toThreeFurnitureItems(layout, focusRoomId || undefined);
+    let artifactFailures = 0;
+    let artifactsLoaded = 0;
+    const resetLoadKey = this.threeFurnitureLoadSequence + 1;
+    this.threeFurnitureLoadSequence = resetLoadKey;
+    this.threePreviewArtifactsPending = roomIds.length > 0;
+    this.threeFurnitureExpectedTotal = 0;
+    this.threeFurnitureExpectedLoadKey = 0;
+    this.threeFurniturePreparationError = "";
+    this.setData({
+      // 资源准备阶段不向组件传入无 URL 的家具，避免额外产生一次 total=0 的伪加载批次。
+      threeFurniture: [],
+      threeFurnitureError: "",
+      threeFurnitureLoadKey: resetLoadKey,
+      threeFurnitureLoaded: 0,
+      threeFurnitureLoading: roomIds.length > 0,
+      threeFurnitureProgress: roomIds.length > 0
+        ? layoutFurnitureLoadProgressPercent({
+          artifactDone: false,
+          artifactsLoaded: 0,
+          artifactsTotal: roomIds.length,
+          modelsLoaded: 0,
+          modelsTotal: 0,
+        })
+        : 100,
+      threeFurnitureTotal: 0,
+    });
+    if (roomIds.length === 0) {
+      return;
+    }
     const lodSources = new Map<
       string,
       { contentHash: string; offsetDeg: number; url: string }
     >();
-    const applyLoadedSources = () => {
-      if (this.previewArtifactGeneration !== generation) {
-        return;
-      }
-      const base = toThreeFurnitureItems(layout, focusRoomId || undefined);
-      this.setData({
-        threeFurniture: applyPreviewLodToFurniture(base, lodSources),
-      });
-    };
     await forEachPreviewArtifactRoom(
       roomIds,
       async (roomId) => {
@@ -616,7 +657,6 @@ Page({
           for (const [slotId, source] of previewLodSourcesBySlot(artifact)) {
             lodSources.set(slotId, source);
           }
-          applyLoadedSources();
         } catch (error) {
           if (this.previewArtifactGeneration !== generation) {
             return;
@@ -625,13 +665,62 @@ Page({
             `[layout-confirm] preview-artifact 不可用，该房跳过家具模型: ${roomId}`,
             error,
           );
+          artifactFailures += 1;
+        } finally {
+          if (this.previewArtifactGeneration === generation) {
+            artifactsLoaded += 1;
+            this.setData({
+              threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
+                artifactDone: false,
+                artifactsLoaded,
+                artifactsTotal: roomIds.length,
+                modelsLoaded: 0,
+                modelsTotal: 0,
+              }),
+            });
+          }
         }
       },
     );
     if (this.previewArtifactGeneration !== generation) {
       return;
     }
-    applyLoadedSources();
+    // 房间 artifact 只更新进度，不把部分 LOD 提前注入 WebGL。否则某个房间先返回时，
+    // 组件会把这一小批当作完整模型批次揭开，原生 Canvas 又会压住进度卡片。
+    // 所有房间完成后统一生成唯一的最终批次，加载计数和可见内容才具有同一口径。
+    const finalFurniture = applyPreviewLodToFurniture(baseFurniture, lodSources);
+    const expectedTotal = finalFurniture.filter((item) => Boolean(item.modelUrl)).length;
+    const preparationError = layoutFurniturePreparationError({
+      artifactFailures,
+      furnitureTotal: baseFurniture.length,
+      modelTotal: expectedTotal,
+      roomTotal: roomIds.length,
+    });
+    const finalLoadKey = this.threeFurnitureLoadSequence + 1;
+    this.threeFurnitureLoadSequence = finalLoadKey;
+    this.threePreviewArtifactsPending = false;
+    this.threeFurnitureExpectedTotal = expectedTotal;
+    this.threeFurnitureExpectedLoadKey = finalLoadKey;
+    this.threeFurniturePreparationError = preparationError;
+    this.setData({
+      threeFurniture: finalFurniture,
+      threeFurnitureError: expectedTotal === 0 ? preparationError : "",
+      threeFurnitureLoaded: 0,
+      threeFurnitureLoading: expectedTotal > 0,
+      threeFurnitureLoadKey: finalLoadKey,
+      threeFurnitureProgress: expectedTotal === 0
+        ? preparationError
+          ? 19
+          : 100
+        : layoutFurnitureLoadProgressPercent({
+          artifactDone: true,
+          artifactsLoaded: roomIds.length,
+          artifactsTotal: roomIds.length,
+          modelsLoaded: 0,
+          modelsTotal: expectedTotal,
+        }),
+      threeFurnitureTotal: expectedTotal,
+    });
   },
 
   // 鸟瞰 3D 场景:聚焦单空间时只渲染该空间(与 2D 聚焦同口径),空 id = 全屋
@@ -993,6 +1082,96 @@ Page({
 
   handleThreeScaleChange(event: { detail: { scale: number } }) {
     this.setData({ threeScale: event.detail.scale });
+  },
+
+  handleThreeFurnitureProgress(
+    event: WechatMiniprogram.CustomEvent<{
+      loaded: number;
+      failed: number;
+      loadKey: number;
+      percent: number;
+      total: number;
+    }>,
+  ) {
+    const total = Math.max(0, Math.floor(Number(event.detail.total) || 0));
+    const loaded = Math.max(0, Math.min(total, Math.floor(Number(event.detail.loaded) || 0)));
+    const loadKey = Math.max(0, Math.floor(Number(event.detail.loadKey) || 0));
+    if (!isCurrentLayoutFurnitureLoad({
+      artifactsPending: this.threePreviewArtifactsPending,
+      expectedLoadKey: this.threeFurnitureExpectedLoadKey,
+      expectedTotal: this.threeFurnitureExpectedTotal,
+      loadKey,
+      total,
+    })) {
+      return;
+    }
+    this.setData({
+      threeFurnitureLoaded: loaded,
+      // 地板贴图或结构资源到位会触发内部重建；当前批次重新从 0 加载时必须恢复遮罩。
+      threeFurnitureLoading: total > 0,
+      threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
+        artifactDone: true,
+        artifactsLoaded: 1,
+        artifactsTotal: 1,
+        modelsLoaded: loaded,
+        modelsTotal: total,
+      }),
+      threeFurnitureTotal: total,
+    });
+  },
+
+  handleThreeFurnitureSettled(
+    event: WechatMiniprogram.CustomEvent<{
+      failed?: number;
+      loaded?: number;
+      loadKey?: number;
+      total?: number;
+    }>,
+  ) {
+    const total = Math.max(0, Math.floor(Number(event.detail.total) || 0));
+    const loaded = Math.max(0, Math.min(total, Math.floor(Number(event.detail.loaded) || 0)));
+    const failed = Math.max(0, Math.floor(Number(event.detail.failed) || 0));
+    const loadKey = Math.max(0, Math.floor(Number(event.detail.loadKey) || 0));
+    if (!isCurrentLayoutFurnitureLoad({
+      artifactsPending: this.threePreviewArtifactsPending,
+      expectedLoadKey: this.threeFurnitureExpectedLoadKey,
+      expectedTotal: this.threeFurnitureExpectedTotal,
+      loadKey,
+      total,
+    })) {
+      return;
+    }
+    const allDisplayed = didDisplayAllLayoutFurnitureModels({ failed, loaded, total });
+    const errorMessage = this.threeFurniturePreparationError
+      || (allDisplayed
+        ? ""
+        : failed > 0
+          ? `${failed} 个家具模型加载失败，请重新加载`
+          : "家具模型尚未全部显示，请重新加载");
+    this.setData({
+      threeFurnitureError: errorMessage,
+      threeFurnitureLoaded: loaded,
+      threeFurnitureLoading: false,
+      threeFurnitureProgress: allDisplayed && !errorMessage
+        ? 100
+        : layoutFurnitureLoadProgressPercent({
+          artifactDone: true,
+          artifactsLoaded: 1,
+          artifactsTotal: 1,
+          modelsLoaded: loaded,
+          modelsTotal: total,
+        }),
+      threeFurnitureTotal: total,
+    });
+  },
+
+  handleRetryThreeFurniture() {
+    if (this.data.threeFurnitureLoading) {
+      return;
+    }
+    // loadThreePreviewFurniture 会在首个 await 前原子写入“清错 + loading”；不要先单独
+    // 清空错误，否则 show-furniture-loading 会短暂变 false，露出上次失败的半成品 Canvas。
+    void this.loadThreePreviewFurniture(this.data.focusRoomId);
   },
 
   handleSwitchStyle() {

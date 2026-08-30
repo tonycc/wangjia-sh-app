@@ -15,6 +15,11 @@
   background-color: transparent;
 }
 
+/* 布局页顶部同时承载视图切换与画布工具，单独为彩平留出清晰安全区。 */
+.floorplan-stage.theme-decor {
+  margin-top: 108rpx;
+}
+
 /* 0×0 避免 transform 合成层铺出整块白底；子元素 overflow 画出 */
 .floorplan-world {
   position: absolute;
@@ -424,34 +429,29 @@
     0 0 10rpx rgba(255, 255, 255, 0.88);
 }
 
-/* 客餐厅与书房使用参考图中的浅暖灰纸面，不再铺米色颗粒。 */
+/* 客餐厅与书房使用连续暖白纸面，取消颗粒点阵，先读空间轮廓再读家具。 */
 .theme-decor .room-hue-living,
 .theme-decor .room-hue-study,
 .theme-decor .room-hue-default,
 .presentation-draft.theme-decor .room-hue-living,
 .presentation-draft.theme-decor .room-hue-study,
 .presentation-draft.theme-decor .room-hue-default {
-  background:
-    radial-gradient(circle at 18% 28%, rgba(118, 121, 117, 0.075) 0.8rpx, transparent 1.4rpx),
-    radial-gradient(circle at 72% 64%, rgba(255, 255, 255, 0.42) 0.8rpx, transparent 1.5rpx),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(219, 220, 216, 0.08)),
-    #f1f1ef;
-  background-size: 18rpx 18rpx, 24rpx 24rpx, auto, auto;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.38), rgba(221, 218, 211, 0.08)), #f5f3ee;
 }
 
-/* 卧室使用参考图中的浅橡木/暖灰地面，仅保留极细木纹。 */
+/* 卧室使用浅橡木地面，木纹拉开间距并降低对比，避免与家具线稿竞争。 */
 .theme-decor .room-hue-bedroom,
 .presentation-draft.theme-decor .room-hue-bedroom {
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(139, 126, 108, 0.09) 0,
-      rgba(139, 126, 108, 0.09) 1rpx,
+      rgba(139, 126, 108, 0.055) 0,
+      rgba(139, 126, 108, 0.055) 1rpx,
       transparent 1rpx,
-      transparent 22rpx
+      transparent 32rpx
     ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(195, 185, 170, 0.08)),
-    #e4ded5;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(195, 185, 170, 0.06)),
+    #e7e0d6;
 }
 
 /* 厨卫采用低对比浅灰砖，避免粉色、蓝色块破坏参考图的统一性。 */
@@ -462,19 +462,19 @@
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(157, 161, 158, 0.13) 0,
-      rgba(157, 161, 158, 0.13) 1rpx,
+      rgba(157, 161, 158, 0.08) 0,
+      rgba(157, 161, 158, 0.08) 1rpx,
       transparent 1rpx,
-      transparent 34rpx
+      transparent 42rpx
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(157, 161, 158, 0.13) 0,
-      rgba(157, 161, 158, 0.13) 1rpx,
+      rgba(157, 161, 158, 0.08) 0,
+      rgba(157, 161, 158, 0.08) 1rpx,
       transparent 1rpx,
-      transparent 34rpx
+      transparent 42rpx
     ),
-    #f1f2f0;
+    #f3f3f0;
 }
 
 .theme-decor .room-hue-balcony,
@@ -482,19 +482,19 @@
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(151, 157, 154, 0.14) 0,
-      rgba(151, 157, 154, 0.14) 1rpx,
+      rgba(151, 157, 154, 0.08) 0,
+      rgba(151, 157, 154, 0.08) 1rpx,
       transparent 1rpx,
-      transparent 32rpx
+      transparent 42rpx
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(151, 157, 154, 0.14) 0,
-      rgba(151, 157, 154, 0.14) 1rpx,
+      rgba(151, 157, 154, 0.08) 0,
+      rgba(151, 157, 154, 0.08) 1rpx,
       transparent 1rpx,
-      transparent 32rpx
+      transparent 42rpx
     ),
-    #eef1ef;
+    #f0f2ef;
 }
 
 .presentation-final.decor-style-warm-wood .room-hue-bedroom,
@@ -517,9 +517,16 @@
   filter: none;
 }
 
-/* 墙体与门窗改为参考图的中性灰；浅地面上仍保持足够结构对比。 */
-.theme-decor .wall-line,
-.theme-decor .wall-line-interior,
+/* 墙体建立三级灰阶：外墙稳定轮廓，内墙稍退后，家具成为第二视觉层。 */
+.theme-decor .wall-line {
+  background: #747673;
+  box-shadow: none;
+}
+
+.theme-decor .wall-line-interior {
+  background: #828481;
+}
+
 .theme-decor .wall-line-exterior,
 .theme-decor .wall-line-bearing {
   background: #666866;
@@ -542,12 +549,12 @@
 
 .theme-decor .door-leaf {
   width: 3rpx;
-  background: #a4a7a4;
+  background: #aaaca9;
 }
 
 .theme-decor .door-arc {
-  border-right: 2.5rpx solid #a4a7a4;
-  border-bottom: 2.5rpx solid #a4a7a4;
+  border-right: 2.5rpx solid #aaaca9;
+  border-bottom: 2.5rpx solid #aaaca9;
 }
 
 .theme-decor .opening-type-window,

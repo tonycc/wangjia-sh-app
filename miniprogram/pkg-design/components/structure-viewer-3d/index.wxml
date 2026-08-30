@@ -3,6 +3,7 @@
     id="structure-webgl"
     class="structure-webgl"
     type="webgl"
+    hidden="{{showFurnitureLoading}}"
     disable-scroll="true"
     bindtouchstart="handleViewportTouchStart"
     catchtouchmove="handleViewportTouchMove"
@@ -20,5 +21,43 @@
       src="{{coverSrc}}"
       style="width: {{coverWidthPx}}px; height: {{coverHeightPx}}px;"
     ></cover-image>
+  </cover-view>
+  <!-- WebGL 原生层可能压过 cover-view；加载期间隐藏 Canvas 但保留节点和离屏缓冲。 -->
+  <cover-view
+    wx:if="{{showFurnitureLoading}}"
+    class="structure-furniture-loading {{furnitureLoadingError ? 'structure-furniture-loading-error' : ''}}"
+    style="width: {{coverWidthPx}}px; height: {{coverHeightPx}}px;"
+    aria-live="polite"
+    catchtouchmove="handleFurnitureLoadingTouch"
+  >
+    <cover-view class="structure-furniture-loading-card">
+      <cover-view class="structure-furniture-loading-title">
+        {{furnitureLoadingError ? '家具模型未加载完成' : '正在加载家具模型'}}
+      </cover-view>
+      <cover-view class="structure-furniture-loading-track">
+        <cover-view
+          class="structure-furniture-loading-fill"
+          style="width: {{furnitureLoadingProgress}}%;"
+        ></cover-view>
+      </cover-view>
+      <cover-view
+        wx:if="{{!furnitureLoadingError}}"
+        class="structure-furniture-loading-caption"
+      >
+        <block wx:if="{{furnitureLoadingTotal > 0}}">
+          已显示 {{furnitureLoadingLoaded}}/{{furnitureLoadingTotal}} · {{furnitureLoadingProgress}}%
+        </block>
+        <block wx:else>正在准备模型资源 · {{furnitureLoadingProgress}}%</block>
+      </cover-view>
+      <cover-view
+        wx:else
+        class="structure-furniture-loading-caption structure-furniture-loading-caption-error"
+      >{{furnitureLoadingError}}</cover-view>
+      <cover-view
+        wx:if="{{furnitureLoadingError}}"
+        class="structure-furniture-retry"
+        catchtap="handleFurnitureRetry"
+      >重新加载</cover-view>
+    </cover-view>
   </cover-view>
 </view>

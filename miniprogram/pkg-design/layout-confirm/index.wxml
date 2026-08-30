@@ -57,8 +57,17 @@
           overview-preset="dollhouse"
           scene-data="{{threeSceneData}}"
           furniture="{{threeFurniture}}"
+          furniture-load-key="{{threeFurnitureLoadKey}}"
+          show-furniture-loading="{{threeFurnitureLoading || threeFurnitureError !== ''}}"
+          furniture-loading-error="{{threeFurnitureError}}"
+          furniture-loading-progress="{{threeFurnitureProgress}}"
+          furniture-loading-loaded="{{threeFurnitureLoaded}}"
+          furniture-loading-total="{{threeFurnitureTotal}}"
           scale="{{threeScale}}"
           bind:scalechange="handleThreeScaleChange"
+          bind:furnitureprogress="handleThreeFurnitureProgress"
+          bind:furnituresettled="handleThreeFurnitureSettled"
+          bind:furnitureretry="handleRetryThreeFurniture"
         />
       </view>
       <view wx:if="{{previewLoading || layoutPresentation === 'draft'}}" class="layout-stage-mask">

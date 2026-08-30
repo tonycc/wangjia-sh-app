@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   furnitureFitScale,
   furnitureModelYawDeg,
+  hasRenderableFurnitureMesh,
   visibleFurnitureBounds,
 } from "../miniprogram/pkg-design/lib/gltf/furniture-models";
 import type { ThreeNamespace, ThreeObject } from "threejs-miniprogram";
@@ -168,5 +169,14 @@ describe("visibleFurnitureBounds", () => {
     expect(size.x).toBe(2);
     expect(size.y).toBe(1);
     expect(size.z).toBe(1);
+    expect(hasRenderableFurnitureMesh(THREE, root as unknown as ThreeObject)).toBe(true);
+
+    const emptyRoot = node(
+      { min: [0, 0, 0], max: [0, 0, 0] },
+      { children: [hiddenHelper, transparentHelper] },
+    );
+    hiddenHelper.parent = emptyRoot;
+    transparentHelper.parent = emptyRoot;
+    expect(hasRenderableFurnitureMesh(THREE, emptyRoot as unknown as ThreeObject)).toBe(false);
   });
 });

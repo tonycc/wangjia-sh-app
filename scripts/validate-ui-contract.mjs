@@ -548,6 +548,9 @@ const floorplanConfirmMarkup = readText("miniprogram/pkg-design/floorplan-confir
 const floorplanConfirmScript = readText("miniprogram/pkg-design/floorplan-confirm/index.ts");
 const floorplanConfirmStyle = readText("miniprogram/pkg-design/floorplan-confirm/index.wxss");
 const floorplanConfirmConfig = readText("miniprogram/pkg-design/floorplan-confirm/index.json");
+const layoutConfirmPageMarkup = readText("miniprogram/pkg-design/layout-confirm/index.wxml");
+const layoutConfirmPageScript = readText("miniprogram/pkg-design/layout-confirm/index.ts");
+const layoutConfirmStyle = readText("miniprogram/pkg-design/layout-confirm/index.wxss");
 const planViewer2dScript = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.ts");
 const planViewer2dMarkup = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxml");
 const planViewer2dStyle = readText("miniprogram/pkg-design/components/plan-viewer-2d/index.wxss");
@@ -576,7 +579,7 @@ if (!/class="plan-furniture-icon"[\s\S]{0,180}mode="aspectFit"/.test(planViewer2
 if (!planViewer2dMarkup.includes('style="{{item.iconStyleText}}"')) {
   failures.push("2D 家具 CAD 符号必须使用真实占地内的等比定位样式");
 }
-for (const snippet of ["#f1f1ef", "#e4ded5", "#666866", "#a4a7a4"]) {
+for (const snippet of ["#f5f3ee", "#e7e0d6", "#666866", "#aaaca9"]) {
   if (!planViewer2dStyle.includes(snippet)) {
     failures.push(`2D CAD 彩平缺少参考图中性配色: ${snippet}`);
   }
@@ -586,6 +589,109 @@ if (planViewer2dStyle.includes("#c6b7a9")) {
 }
 if (!/<block wx:if="\{\{theme !== 'decor'\}\}">[\s\S]{0,260}room-float-label/.test(planViewer2dMarkup)) {
   failures.push("彩平布局必须隐藏空间名称与面积，户型确认蓝图仍保留完整标注");
+}
+for (const snippet of ["#f5f3ee", ".canvas-tools {", "flex-direction: row"]) {
+  if (!layoutConfirmStyle.includes(snippet)) {
+    failures.push(`户型布局页缺少暖白无网格画布或横向工具组契约: ${snippet}`);
+  }
+}
+if (layoutConfirmStyle.includes("background-size: 36rpx 36rpx")) {
+  failures.push("户型布局页不得回退到高对比方格纸背景");
+}
+for (const snippet of [
+  'bind:furnitureprogress="handleThreeFurnitureProgress"',
+  'bind:furnituresettled="handleThreeFurnitureSettled"',
+  'furniture-load-key="{{threeFurnitureLoadKey}}"',
+  'show-furniture-loading="{{threeFurnitureLoading || threeFurnitureError !== \'\'}}"',
+  'furniture-loading-progress="{{threeFurnitureProgress}}"',
+  'furniture-loading-error="{{threeFurnitureError}}"',
+  'bind:furnitureretry="handleRetryThreeFurniture"',
+]) {
+  if (!layoutConfirmPageMarkup.includes(snippet)) {
+    failures.push(`户型布局 3D 视角缺少家具模型加载进度 UI: ${snippet}`);
+  }
+}
+if (layoutConfirmPageMarkup.includes('class="three-model-loading')) {
+  failures.push("户型布局页不得用普通 view 覆盖原生 WebGL Canvas，加载遮罩必须下沉到组件 cover-view");
+}
+for (const snippet of [
+  '<cover-view',
+  'wx:if="{{showFurnitureLoading}}"',
+  'hidden="{{showFurnitureLoading}}"',
+  "structure-furniture-loading",
+  "正在加载家具模型",
+  "家具模型未加载完成",
+  'catchtap="handleFurnitureRetry"',
+]) {
+  if (!structureViewer3dMarkup.includes(snippet)) {
+    failures.push(`3D 户型组件缺少 Canvas 原生层加载遮罩: ${snippet}`);
+  }
+}
+for (const snippet of [
+  ".structure-furniture-loading",
+  "position: absolute",
+  "z-index: 8",
+]) {
+  if (!structureViewer3dStyle.includes(snippet)) {
+    failures.push(`3D 户型组件缺少 cover-view 加载遮罩样式: ${snippet}`);
+  }
+}
+for (const snippet of [
+  "layoutFurnitureLoadProgressPercent",
+  "isCurrentLayoutFurnitureLoad",
+  "threePreviewArtifactsPending",
+  "threeFurnitureExpectedLoadKey",
+  "threeFurnitureLoading: total > 0",
+  "didDisplayAllLayoutFurnitureModels",
+  "layoutFurniturePreparationError",
+  "threeFurniturePreparationError",
+  "handleThreeFurnitureProgress",
+  "handleThreeFurnitureSettled",
+  "handleRetryThreeFurniture",
+]) {
+  if (!layoutConfirmPageScript.includes(snippet)) {
+    failures.push(`户型布局页缺少家具模型加载进度状态协调: ${snippet}`);
+  }
+}
+if (!structureViewer3dScript.includes(
+  'triggerEvent("furnituresettled", { failed, loaded, loadKey, total })',
+)) {
+  failures.push("3D 户型组件 settled 事件必须携带成功数、失败数、加载批次与总数");
+}
+for (const snippet of [
+  "commitFurniturePaintedFrame",
+  'select(".structure-stage")',
+  "renderer.getContext?.()",
+  "context.finish()",
+]) {
+  if (!structureViewer3dScript.includes(snippet)) {
+    failures.push(`3D 户型组件必须在隐藏 Canvas 中完成 GPU 首帧后再发送 settled: ${snippet}`);
+  }
+}
+if (structureViewer3dScript.includes("waitFurniturePaintedFrame")) {
+  failures.push("3D 家具完成事件不得继续依赖可能停顿的嵌套 Canvas requestAnimationFrame");
+}
+if (layoutConfirmPageScript.includes("applyLoadedSources")) {
+  failures.push("户型布局页不得把房间级部分 LOD 提前注入 WebGL，必须等待整屋 artifact 汇总");
+}
+if (!/threeFurniture:\s*\[\],[\s\S]{0,160}threeFurnitureLoadKey:\s*resetLoadKey/.test(
+  layoutConfirmPageScript,
+)) {
+  failures.push("户型布局页准备 artifact 时必须清空家具并失效旧批次，避免 total=0 伪加载事件");
+}
+if (/handleRetryThreeFurniture\(\)[\s\S]{0,180}setData\(\{ threeFurnitureError: "" \}\)/.test(
+  layoutConfirmPageScript,
+)) {
+  failures.push("3D 家具重试不得先单独清空错误，避免加载遮罩瞬间关闭并露出半成品 Canvas");
+}
+for (const snippet of [
+  "furnitureRevealForPaint",
+  "runtime.modelGroup.visible = !concealModel",
+  "Boolean(this.properties.showFurnitureLoading)",
+]) {
+  if (!structureViewer3dScript.includes(snippet)) {
+    failures.push(`3D 户型组件必须在加载期间从 WebGL 渲染层隐藏根场景: ${snippet}`);
+  }
 }
 for (const [file, source] of [
   ["furniture-icons.ts", furnitureIconMap],

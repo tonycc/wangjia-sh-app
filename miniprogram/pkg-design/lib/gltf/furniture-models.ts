@@ -153,6 +153,33 @@ export function visibleFurnitureBounds(
     : new THREE.Box3().setFromObject(modelGroup);
 }
 
+/** 模型至少包含一个有面积、可见且材质不透明为 0 的网格，才允许计为已显示。 */
+export function hasRenderableFurnitureMesh(
+  THREE: ThreeNamespace,
+  modelGroup: ThreeObject,
+): boolean {
+  modelGroup.updateMatrixWorld(true);
+  let renderable = false;
+  modelGroup.traverse((node) => {
+    if (
+      renderable
+      || node.isMesh !== true
+      || !node.geometry
+      || !objectTreeVisible(node)
+      || !hasVisibleMaterial(node)
+    ) {
+      return;
+    }
+    const size = meshOnlyBounds(THREE, node).getSize(new THREE.Vector3());
+    const positiveDimensions = [size.x, size.y, size.z]
+      .filter((value) => Number.isFinite(value) && value > 0)
+      .length;
+    // 平面网格也能正常显示，因此两轴有尺寸即可；空组/点/线不能冒充家具模型。
+    renderable = positiveDimensions >= 2;
+  });
+  return renderable;
+}
+
 // 摆位:贴合布局 footprint 后按 orientation 放置。
 // 顺序：default_orientation → canonical 等比缩放 → 贴地居中 → 布局 yaw。
 export function placeFurnitureModel(

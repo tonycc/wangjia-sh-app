@@ -40,6 +40,7 @@ import {
   toThreePoint,
 } from "../../lib/floorplan/three-scene";
 import {
+  hasRenderableFurnitureMesh,
   placeFurnitureModel,
   splitFurnitureByModel,
 } from "../../lib/gltf/furniture-models";
@@ -98,7 +99,9 @@ type StructureViewerState = {
   interiorYawDeg: number;
   // 家具模型异步加载的代际:每次重建 +1;旧代的加载回来时丢弃(房间已切),避免脏加。
   furnitureGen: number;
-    // 当代家具模型加载全部 settle 的 Promise;缩略图截图前等待,避免截到空场景
+  // 全部家具已经加入场景后，允许先绘制完整模型，再通知页面收起加载遮罩。
+  furnitureRevealForPaint: boolean;
+  // 当代家具模型加载全部 settle 的 Promise;缩略图截图前等待,避免截到空场景
   furnitureSettled: Promise<void> | null;
   // sceneData/furniture 变化后置脏；下次激活或立即（激活中）重建模型组，renderer 与场景复用。
   modelDirty: boolean;
@@ -120,6 +123,7 @@ function getState(component: object): StructureViewerState {
       canvasInitRetries: 0,
       gesture: null,
       furnitureGen: 0,
+      furnitureRevealForPaint: false,
       furnitureSettled: null,
       interiorGestureFovDeg: null,
       interiorPitchBase: 0,
@@ -196,6 +200,32 @@ Component({
       type: null,
       value: null as ThreeFurnitureItem[] | null,
     },
+    // 页面传入的加载批次标识；随 progress/settled 原样回传，用于丢弃旧批次事件。
+    furnitureLoadKey: {
+      type: Number,
+      value: 0,
+    },
+    // 部分微信运行时仍会把 WebGL 像素合成到 cover-view 之上；加载时还会在渲染层隐藏场景组。
+    showFurnitureLoading: {
+      type: Boolean,
+      value: false,
+    },
+    furnitureLoadingError: {
+      type: String,
+      value: "",
+    },
+    furnitureLoadingProgress: {
+      type: Number,
+      value: 0,
+    },
+    furnitureLoadingLoaded: {
+      type: Number,
+      value: 0,
+    },
+    furnitureLoadingTotal: {
+      type: Number,
+      value: 0,
+    },
     // type: null 表示不限类型；sceneData 可能为 null（结构未加载/加载失败）。
     sceneData: {
       type: null,
@@ -224,6 +254,10 @@ Component({
   observers: {
     active(next: boolean) {
       if (next) {
+        if (this.properties.showFurnitureLoading) {
+          getState(this).furnitureRevealForPaint = false;
+          wx.nextTick(() => this.measureCoverSize());
+        }
         this.renderThreeStructure();
       }
     },
@@ -232,7 +266,7 @@ Component({
       this.renderFrame();
     },
 
-    furniture() {
+    "furniture, furnitureLoadKey"() {
       getState(this).modelDirty = true;
 
       if (this.properties.active) {
@@ -274,6 +308,18 @@ Component({
       if (next) {
         this.measureCoverSize();
       }
+    },
+
+    "showFurnitureLoading, furnitureLoadingError"(
+      showFurnitureLoading: boolean,
+    ) {
+      // 每轮加载和失败重试都先重新封住场景。成功批次只有在全部模型进入场景后，
+      // 才会在隐藏 Canvas 中提交完整帧，再由 settled 事件原子揭开。
+      getState(this).furnitureRevealForPaint = false;
+      if (showFurnitureLoading) {
+        wx.nextTick(() => this.measureCoverSize());
+      }
+      this.renderFrame();
     },
   },
 
@@ -382,6 +428,14 @@ Component({
       }
     },
 
+    handleFurnitureLoadingTouch(): void {
+      // cover-view 捕获触摸，加载期间不把旋转/缩放手势透传给 WebGL Canvas。
+    },
+
+    handleFurnitureRetry(): void {
+      this.triggerEvent("furnitureretry");
+    },
+
     updateThreeRotation(rotationX: number, rotationY: number) {
       const state = getState(this);
       state.rotationX = normalizeCanvasRotation(rotationX);
@@ -468,12 +522,12 @@ Component({
     },
 
     // 画布尺寸适配:按元素当前布局尺寸重建画布缓冲与正交相机。
-    // 原生画布只能运行时量取,首次激活时布局可能未稳定(量到小尺寸并被
-    // renderer.setSize 内联样式锁死),所以每次激活都重新适配一次
+    // 加载期间 Canvas 使用 hidden 隔离原生层，尺寸必须从始终可见的舞台读取；
+    // 否则 hidden Canvas 会量到 0，最终模型批次永远无法完成离屏绘制。
     fitCanvasSize(runtime: ThreeRuntime): void {
       this.createSelectorQuery()
-        .select("#structure-webgl")
-        .fields({ node: true, size: true })
+        .select(".structure-stage")
+        .boundingClientRect()
         .exec((results) => {
           const result = results[0] as { height?: number; width?: number } | undefined;
           const state = getState(this);
@@ -553,12 +607,17 @@ Component({
 
         this.createSelectorQuery()
           .select("#structure-webgl")
-          .fields({ node: true, size: true })
+          .fields({ node: true })
+          .select(".structure-stage")
+          .boundingClientRect()
           .exec((results) => {
-            const result = results[0] as
-              | { height?: number; node?: { height: number; width: number }; width?: number }
+            const canvasResult = results[0] as
+              | { node?: { height: number; width: number } }
               | undefined;
-            const canvas = result?.node;
+            const stageRect = results[1] as
+              | { height?: number; width?: number }
+              | undefined;
+            const canvas = canvasResult?.node;
 
             if (!canvas || state.runtime) {
               return;
@@ -567,8 +626,8 @@ Component({
             // 布局未稳定时可能量到 0/极小尺寸(flex 高度链未解算完):
             // 不建 1px 画布,延迟重试;setSize 的 updateStyle 会把内联样式锁成小尺寸,
             // 一旦写上元素就永远量不回来,所以这里必须先拿到可信尺寸
-            const measuredWidth = Math.round(result?.width ?? 0);
-            const measuredHeight = Math.round(result?.height ?? 0);
+            const measuredWidth = Math.round(stageRect?.width ?? 0);
+            const measuredHeight = Math.round(stageRect?.height ?? 0);
 
             if (measuredWidth < CANVAS_MIN_MEASURED_PX || measuredHeight < CANVAS_MIN_MEASURED_PX) {
               if (state.canvasInitRetries < 10) {
@@ -697,6 +756,11 @@ Component({
       }
       this.disposeModelResources();
       state.furnitureGen += 1; // 作废上一次未回来的家具模型异步加载
+      if (this.properties.showFurnitureLoading) {
+        // 同一个加载遮罩可跨 preview-artifact 与 GLB 两个批次保持显示；重建场景时
+        // 必须主动撤销上一批最后一帧的放行，避免新场景尚未装完就被画出来。
+        state.furnitureRevealForPaint = false;
+      }
       state.furnitureSettled = null; // 重建期间截图不等待上一代家具
 
       const sceneData = this.properties.sceneData as ThreeSceneData | null;
@@ -720,6 +784,7 @@ Component({
             sceneData,
             root,
             state.furnitureGen,
+            Number(this.properties.furnitureLoadKey) || 0,
           );
         } else {
           state.furnitureSettled = null;
@@ -733,33 +798,39 @@ Component({
     },
 
     // 逐件异步加载真实家具模型:到位后 fit-to-footprint 摆位、加进当前模型组、补一帧。
-    // 单件失败仅记日志并跳过；房间已切(gen 变化)则丢弃。
+    // 单件失败回报失败数并跳过；房间已切(gen 变化)则丢弃。
     // 返回全部加载 settle 的 Promise(缩略图截图前等待用)。
     loadFurnitureModels(
       mapped: ReturnType<typeof splitFurnitureByModel>["mapped"],
       sceneData: ThreeSceneData,
       root: ThreeObject,
       gen: number,
+      loadKey: number,
     ): Promise<void> {
       const runtime = getState(this).runtime;
       if (!runtime) {
-        this.emitFurnitureSettled();
+        this.emitFurnitureSettled(0, mapped.length, mapped.length, loadKey);
         return Promise.resolve();
       }
       const total = mapped.length;
-      this.emitFurnitureProgress(0, total);
-      const finish = (): void => {
+      let failed = 0;
+      let loaded = 0;
+      this.emitFurnitureProgress(loaded, failed, total, loadKey);
+      const finish = (): Promise<void> => {
         const state = getState(this);
         if (!state.runtime || state.furnitureGen !== gen) {
-          return;
+          return Promise.resolve();
         }
-        this.emitFurnitureSettled();
+        const revealModels = total > 0 && failed === 0 && loaded === total;
+        if (!this.commitFurniturePaintedFrame(runtime, gen, revealModels)) {
+          return Promise.resolve();
+        }
+        this.emitFurnitureSettled(loaded, failed, total, loadKey);
+        return Promise.resolve();
       };
       if (total === 0) {
-        finish();
-        return Promise.resolve();
+        return finish();
       }
-      let loaded = 0;
       const pending = mapped.map(({ def, item }) =>
         runtime.furnitureCache
           .loadClone(def.url, def.cacheKey)
@@ -768,32 +839,89 @@ Component({
             if (!state.runtime || state.furnitureGen !== gen) {
               return; // 房间已切,丢弃这次加载
             }
-            root.add(placeFurnitureModel(state.runtime.three, model, item, sceneData, def.offsetDeg));
+            if (!hasRenderableFurnitureMesh(state.runtime.three, model)) {
+              throw new Error("模型没有可渲染网格");
+            }
+            root.add(
+              placeFurnitureModel(state.runtime.three, model, item, sceneData, def.offsetDeg),
+            );
             this.renderFrame();
+            loaded += 1;
+            this.emitFurnitureProgress(loaded, failed, total, loadKey);
           })
           .catch((error: unknown) => {
-            console.warn(`[structure-viewer-3d] 家具模型加载失败,跳过: ${def.label}`, error);
-          })
-          .then(() => {
             if (getState(this).furnitureGen !== gen) {
               return;
             }
-            loaded += 1;
-            this.emitFurnitureProgress(loaded, total);
+            failed += 1;
+            this.emitFurnitureProgress(loaded, failed, total, loadKey);
+            console.warn(`[structure-viewer-3d] 家具模型加载失败,跳过: ${def.label}`, error);
           }),
       );
-      return Promise.all(pending).then(() => {
-        finish();
+      return Promise.all(pending).then(() => finish());
+    },
+
+    // Canvas 在加载期通过 hidden 与原生合成层隔离。最后一件模型加入后先把完整场景
+    // 绘入其保留缓冲，并用 WebGL finish 等待 GPU 提交；随后 settled 让页面在同一批次
+    // 揭开 Canvas。这里不能再依赖嵌套 requestAnimationFrame，开发者工具可能暂停第二帧。
+    commitFurniturePaintedFrame(
+      runtime: ThreeRuntime,
+      gen: number,
+      revealModels: boolean,
+    ): boolean {
+      const state = getState(this);
+      if (state.runtime !== runtime || state.furnitureGen !== gen) {
+        return false;
+      }
+      state.furnitureRevealForPaint = revealModels;
+      this.renderFrame();
+      if (!revealModels) {
+        return true;
+      }
+      const renderer = runtime.renderer as ThreeRenderer & {
+        getContext?: () => {
+          finish?: () => void;
+          flush?: () => void;
+        };
+      };
+      try {
+        const context = renderer.getContext?.();
+        if (typeof context?.finish === "function") {
+          context.finish();
+        } else {
+          context?.flush?.();
+        }
+      } catch (error) {
+        // 极少数运行时不暴露 finish；完整场景已同步提交，仍允许按正常事件链揭开。
+        console.warn("[structure-viewer-3d] 无法等待 GPU 完成家具首帧", error);
+      }
+      return true;
+    },
+
+    emitFurnitureProgress(
+      loaded: number,
+      failed: number,
+      total: number,
+      loadKey: number,
+    ): void {
+      const percent = total <= 0 ? 100 : Math.round((loaded / total) * 100);
+      this.triggerEvent("furnitureprogress", {
+        completed: loaded + failed,
+        failed,
+        loaded,
+        loadKey,
+        percent,
+        total,
       });
     },
 
-    emitFurnitureProgress(loaded: number, total: number): void {
-      const percent = total <= 0 ? 100 : Math.round((loaded / total) * 100);
-      this.triggerEvent("furnitureprogress", { loaded, percent, total });
-    },
-
-    emitFurnitureSettled(): void {
-      this.triggerEvent("furnituresettled");
+    emitFurnitureSettled(
+      loaded: number,
+      failed: number,
+      total: number,
+      loadKey: number,
+    ): void {
+      this.triggerEvent("furnituresettled", { failed, loaded, loadKey, total });
     },
 
     // 等待当代真实家具模型加载完成(带超时兜底):机位缩略图截图前调用。
@@ -854,6 +982,15 @@ Component({
 
       if (!runtime) {
         return;
+      }
+
+      if (runtime.modelGroup) {
+        // 不能依赖 z-index、cover-view 或 Canvas opacity：部分微信 WebGL 合成路径会
+        // 无视这些层级，把房屋像素压在加载卡片上。加载期间让根场景不参与绘制，
+        // renderer 的透明清屏才能保证卡片完整可见。
+        const concealModel = Boolean(this.properties.showFurnitureLoading)
+          && !state.furnitureRevealForPaint;
+        runtime.modelGroup.visible = !concealModel;
       }
 
       const sceneData = this.properties.sceneData as ThreeSceneData | null;

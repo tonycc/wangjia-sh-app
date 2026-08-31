@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyRoomMaterialProfile,
-  didDisplayAllLayoutFurnitureModels,
+  didSettleAllLayoutFurnitureModels,
   isCurrentLayoutFurnitureLoad,
+  layoutPartialWarning,
   layoutFurnitureLoadProgressPercent,
-  layoutFurniturePreparationError,
   toLayoutDecorStyle,
 } from "../miniprogram/pkg-design/lib/floorplan/layout-preview";
 import type { ConfirmRoom } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
@@ -114,30 +114,23 @@ describe("colored plan material profile", () => {
     })).toBe(true);
   });
 
-  it("只有全部模型成功显示时才允许关闭遮罩", () => {
-    expect(didDisplayAllLayoutFurnitureModels({ failed: 0, loaded: 4, total: 4 })).toBe(true);
-    expect(didDisplayAllLayoutFurnitureModels({ failed: 1, loaded: 3, total: 4 })).toBe(false);
-    expect(didDisplayAllLayoutFurnitureModels({ failed: 0, loaded: 3, total: 4 })).toBe(false);
+  it("全部候选模型完成尝试后关闭遮罩，失败项不阻断成功模型", () => {
+    expect(didSettleAllLayoutFurnitureModels({ failed: 0, loaded: 4, total: 4 })).toBe(true);
+    expect(didSettleAllLayoutFurnitureModels({ failed: 1, loaded: 3, total: 4 })).toBe(true);
+    expect(didSettleAllLayoutFurnitureModels({ failed: 4, loaded: 0, total: 4 })).toBe(true);
+    expect(didSettleAllLayoutFurnitureModels({ failed: 0, loaded: 3, total: 4 })).toBe(false);
   });
 
-  it("家具资源请求失败或没有可用模型时保留错误遮罩", () => {
-    expect(layoutFurniturePreparationError({
-      artifactFailures: 2,
-      furnitureTotal: 6,
-      modelTotal: 0,
-      roomTotal: 2,
-    })).toBe("家具模型资源获取失败，请重新加载");
-    expect(layoutFurniturePreparationError({
-      artifactFailures: 0,
-      furnitureTotal: 6,
-      modelTotal: 0,
-      roomTotal: 2,
-    })).toBe("当前方案没有返回可用的家具模型，请重新加载");
-    expect(layoutFurniturePreparationError({
-      artifactFailures: 0,
-      furnitureTotal: 0,
-      modelTotal: 0,
-      roomTotal: 2,
-    })).toBe("");
+  it("部分空间无解时生成非阻断提示", () => {
+    expect(layoutPartialWarning(undefined)).toBe("");
+    expect(layoutPartialWarning([])).toBe("");
+    expect(layoutPartialWarning([
+      { room_id: "301", room_label: "次卧" },
+    ])).toBe("次卧暂未生成家具布局，其他空间可继续使用");
+    expect(layoutPartialWarning([
+      { room_id: "301", room_label: "次卧" },
+      { room_id: "355", room_label: "次卧" },
+      { room_id: "594", room_label: "厨房" },
+    ])).toBe("次卧、厨房等3个空间暂未生成家具布局，其他空间可继续使用");
   });
 });

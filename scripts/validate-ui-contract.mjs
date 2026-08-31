@@ -565,6 +565,14 @@ const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/th
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
+for (const snippet of ["layoutPartialWarning", "previewWarning"]) {
+  if (!layoutConfirmPageScript.includes(snippet)) {
+    failures.push(`户型布局页缺少部分成功提示逻辑: ${snippet}`);
+  }
+}
+if (!layoutConfirmPageMarkup.includes("layout-stage-warning")) {
+  failures.push("户型布局页必须非阻断展示未生成布局的空间");
+}
 for (const snippet of ["navigationPending", "pageAlive", "fail: () =>"]) {
   if (!floorplanConfirmScript.includes(snippet)) {
     failures.push(`确认户型页缺少路由竞态保护: ${snippet}`);
@@ -602,10 +610,8 @@ for (const snippet of [
   'bind:furnitureprogress="handleThreeFurnitureProgress"',
   'bind:furnituresettled="handleThreeFurnitureSettled"',
   'furniture-load-key="{{threeFurnitureLoadKey}}"',
-  'show-furniture-loading="{{threeFurnitureLoading || threeFurnitureError !== \'\'}}"',
+  'show-furniture-loading="{{threeFurnitureLoading}}"',
   'furniture-loading-progress="{{threeFurnitureProgress}}"',
-  'furniture-loading-error="{{threeFurnitureError}}"',
-  'bind:furnitureretry="handleRetryThreeFurniture"',
 ]) {
   if (!layoutConfirmPageMarkup.includes(snippet)) {
     failures.push(`户型布局 3D 视角缺少家具模型加载进度 UI: ${snippet}`);
@@ -642,12 +648,9 @@ for (const snippet of [
   "threePreviewArtifactsPending",
   "threeFurnitureExpectedLoadKey",
   "threeFurnitureLoading: total > 0",
-  "didDisplayAllLayoutFurnitureModels",
-  "layoutFurniturePreparationError",
-  "threeFurniturePreparationError",
+  "didSettleAllLayoutFurnitureModels",
   "handleThreeFurnitureProgress",
   "handleThreeFurnitureSettled",
-  "handleRetryThreeFurniture",
 ]) {
   if (!layoutConfirmPageScript.includes(snippet)) {
     failures.push(`户型布局页缺少家具模型加载进度状态协调: ${snippet}`);
@@ -679,10 +682,17 @@ if (!/threeFurniture:\s*\[\],[\s\S]{0,160}threeFurnitureLoadKey:\s*resetLoadKey/
 )) {
   failures.push("户型布局页准备 artifact 时必须清空家具并失效旧批次，避免 total=0 伪加载事件");
 }
-if (/handleRetryThreeFurniture\(\)[\s\S]{0,180}setData\(\{ threeFurnitureError: "" \}\)/.test(
-  layoutConfirmPageScript,
-)) {
-  failures.push("3D 家具重试不得先单独清空错误，避免加载遮罩瞬间关闭并露出半成品 Canvas");
+for (const forbidden of [
+  "layoutFurniturePreparationError",
+  "threeFurniturePreparationError",
+  "threeFurnitureError",
+]) {
+  if (layoutConfirmPageScript.includes(forbidden) || layoutConfirmPageMarkup.includes(forbidden)) {
+    failures.push(`户型布局页不得因缺失家具模型保留阻断式错误状态: ${forbidden}`);
+  }
+}
+if (!structureViewer3dScript.includes("loaded + failed === total")) {
+  failures.push("3D 户型组件必须在所有候选模型完成尝试后显示成功模型，失败项不得阻断");
 }
 for (const snippet of [
   "furnitureRevealForPaint",
@@ -975,6 +985,12 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   }
   if (!renderSpaceMarkup.includes("thumbnailFreezeUrl")) {
     failures.push("后台补截须用主舞台冻结帧遮罩，避免切景闪烁");
+  }
+  if (
+    !renderSpaceScript.includes("layoutPartialWarning")
+    || !renderSpaceMarkup.includes("layout-partial-warning")
+  ) {
+    failures.push("逐空间效果页必须提示并跳过布局失败的空间");
   }
   if (renderSpaceScript.includes("thumbnailBatchActive")) {
     failures.push("不得恢复会锁定选房/渲染的 thumbnailBatchActive 全局批处理锁");

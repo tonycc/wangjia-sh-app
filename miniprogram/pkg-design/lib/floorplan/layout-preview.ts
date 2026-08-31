@@ -2,6 +2,32 @@ import type { ConfirmRoom } from "./plan-view";
 
 export type LayoutDecorStyle = "light-luxury" | "modern-minimal" | "warm-wood";
 
+export type LayoutFailedRoomSummary = {
+  room_id: string;
+  room_label: string;
+};
+
+/** 部分布局成功时生成简短、非阻断的空间提示。 */
+export function layoutPartialWarning(
+  failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
+): string {
+  if (!failedRooms || failedRooms.length === 0) {
+    return "";
+  }
+  const labels = Array.from(new Set(
+    failedRooms
+      .map((room) => room.room_label.trim())
+      .filter((label) => label.length > 0),
+  ));
+  let subject = labels[0] || "该空间";
+  if (failedRooms.length > 1) {
+    subject = labels.length > 0
+      ? `${labels.slice(0, 2).join("、")}等${failedRooms.length}个空间`
+      : `${failedRooms.length}个空间`;
+  }
+  return `${subject}暂未生成家具布局，其他空间可继续使用`;
+}
+
 /**
  * 布局页鸟瞰 3D 家具进度：房间 preview-artifact 准备占前 20%，真实模型逐件加载占后 80%。
  * 模型全部回调后仍停在 99%，由 settled 事件把遮罩安全收起并写成 100%。
@@ -41,33 +67,13 @@ export function isCurrentLayoutFurnitureLoad(input: {
     && input.total === input.expectedTotal;
 }
 
-/** 只有所有预期模型都成功加入并绘制，才允许布局页关闭家具加载遮罩。 */
-export function didDisplayAllLayoutFurnitureModels(input: {
+/** 所有候选模型完成尝试即可关闭遮罩；失败项跳过，成功项继续显示。 */
+export function didSettleAllLayoutFurnitureModels(input: {
   failed: number;
   loaded: number;
   total: number;
 }): boolean {
-  return input.failed === 0 && input.loaded === input.total;
-}
-
-/** preview-artifact 没有为现有家具准备出可加载模型时，必须保留可恢复的错误遮罩。 */
-export function layoutFurniturePreparationError(input: {
-  artifactFailures: number;
-  furnitureTotal: number;
-  modelTotal: number;
-  roomTotal: number;
-}): string {
-  if (input.furnitureTotal <= 0) {
-    return "";
-  }
-  if (input.artifactFailures > 0) {
-    return input.artifactFailures >= input.roomTotal
-      ? "家具模型资源获取失败，请重新加载"
-      : "部分房间的家具模型资源获取失败，请重新加载";
-  }
-  return input.modelTotal <= 0
-    ? "当前方案没有返回可用的家具模型，请重新加载"
-    : "";
+  return input.loaded + input.failed === input.total;
 }
 
 export function toLayoutDecorStyle(styleCode: string): LayoutDecorStyle {

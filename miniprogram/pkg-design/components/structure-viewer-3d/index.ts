@@ -313,8 +313,8 @@ Component({
     "showFurnitureLoading, furnitureLoadingError"(
       showFurnitureLoading: boolean,
     ) {
-      // 每轮加载和失败重试都先重新封住场景。成功批次只有在全部模型进入场景后，
-      // 才会在隐藏 Canvas 中提交完整帧，再由 settled 事件原子揭开。
+      // 每轮加载都先重新封住场景。全部候选模型完成尝试后，在隐藏 Canvas 中提交
+      // 成功加载的模型与房屋结构，再由 settled 事件原子揭开；失败项只跳过。
       getState(this).furnitureRevealForPaint = false;
       if (showFurnitureLoading) {
         wx.nextTick(() => this.measureCoverSize());
@@ -821,8 +821,8 @@ Component({
         if (!state.runtime || state.furnitureGen !== gen) {
           return Promise.resolve();
         }
-        const revealModels = total > 0 && failed === 0 && loaded === total;
-        if (!this.commitFurniturePaintedFrame(runtime, gen, revealModels)) {
+        const allSettled = loaded + failed === total;
+        if (!this.commitFurniturePaintedFrame(runtime, gen, allSettled)) {
           return Promise.resolve();
         }
         this.emitFurnitureSettled(loaded, failed, total, loadKey);
@@ -867,15 +867,15 @@ Component({
     commitFurniturePaintedFrame(
       runtime: ThreeRuntime,
       gen: number,
-      revealModels: boolean,
+      revealScene: boolean,
     ): boolean {
       const state = getState(this);
       if (state.runtime !== runtime || state.furnitureGen !== gen) {
         return false;
       }
-      state.furnitureRevealForPaint = revealModels;
+      state.furnitureRevealForPaint = revealScene;
       this.renderFrame();
-      if (!revealModels) {
+      if (!revealScene) {
         return true;
       }
       const renderer = runtime.renderer as ThreeRenderer & {
@@ -904,9 +904,10 @@ Component({
       total: number,
       loadKey: number,
     ): void {
-      const percent = total <= 0 ? 100 : Math.round((loaded / total) * 100);
+      const completed = loaded + failed;
+      const percent = total <= 0 ? 100 : Math.round((completed / total) * 100);
       this.triggerEvent("furnitureprogress", {
-        completed: loaded + failed,
+        completed,
         failed,
         loaded,
         loadKey,

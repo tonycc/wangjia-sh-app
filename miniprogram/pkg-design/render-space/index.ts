@@ -72,6 +72,8 @@ import {
   applyPreviewLodToFurniture,
   previewLodSourcesBySlot,
 } from "../lib/gltf/preview-artifact-furniture";
+import { layoutPartialWarning } from "../lib/floorplan/layout-preview";
+
 const THUMBNAIL_SNAPSHOT_TIMEOUT_MS = 5000;
 const FURNITURE_LOAD_TIMEOUT_MS = 15000;
 
@@ -98,6 +100,7 @@ Page({
   data: {
     loading: true,
     errorText: "",
+    layoutWarning: "",
     snapshotId: "",
     spaces: [] as SpaceItem[],
     active: null as SpaceItem | null,
@@ -230,7 +233,7 @@ Page({
     if (!plan) {
       return;
     }
-    this.setData({ loading: true, errorText: "" });
+    this.setData({ loading: true, errorText: "", layoutWarning: "" });
     try {
       // 严格复用 URL snapshotId:布局覆盖与 3D 几何同源,禁止再 create 新快照导致出图脱节
       const [layout, structure, quota] = await Promise.all([
@@ -251,8 +254,9 @@ Page({
         sceneId: "",
         cameraKey: "",
       }));
+      const layoutWarning = layoutPartialWarning(layout.failed_rooms);
       if (spaces.length === 0) {
-        this.setData({ loading: false, errorText: "没有可渲染的空间" });
+        this.setData({ loading: false, errorText: "没有可渲染的空间", layoutWarning });
         return;
       }
       // 恢复上次微调/选择的机位(按 plan 持久化,结构同源;非法值已按后端口径过滤)
@@ -262,6 +266,7 @@ Page({
         loading: false,
         spaces,
         quota,
+        layoutWarning,
         restoringRenderStates: true,
       });
       // 先激活空间 UI（家具/缩略图非阻塞），再恢复历史任务，避免恢复前误开付费渲染
@@ -301,6 +306,7 @@ Page({
         loading: false,
         restoringRenderStates: false,
         errorText: getErrorMessage(error, "空间列表加载失败"),
+        layoutWarning: "",
       });
     }
   },
@@ -662,7 +668,13 @@ Page({
   },
 
   handleFurnitureProgress(
-    e: WechatMiniprogram.CustomEvent<{ loaded: number; total: number; percent: number }>,
+    e: WechatMiniprogram.CustomEvent<{
+      completed: number;
+      failed: number;
+      loaded: number;
+      total: number;
+      percent: number;
+    }>,
   ): void {
     if (!this.previewModelsPending) {
       return;
@@ -673,7 +685,8 @@ Page({
     this.setData({
       furnitureProgress: furnitureLoadProgressPercent({
         artifactDone: true,
-        loaded: e.detail.loaded,
+        // 下载或解析失败的候选模型也算完成尝试，避免进度因跳过项停滞。
+        loaded: e.detail.completed,
         total: e.detail.total,
       }),
     });

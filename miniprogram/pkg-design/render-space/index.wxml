@@ -8,6 +8,9 @@
     </view>
   </view>
 
+  <view wx:if="{{layoutWarning && !errorText}}" class="layout-partial-warning">
+    {{layoutWarning}}
+  </view>
   <view wx:if="{{errorText}}" class="space-state-wrap">
     <view class="space-state space-error">{{errorText}}</view>
   </view>

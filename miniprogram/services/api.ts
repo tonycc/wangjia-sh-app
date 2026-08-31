@@ -594,6 +594,7 @@ export type StructureLayout =
 export type StructureRoomLayout = StructureLayout["rooms"][number];
 export type FurnitureItemView = StructureRoomLayout["items"][number];
 export type LayoutAssetBinding = components["schemas"]["LayoutAssetBinding"];
+export type RoomLayoutFailure = components["schemas"]["RoomLayoutFailureView"];
 export type SaveLayoutOverrideRequest =
   paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["put"]["requestBody"]["content"]["application/json"];
 

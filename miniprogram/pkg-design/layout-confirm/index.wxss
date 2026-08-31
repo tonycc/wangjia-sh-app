@@ -396,6 +396,21 @@
   text-align: center;
 }
 
+.layout-stage-warning {
+  position: absolute;
+  z-index: 22;
+  top: 118rpx;
+  right: 28rpx;
+  left: 28rpx;
+  padding: 18rpx 22rpx;
+  background: rgba(255, 249, 232, 0.96);
+  border: 1rpx solid rgba(176, 125, 38, 0.22);
+  border-radius: 16rpx;
+  color: #846018;
+  font-size: 24rpx;
+  text-align: center;
+}
+
 /* 布局预览:结构+家具由 plan-viewer-2d 组件渲染(与户型确认页同一符号系统) */
 .geo-stage {
   position: relative;

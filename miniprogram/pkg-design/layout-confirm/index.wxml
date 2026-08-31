@@ -58,8 +58,7 @@
           scene-data="{{threeSceneData}}"
           furniture="{{threeFurniture}}"
           furniture-load-key="{{threeFurnitureLoadKey}}"
-          show-furniture-loading="{{threeFurnitureLoading || threeFurnitureError !== ''}}"
-          furniture-loading-error="{{threeFurnitureError}}"
+          show-furniture-loading="{{threeFurnitureLoading}}"
           furniture-loading-progress="{{threeFurnitureProgress}}"
           furniture-loading-loaded="{{threeFurnitureLoaded}}"
           furniture-loading-total="{{threeFurnitureTotal}}"
@@ -67,7 +66,6 @@
           bind:scalechange="handleThreeScaleChange"
           bind:furnitureprogress="handleThreeFurnitureProgress"
           bind:furnituresettled="handleThreeFurnitureSettled"
-          bind:furnitureretry="handleRetryThreeFurniture"
         />
       </view>
       <view wx:if="{{previewLoading || layoutPresentation === 'draft'}}" class="layout-stage-mask">
@@ -82,6 +80,7 @@
           {{previewLoading ? '正在按结构排布家具' : '正在加载家具贴图与空间材质'}}
         </view>
       </view>
+      <view wx:if="{{previewWarning}}" class="layout-stage-warning">{{previewWarning}}</view>
       <view wx:if="{{previewError}}" class="layout-stage-error">{{previewError}}</view>
       <view
         wx:if="{{previewStructure && !loading && !previewError}}"

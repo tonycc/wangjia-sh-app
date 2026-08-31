@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   applyRoomMaterialProfile,
   didSettleAllLayoutFurnitureModels,
+  hasPartialLayoutFailures,
   isCurrentLayoutFurnitureLoad,
   layoutPartialWarning,
   layoutFurnitureLoadProgressPercent,
+  layoutPartialReadOnlyWarning,
   toLayoutDecorStyle,
 } from "../miniprogram/pkg-design/lib/floorplan/layout-preview";
 import type { ConfirmRoom } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
@@ -122,15 +124,24 @@ describe("colored plan material profile", () => {
   });
 
   it("部分空间无解时生成非阻断提示", () => {
+    expect(hasPartialLayoutFailures(undefined)).toBe(false);
+    expect(hasPartialLayoutFailures([])).toBe(false);
     expect(layoutPartialWarning(undefined)).toBe("");
     expect(layoutPartialWarning([])).toBe("");
-    expect(layoutPartialWarning([
+    const oneFailure = [
       { room_id: "301", room_label: "次卧" },
-    ])).toBe("次卧暂未生成家具布局，其他空间可继续使用");
+    ];
+    expect(hasPartialLayoutFailures(oneFailure)).toBe(true);
+    expect(layoutPartialWarning(oneFailure)).toBe(
+      "次卧暂未生成家具布局，已跳过；其他空间可继续预览和渲染",
+    );
+    expect(layoutPartialReadOnlyWarning(oneFailure)).toBe(
+      "次卧暂未生成家具布局，已跳过；其他空间可继续预览和渲染；部分布局暂不支持调整家具",
+    );
     expect(layoutPartialWarning([
       { room_id: "301", room_label: "次卧" },
       { room_id: "355", room_label: "次卧" },
       { room_id: "594", room_label: "厨房" },
-    ])).toBe("次卧、厨房等3个空间暂未生成家具布局，其他空间可继续使用");
+    ])).toBe("次卧、厨房等3个空间暂未生成家具布局，已跳过；其他空间可继续预览和渲染");
   });
 });

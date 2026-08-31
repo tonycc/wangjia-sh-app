@@ -7,25 +7,41 @@ export type LayoutFailedRoomSummary = {
   room_label: string;
 };
 
+/** 服务端仅在显式部分成功模式下返回失败空间。 */
+export function hasPartialLayoutFailures(
+  failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
+): boolean {
+  return Boolean(failedRooms && failedRooms.length > 0);
+}
+
 /** 部分布局成功时生成简短、非阻断的空间提示。 */
 export function layoutPartialWarning(
   failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
 ): string {
-  if (!failedRooms || failedRooms.length === 0) {
+  if (!hasPartialLayoutFailures(failedRooms)) {
     return "";
   }
+  const failures = failedRooms ?? [];
   const labels = Array.from(new Set(
-    failedRooms
+    failures
       .map((room) => room.room_label.trim())
       .filter((label) => label.length > 0),
   ));
   let subject = labels[0] || "该空间";
-  if (failedRooms.length > 1) {
+  if (failures.length > 1) {
     subject = labels.length > 0
-      ? `${labels.slice(0, 2).join("、")}等${failedRooms.length}个空间`
-      : `${failedRooms.length}个空间`;
+      ? `${labels.slice(0, 2).join("、")}等${failures.length}个空间`
+      : `${failures.length}个空间`;
   }
-  return `${subject}暂未生成家具布局，其他空间可继续使用`;
+  return `${subject}暂未生成家具布局，已跳过；其他空间可继续预览和渲染`;
+}
+
+/** 布局确认页的 PUT 要求整户成功，部分布局只能查看，不能调整家具。 */
+export function layoutPartialReadOnlyWarning(
+  failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
+): string {
+  const warning = layoutPartialWarning(failedRooms);
+  return warning ? `${warning}；部分布局暂不支持调整家具` : "";
 }
 
 /**

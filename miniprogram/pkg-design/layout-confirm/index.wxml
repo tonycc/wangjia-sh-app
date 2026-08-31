@@ -35,7 +35,7 @@
           decor-style="{{layoutDecorStyle}}"
           presentation="{{layoutPresentation === 'final' ? 'final' : 'draft'}}"
           gesture="pan"
-          editable="{{layoutPresentation === 'final'}}"
+          editable="{{layoutPresentation === 'final' && !layoutReadOnly}}"
           dimensions="{{previewStructure.dimensions}}"
           rooms="{{previewStructure.rooms}}"
           wall-segments="{{previewStructure.wallSegments}}"
@@ -91,16 +91,18 @@
           <text class="canvas-tool-label">适配</text>
         </view>
         <view
-          class="canvas-tool {{canUndo ? '' : 'canvas-tool-disabled'}}"
+          class="canvas-tool {{canUndo && !layoutReadOnly ? '' : 'canvas-tool-disabled'}}"
           aria-label="撤销家具调整"
+          aria-disabled="{{layoutReadOnly || !canUndo}}"
           bindtap="handleUndoFurniture"
         >
           <image class="canvas-tool-icon" src="/assets/icons/canvas-undo.svg" mode="aspectFit"></image>
           <text class="canvas-tool-label">撤销</text>
         </view>
         <view
-          class="canvas-tool {{canRedo ? '' : 'canvas-tool-disabled'}}"
+          class="canvas-tool {{canRedo && !layoutReadOnly ? '' : 'canvas-tool-disabled'}}"
           aria-label="重做家具调整"
+          aria-disabled="{{layoutReadOnly || !canRedo}}"
           bindtap="handleRedoFurniture"
         >
           <image class="canvas-tool-icon" src="/assets/icons/canvas-redo.svg" mode="aspectFit"></image>

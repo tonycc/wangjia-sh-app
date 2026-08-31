@@ -595,6 +595,9 @@ export type StructureRoomLayout = StructureLayout["rooms"][number];
 export type FurnitureItemView = StructureRoomLayout["items"][number];
 export type LayoutAssetBinding = components["schemas"]["LayoutAssetBinding"];
 export type RoomLayoutFailure = components["schemas"]["RoomLayoutFailureView"];
+type GetStructureLayoutQuery = NonNullable<
+  paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["get"]["parameters"]["query"]
+>;
 export type SaveLayoutOverrideRequest =
   paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["put"]["requestBody"]["content"]["application/json"];
 
@@ -633,10 +636,14 @@ export function applyWallEdits(
 }
 
 export async function getStructureLayout(snapshotId: string): Promise<StructureLayout> {
+  const query: GetStructureLayoutQuery = { allow_partial: true };
   return request<StructureLayout>({
     auth: true,
     method: "GET",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout`,
+    // 新版页面会消费 failed_rooms，并在部分布局下切换为只读；显式 opt-in，
+    // 避免服务端按旧客户端的整户失败语义返回 422。
+    query,
     timeoutMs: LAYOUT_SOLVER_REQUEST_TIMEOUT_MS,
   });
 }

@@ -43,9 +43,10 @@ import {
 import {
   applyRoomMaterialProfile,
   didSettleAllLayoutFurnitureModels,
+  hasPartialLayoutFailures,
   isCurrentLayoutFurnitureLoad,
-  layoutPartialWarning,
   layoutFurnitureLoadProgressPercent,
+  layoutPartialReadOnlyWarning,
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../lib/floorplan/three-scene";
@@ -418,6 +419,7 @@ Page({
     previewLoading: false,
     previewError: "",
     previewWarning: "",
+    layoutReadOnly: false,
     spacePanelVisible: false,
     structureSnapshotId: "",
     canUndo: false,
@@ -432,6 +434,8 @@ Page({
   stageScale: 0,
   editRoomsState: [] as EditRoomState[],
   layoutDirty: false,
+  // GET 部分成功时 PUT 仍要求整户成功；锁定编辑，避免拖动后必然产生 422。
+  layoutEditingLocked: false,
   layoutEditGeneration: 0,
   savingLayout: false,
   pendingSave: false,
@@ -750,8 +754,8 @@ Page({
   },
 
   syncFurnitureHistoryFlags() {
-    const canUndo = this.furnitureUndoStack.length > 0;
-    const canRedo = this.furnitureRedoStack.length > 0;
+    const canUndo = !this.layoutEditingLocked && this.furnitureUndoStack.length > 0;
+    const canRedo = !this.layoutEditingLocked && this.furnitureRedoStack.length > 0;
     if (canUndo !== this.data.canUndo || canRedo !== this.data.canRedo) {
       this.setData({ canUndo, canRedo });
     }
@@ -802,7 +806,7 @@ Page({
   handleFurnitureDrag(event: {
     detail: { id: string; phase: "start" | "move" | "end"; stageDx: number; stageDy: number };
   }) {
-    if (!this.stageScale || this.editRoomsState.length === 0) {
+    if (this.layoutEditingLocked || !this.stageScale || this.editRoomsState.length === 0) {
       return;
     }
 
@@ -879,6 +883,12 @@ Page({
   async autoSaveLayout(): Promise<boolean> {
     const snapshotId = this.data.structureSnapshotId;
 
+    if (this.layoutEditingLocked) {
+      // 部分布局只读：清除任何过期草稿，渲染成功空间时不应被保存流程阻断。
+      this.layoutDirty = false;
+      this.pendingSave = false;
+      return true;
+    }
     if (!snapshotId || !this.layoutDirty) {
       return !this.layoutDirty;
     }
@@ -980,8 +990,10 @@ Page({
   // 家具布局层(含用户拖拽覆盖),与结构层共用同一坐标映射叠加渲染
   async loadGeometricPreview(snapshotId: string) {
     const presentationToken = ++this.layoutPresentationToken;
+    this.layoutEditingLocked = false;
     this.setData({
       layoutPresentation: "structure",
+      layoutReadOnly: false,
       previewLoading: true,
       previewError: "",
       previewWarning: "",
@@ -992,6 +1004,8 @@ Page({
       if (presentationToken !== this.layoutPresentationToken) {
         return;
       }
+      const layoutReadOnly = hasPartialLayoutFailures(layout.failed_rooms);
+      this.layoutEditingLocked = layoutReadOnly;
       this.layoutData = layout;
       this.layoutRevision = layout.layout_revision;
       this.stageScale = this.structureSnapshot
@@ -1003,8 +1017,9 @@ Page({
         previewStructure: this.buildStructureView(),
         previewFurniture: this.buildFurnitureView(),
         threeFurniture: toThreeFurnitureItems(layout, this.data.focusRoomId || undefined),
+        layoutReadOnly,
         previewLoading: false,
-        previewWarning: layoutPartialWarning(layout.failed_rooms),
+        previewWarning: layoutPartialReadOnlyWarning(layout.failed_rooms),
       });
       showLayoutUpgradeNoticeOnce(layout);
       void this.loadThreePreviewFurniture(this.data.focusRoomId);
@@ -1012,7 +1027,9 @@ Page({
       if (presentationToken !== this.layoutPresentationToken) {
         return;
       }
+      this.layoutEditingLocked = false;
       this.setData({
+        layoutReadOnly: false,
         previewError: getErrorMessage(error, "户型布局图加载失败"),
         previewLoading: false,
         previewWarning: "",
@@ -1033,6 +1050,9 @@ Page({
   },
 
   applyFurnitureSnapshot(rooms: EditRoomState[]) {
+    if (this.layoutEditingLocked) {
+      return;
+    }
     this.editRoomsState = cloneEditRooms(rooms);
     this.layoutDirty = true;
     this.layoutEditGeneration += 1;
@@ -1042,6 +1062,9 @@ Page({
   },
 
   handleUndoFurniture() {
+    if (this.layoutEditingLocked) {
+      return;
+    }
     const previous = this.furnitureUndoStack.pop();
     if (!previous) {
       return;
@@ -1051,6 +1074,9 @@ Page({
   },
 
   handleRedoFurniture() {
+    if (this.layoutEditingLocked) {
+      return;
+    }
     const next = this.furnitureRedoStack.pop();
     if (!next) {
       return;

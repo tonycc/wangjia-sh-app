@@ -1852,12 +1852,86 @@ export type PlanFurniture = {
   styleText: string;
 };
 
+type FurnitureOverlayItemInput = {
+  focusRoomId?: string;
+  invalid?: boolean;
+  item: StructureLayout["rooms"][number]["items"][number];
+  originX: number;
+  originY: number;
+  roomId: string;
+};
+
 // 舞台比例(rpx/mm):家具拖拽时把舞台位移换算回世界毫米
 export function getSnapshotStageScale(
   structureSnapshot: StructureSnapshot,
   focusRoomId?: string,
 ): number | null {
   return buildSnapshotMapper(structureSnapshot, focusRoomId)?.scale ?? null;
+}
+
+function buildFurnitureOverlayItem(
+  input: FurnitureOverlayItemInput,
+  mapper: StageMapper,
+): PlanFurniture | null {
+  const { item, originX, originY, roomId } = input;
+  const center = toStagePoint(
+    {
+      x: originX + item.x_mm,
+      y: originY + item.y_mm,
+    },
+    mapper,
+  );
+  const planSize = furniturePlanSizeMm(item.name, item.width_mm, item.depth_mm);
+  const width = planSize.widthMm * mapper.scale;
+  const depth = planSize.depthMm * mapper.scale;
+
+  if (width < 2 || depth < 2) {
+    return null;
+  }
+
+  const id = `${roomId}-${item.slot_id}`;
+  const icon = furnitureIconForName(item.name);
+  const iconStyleText = icon
+    ? furnitureIconStyleText(
+      item.name,
+      planSize.widthMm,
+      planSize.depthMm,
+      ["primary", "desk", "storage", "fixture"].includes(item.role),
+    )
+    : "";
+  const blockColor = furnitureBlockColor(item.name);
+  return {
+    assetClass: icon ? "furniture-cad" : "furniture-block",
+    blockColor,
+    icon,
+    iconStyleText,
+    id,
+    invalid: input.invalid ?? false,
+    name: item.name,
+    slotId: item.slot_id,
+    styleText: [
+      `left: ${toRpx(center.x - width / 2)}`,
+      `top: ${toRpx(center.y - depth / 2)}`,
+      `width: ${toRpx(width)}`,
+      `height: ${toRpx(depth)}`,
+      `transform: rotate(${(-item.orientation_deg - 90).toFixed(1)}deg)`,
+      icon ? "" : `background: ${blockColor}`,
+    ]
+      .filter(Boolean)
+      .join("; "),
+  };
+}
+
+// 拖拽热路径只换算当前家具，避免每个 touchmove 重建并跨线程传输整屋家具数组。
+export function toFurnitureOverlayItem(
+  structureSnapshot: StructureSnapshot,
+  input: FurnitureOverlayItemInput,
+): PlanFurniture | null {
+  if (input.focusRoomId && input.roomId !== input.focusRoomId) {
+    return null;
+  }
+  const mapper = buildSnapshotMapper(structureSnapshot, input.focusRoomId);
+  return mapper ? buildFurnitureOverlayItem(input, mapper) : null;
 }
 
 export function toFurnitureOverlay(
@@ -1882,52 +1956,21 @@ export function toFurnitureOverlay(
       continue;
     }
     for (const item of room.items) {
-      const center = toStagePoint(
+      const id = `${room.room_id}-${item.slot_id}`;
+      const overlayItem = buildFurnitureOverlayItem(
         {
-          x: room.origin_world_x + item.x_mm,
-          y: room.origin_world_y + item.y_mm,
+          focusRoomId,
+          invalid: invalidSet.has(id),
+          item,
+          originX: room.origin_world_x,
+          originY: room.origin_world_y,
+          roomId: room.room_id,
         },
         mapper,
       );
-      const planSize = furniturePlanSizeMm(item.name, item.width_mm, item.depth_mm);
-      const width = planSize.widthMm * mapper.scale;
-      const depth = planSize.depthMm * mapper.scale;
-
-      if (width < 2 || depth < 2) {
-        continue;
+      if (overlayItem) {
+        items.push(overlayItem);
       }
-
-      const id = `${room.room_id}-${item.slot_id}`;
-      const icon = furnitureIconForName(item.name);
-      const iconStyleText = icon
-        ? furnitureIconStyleText(
-          item.name,
-          planSize.widthMm,
-          planSize.depthMm,
-          ["primary", "desk", "storage", "fixture"].includes(item.role),
-        )
-        : "";
-      const blockColor = furnitureBlockColor(item.name);
-      items.push({
-        assetClass: icon ? "furniture-cad" : "furniture-block",
-        blockColor,
-        icon,
-        iconStyleText,
-        id,
-        invalid: invalidSet.has(id),
-        name: item.name,
-        slotId: item.slot_id,
-        styleText: [
-          `left: ${toRpx(center.x - width / 2)}`,
-          `top: ${toRpx(center.y - depth / 2)}`,
-          `width: ${toRpx(width)}`,
-          `height: ${toRpx(depth)}`,
-          `transform: rotate(${(-item.orientation_deg - 90).toFixed(1)}deg)`,
-          icon ? "" : `background: ${blockColor}`,
-        ]
-          .filter(Boolean)
-          .join("; "),
-      });
     }
   }
   return items;

@@ -26,6 +26,7 @@ import {
   toLocalFurnitureWalls,
   toConfirmStructure,
   toFurnitureOverlay,
+  toFurnitureOverlayItem,
   withNumberedRoomNames,
 } from "../lib/floorplan/plan-view";
 import type {
@@ -78,6 +79,43 @@ type EditRoomState = {
   roomId: string;
 };
 
+const FURNITURE_WALL_SNAP_THRESHOLD_MM = 300;
+const FURNITURE_PRESENTATION_EPSILON_MM = 0.5;
+const FURNITURE_PRESENTATION_EPSILON_DEG = 0.05;
+
+function toEditRooms(
+  layout: StructureLayout,
+  structureSnapshot: StructureSnapshot | null,
+): EditRoomState[] {
+  return layout.rooms
+    .filter((room) => !isAcRoomName(room.room_label))
+    .map((room) => ({
+      items: room.items.map(toEditable),
+      label: room.room_label,
+      openingsLocal: structureSnapshot
+        ? toLocalFurnitureWallOpenings(
+          structureSnapshot,
+          room.origin_world_x,
+          room.origin_world_y,
+        )
+        : [],
+      wallsLocal: structureSnapshot
+        ? toLocalFurnitureWalls(
+          structureSnapshot,
+          room.origin_world_x,
+          room.origin_world_y,
+        )
+        : [],
+      originX: room.origin_world_x,
+      originY: room.origin_world_y,
+      polygonLocal: (room.polygon ?? []).map((point) => ({
+        x: point[0],
+        y: point[1],
+      })),
+      roomId: room.room_id,
+    }));
+}
+
 function cloneEditRooms(rooms: EditRoomState[]): EditRoomState[] {
   return rooms.map((room) => ({
     ...room,
@@ -113,6 +151,42 @@ function furnitureLayoutChanged(before: EditRoomState[], after: EditRoomState[])
         previous.xMm !== next.xMm ||
         previous.yMm !== next.yMm ||
         previous.orientationDeg !== next.orientationDeg
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function furniturePresentationChanged(before: EditRoomState[], after: EditRoomState[]): boolean {
+  if (before.length !== after.length) {
+    return true;
+  }
+  for (let roomIndex = 0; roomIndex < before.length; roomIndex += 1) {
+    const previousRoom = before[roomIndex];
+    const nextRoom = after[roomIndex];
+    if (
+      previousRoom.roomId !== nextRoom.roomId ||
+      previousRoom.items.length !== nextRoom.items.length ||
+      Math.abs(previousRoom.originX - nextRoom.originX) > FURNITURE_PRESENTATION_EPSILON_MM ||
+      Math.abs(previousRoom.originY - nextRoom.originY) > FURNITURE_PRESENTATION_EPSILON_MM
+    ) {
+      return true;
+    }
+    for (let itemIndex = 0; itemIndex < previousRoom.items.length; itemIndex += 1) {
+      const previous = previousRoom.items[itemIndex];
+      const next = nextRoom.items[itemIndex];
+      if (
+        previous.slotId !== next.slotId ||
+        previous.name !== next.name ||
+        previous.role !== next.role ||
+        Math.abs(previous.xMm - next.xMm) > FURNITURE_PRESENTATION_EPSILON_MM ||
+        Math.abs(previous.yMm - next.yMm) > FURNITURE_PRESENTATION_EPSILON_MM ||
+        Math.abs(previous.widthMm - next.widthMm) > FURNITURE_PRESENTATION_EPSILON_MM ||
+        Math.abs(previous.depthMm - next.depthMm) > FURNITURE_PRESENTATION_EPSILON_MM ||
+        Math.abs(previous.orientationDeg - next.orientationDeg) >
+          FURNITURE_PRESENTATION_EPSILON_DEG
       ) {
         return true;
       }
@@ -456,6 +530,11 @@ Page({
   furnitureUndoStack: [] as EditRoomState[][],
   furnitureRedoStack: [] as EditRoomState[][],
   furnitureDragSnapshot: null as EditRoomState[] | null,
+  furnitureDragMoved: false,
+  // 拖拽渲染采用 latest-only：视图层最多保留一个在途 setData，其间的 move 只覆盖最新坐标。
+  furnitureDragRenderActiveId: "",
+  furnitureDragRenderInFlight: false,
+  furnitureDragRenderQueued: false,
   navigationPending: false,
   pageAlive: false,
 
@@ -487,6 +566,8 @@ Page({
   onUnload() {
     this.pageAlive = false;
     this.navigationPending = false;
+    this.furnitureDragRenderActiveId = "";
+    this.furnitureDragRenderQueued = false;
     // 使离页后完成的 preview-artifact 失效，避免异步回写已销毁页面。
     this.layoutPresentationToken += 1;
     this.previewArtifactGeneration += 1;
@@ -728,35 +809,15 @@ Page({
 
   // 构建常驻编辑态:布局加载即可自由拖动家具(无显式编辑模式)
   buildEditState(layout: StructureLayout) {
-    this.editRoomsState = layout.rooms
-      .filter((room) => !isAcRoomName(room.room_label))
-      .map((room) => ({
-        items: room.items.map(toEditable),
-        label: room.room_label,
-        openingsLocal: this.structureSnapshot
-          ? toLocalFurnitureWallOpenings(
-            this.structureSnapshot,
-            room.origin_world_x,
-            room.origin_world_y,
-          )
-          : [],
-        wallsLocal: this.structureSnapshot
-          ? toLocalFurnitureWalls(
-            this.structureSnapshot,
-            room.origin_world_x,
-            room.origin_world_y,
-          )
-          : [],
-        originX: room.origin_world_x,
-        originY: room.origin_world_y,
-        polygonLocal: (room.polygon ?? []).map((p) => ({ x: p[0], y: p[1] })),
-        roomId: room.room_id,
-      }));
+    this.editRoomsState = toEditRooms(layout, this.structureSnapshot);
     this.layoutDirty = false;
     this.layoutEditGeneration = 0;
     this.furnitureUndoStack = [];
     this.furnitureRedoStack = [];
     this.furnitureDragSnapshot = null;
+    this.furnitureDragMoved = false;
+    this.furnitureDragRenderActiveId = "";
+    this.furnitureDragRenderQueued = false;
     this.syncFurnitureHistoryFlags();
   },
 
@@ -798,7 +859,6 @@ Page({
     });
     const draftLayout = { ...this.layoutData, rooms } as StructureLayout;
     this.setData({
-      previewStructure: this.buildStructureView(draftLayout),
       previewFurniture: toFurnitureOverlay(
         this.structureSnapshot,
         draftLayout,
@@ -808,51 +868,156 @@ Page({
     });
   },
 
+  resolveFurnitureDragTarget(id: string): {
+    item: EditableFurniture;
+    room: EditRoomState;
+  } | null {
+    const room = this.editRoomsState.find((candidate) =>
+      id.startsWith(`${candidate.roomId}-`),
+    );
+    if (!room) {
+      return null;
+    }
+    const slotId = id.slice(room.roomId.length + 1);
+    const item = room.items.find((candidate) => candidate.slotId === slotId);
+    return item ? { item, room } : null;
+  },
+
+  // touchmove 期间只更新当前家具的两个展示字段，并等待上一次 setData 落到视图层后
+  // 再发送最新坐标。这样高频事件会自然合并，不会在松手后继续回放旧帧。
+  queueFurnitureDragRender(id: string) {
+    this.furnitureDragRenderActiveId = id;
+    this.furnitureDragRenderQueued = true;
+    this.flushFurnitureDragRender();
+  },
+
+  flushFurnitureDragRender() {
+    if (
+      !this.pageAlive ||
+      this.furnitureDragRenderInFlight ||
+      !this.furnitureDragRenderQueued ||
+      !this.furnitureDragRenderActiveId ||
+      !this.structureSnapshot
+    ) {
+      return;
+    }
+    const id = this.furnitureDragRenderActiveId;
+    const target = this.resolveFurnitureDragTarget(id);
+    const furnitureIndex = this.data.previewFurniture.findIndex((item) => item.id === id);
+    if (!target || furnitureIndex < 0) {
+      this.furnitureDragRenderQueued = false;
+      return;
+    }
+    const invalid = validateFurniture(
+      [target.item],
+      target.room.polygonLocal,
+      target.room.wallsLocal,
+    ).length > 0;
+    const overlayItem = toFurnitureOverlayItem(this.structureSnapshot, {
+      focusRoomId: this.data.focusRoomId || undefined,
+      invalid,
+      item: toOverrideItem(target.item),
+      originX: target.room.originX,
+      originY: target.room.originY,
+      roomId: target.room.roomId,
+    });
+    if (!overlayItem) {
+      this.furnitureDragRenderQueued = false;
+      return;
+    }
+
+    this.furnitureDragRenderQueued = false;
+    this.furnitureDragRenderInFlight = true;
+    this.setData({
+      [`previewFurniture[${furnitureIndex}].invalid`]: overlayItem.invalid,
+      [`previewFurniture[${furnitureIndex}].styleText`]: overlayItem.styleText,
+    }, () => {
+      this.furnitureDragRenderInFlight = false;
+      if (
+        this.pageAlive &&
+        this.furnitureDragRenderQueued &&
+        this.furnitureDragRenderActiveId
+      ) {
+        this.flushFurnitureDragRender();
+      }
+    });
+  },
+
   // 组件家具拖拽回调:舞台位移 → 世界毫米(等比缩放,屏幕 y 与世界 y 相反);
   // 松手自动贴墙并静默保存,失败才提示
   handleFurnitureDrag(event: {
     detail: { id: string; phase: "start" | "move" | "end"; stageDx: number; stageDy: number };
   }) {
+    const { id, phase, stageDx, stageDy } = event.detail;
     if (this.layoutEditingLocked || !this.stageScale || this.editRoomsState.length === 0) {
+      if (phase === "end") {
+        this.furnitureDragMoved = false;
+        this.furnitureDragRenderActiveId = "";
+        this.furnitureDragRenderQueued = false;
+        this.furnitureDragSnapshot = null;
+      }
       return;
     }
 
-    const { id, phase, stageDx, stageDy } = event.detail;
     if (phase === "start") {
       this.furnitureDragSnapshot = cloneEditRooms(this.editRoomsState);
+      this.furnitureDragMoved = false;
+      this.furnitureDragRenderActiveId = id;
+      this.furnitureDragRenderQueued = false;
       return;
     }
 
-    const room = this.editRoomsState.find((candidate) =>
-      id.startsWith(`${candidate.roomId}-`),
-    );
-
-    if (!room) {
+    const target = this.resolveFurnitureDragTarget(id);
+    if (!target) {
+      if (phase === "end") {
+        this.furnitureDragMoved = false;
+        this.furnitureDragRenderActiveId = "";
+        this.furnitureDragRenderQueued = false;
+        this.furnitureDragSnapshot = null;
+      }
       return;
     }
-
-    const slotId = id.slice(room.roomId.length + 1);
-    const item = room.items.find((candidate) => candidate.slotId === slotId);
-
-    if (!item) {
-      return;
-    }
+    const { item, room } = target;
 
     if (phase === "move") {
+      if (stageDx === 0 && stageDy === 0) {
+        return;
+      }
+      this.furnitureDragMoved = true;
       item.xMm += stageDx / this.stageScale;
       item.yMm -= stageDy / this.stageScale;
       this.layoutDirty = true;
       this.layoutEditGeneration += 1;
-      this.refreshEditOverlay();
+      this.queueFurnitureDragRender(id);
     } else {
+      // touchend.changedTouches 可能比最后一帧 touchmove 更新，补上尾段位移，避免落点偏离手指。
+      if (stageDx !== 0 || stageDy !== 0) {
+        item.xMm += stageDx / this.stageScale;
+        item.yMm -= stageDy / this.stageScale;
+        this.layoutDirty = true;
+        this.layoutEditGeneration += 1;
+        this.furnitureDragMoved = true;
+      }
+      const dragMoved = this.furnitureDragMoved;
+      this.furnitureDragMoved = false;
+      this.furnitureDragRenderActiveId = "";
+      this.furnitureDragRenderQueued = false;
+      if (!dragMoved) {
+        this.furnitureDragSnapshot = null;
+        if (this.layoutDirty || this.pendingSave) {
+          void this.autoSaveLayout();
+        }
+        return;
+      }
       // 沙发、床、柜体及设备等靠墙家具统一吸附。中心点按真实墙厚落到
-      // 墙体内表面，避免后沿压进墙体；餐桌、茶几、座椅等中心家具可自由摆位。
+      // 墙体内表面，但只吸附 30cm 内的候选，避免松手后跨越房间跳到远墙。
       if (furnitureRequiresWallAttachment(item)) {
         const snapped = snapFurnitureAgainstWall(
           item,
           room.polygonLocal,
           room.openingsLocal,
           room.wallsLocal,
+          FURNITURE_WALL_SNAP_THRESHOLD_MM,
         );
         if (snapped) {
           const poseChanged =
@@ -900,7 +1065,18 @@ Page({
       if (this.layoutDirty) {
         this.pendingSave = true;
       }
-      return this.layoutSavePromise;
+      const saved = await this.layoutSavePromise;
+      if (!saved) {
+        return false;
+      }
+      if (this.layoutDirty || this.pendingSave) {
+        return this.furnitureDragRenderActiveId ? false : this.autoSaveLayout();
+      }
+      return true;
+    }
+    if (this.furnitureDragRenderActiveId) {
+      this.pendingSave = this.pendingSave || this.layoutDirty;
+      return false;
     }
     if (!snapshotId || !this.layoutDirty) {
       return !this.layoutDirty;
@@ -919,6 +1095,12 @@ Page({
 
   async flushPendingLayoutSaves(snapshotId: string): Promise<boolean> {
     while (this.layoutDirty || this.pendingSave) {
+      // 上一笔保存回包时用户可能已开始下一次拖动；等本次 touchend 再保存最终坐标，
+      // 避免拖动过程中连续 PUT 和旧回包刷新争抢逻辑线程。
+      if (this.furnitureDragRenderActiveId) {
+        this.pendingSave = true;
+        return true;
+      }
       this.pendingSave = false;
       if (!this.layoutDirty) {
         continue;
@@ -947,42 +1129,25 @@ Page({
       this.layoutRevision = updated.layout_revision;
       // 没有更新的本地编辑时，以服务端归一化后的尺寸和坐标刷新 2D；若保存
       // 期间又发生拖动，则保留该编辑，待本轮结束后继续保存。
-      if (this.layoutEditGeneration === saveGeneration) {
-        this.editRoomsState = updated.rooms
-          .filter((room) => !isAcRoomName(room.room_label))
-          .map((room) => ({
-            items: room.items.map(toEditable),
-            label: room.room_label,
-            openingsLocal: this.structureSnapshot
-              ? toLocalFurnitureWallOpenings(
-                this.structureSnapshot,
-                room.origin_world_x,
-                room.origin_world_y,
-              )
-              : [],
-            wallsLocal: this.structureSnapshot
-              ? toLocalFurnitureWalls(
-                this.structureSnapshot,
-                room.origin_world_x,
-                room.origin_world_y,
-              )
-              : [],
-            originX: room.origin_world_x,
-            originY: room.origin_world_y,
-            polygonLocal: (room.polygon ?? []).map((point) => ({
-              x: point[0],
-              y: point[1],
-            })),
-            roomId: room.room_id,
-          }));
+      const canApplySavedLayout = this.layoutEditGeneration === saveGeneration;
+      let shouldRefreshSavedFurniture = false;
+      if (canApplySavedLayout) {
+        const normalizedRooms = toEditRooms(updated, this.structureSnapshot);
+        shouldRefreshSavedFurniture = furniturePresentationChanged(
+          this.editRoomsState,
+          normalizedRooms,
+        );
+        this.editRoomsState = normalizedRooms;
       }
       // 保存后的布局同步给鸟瞰 3D,切到 3D 时家具位置与 2D 一致(聚焦时只取该空间)
-      if (this.pageAlive) {
+      // 保存期间若又开始拖动，等待下一轮保存，禁止旧回包刷新 2D/3D 干扰当前手势。
+      if (this.pageAlive && canApplySavedLayout) {
         this.setData({
           threeFurniture: toThreeFurnitureItems(updated, this.data.focusRoomId || undefined),
         });
-        // 统一从已按 generation 协调过的编辑态刷新，避免旧响应覆盖新拖动。
-        this.refreshEditOverlay();
+        if (shouldRefreshSavedFurniture) {
+          this.refreshEditOverlay();
+        }
         void this.loadThreePreviewFurniture(this.data.focusRoomId);
       }
       return true;

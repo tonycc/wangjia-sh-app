@@ -9,6 +9,7 @@ import {
   numberDuplicateDisplayNames,
   toConfirmStructure,
   toFurnitureOverlay,
+  toFurnitureOverlayItem,
 } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
 import type { StructureLayout, StructureSnapshot } from "../miniprogram/services/api";
 
@@ -125,6 +126,14 @@ describe("品类俯视图与房间标注", () => {
     expect(bed?.assetClass).toBe("furniture-cad");
     expect(unknown?.icon).toBe("");
     expect(unknown?.assetClass).toBe("furniture-block");
+
+    expect(toFurnitureOverlayItem(snapshot, {
+      invalid: false,
+      item: layout.rooms[0].items[0],
+      originX: layout.rooms[0].origin_world_x,
+      originY: layout.rooms[0].origin_world_y,
+      roomId: layout.rooms[0].room_id,
+    })).toEqual(bed);
   });
 
   it("平面家具与求解器、拖拽校验共用完全相同的占地尺寸", () => {

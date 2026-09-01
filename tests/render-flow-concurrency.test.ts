@@ -74,6 +74,112 @@ describe("渲染主链路并发保护", () => {
     expect(context.layoutSavePromise).toBeNull();
   });
 
+  it("家具拖拽视图只保留一笔在途更新，并在回调后发送最新位置", async () => {
+    const page = await capturePage("layout");
+    const renderCallbacks: Array<() => void> = [];
+    const item = {
+      depthMm: 800,
+      heightMm: 700,
+      name: "茶几",
+      orientationDeg: 0,
+      role: "central",
+      slotId: "table-1",
+      widthMm: 1200,
+      xMm: 2000,
+      yMm: 2000,
+    };
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        previewFurniture: [{ id: "room-1-table-1", invalid: false, styleText: "" }],
+      },
+      editRoomsState: [{
+        items: [item],
+        label: "客厅",
+        openingsLocal: [],
+        originX: 0,
+        originY: 0,
+        polygonLocal: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+          { x: 4000, y: 4000 },
+          { x: 0, y: 4000 },
+        ],
+        roomId: "room-1",
+        wallsLocal: [],
+      }],
+      furnitureDragRenderActiveId: "room-1-table-1",
+      furnitureDragRenderInFlight: false,
+      furnitureDragRenderQueued: false,
+      pageAlive: true,
+      setData: vi.fn((_patch: Record<string, unknown>, callback?: () => void) => {
+        if (callback) {
+          renderCallbacks.push(callback);
+        }
+      }),
+      structureSnapshot: {
+        edit_revision: 0,
+        element_mesh_summary: [],
+        floor_plan_snapshot_id: "plan-1",
+        id: "snapshot-1",
+        openings: [],
+        rooms: [{
+          name: "客厅",
+          roomContour: {
+            curves: [
+              { p0: { x: 0, y: 0 }, p1: { x: 4000, y: 0 } },
+              { p0: { x: 4000, y: 0 }, p1: { x: 4000, y: 4000 } },
+              { p0: { x: 4000, y: 4000 }, p1: { x: 0, y: 4000 } },
+              { p0: { x: 0, y: 4000 }, p1: { x: 0, y: 0 } },
+            ],
+          },
+          roomId: "room-1",
+        }],
+        walls: [],
+      },
+    };
+
+    page.queueFurnitureDragRender.call(context, "room-1-table-1");
+    item.xMm += 200;
+    page.queueFurnitureDragRender.call(context, "room-1-table-1");
+
+    expect(context.setData).toHaveBeenCalledTimes(1);
+    expect(context.furnitureDragRenderQueued).toBe(true);
+
+    renderCallbacks.shift()?.();
+    expect(context.setData).toHaveBeenCalledTimes(2);
+    expect(context.furnitureDragRenderQueued).toBe(false);
+  });
+
+  it("家具仍在拖动时推迟自动保存，松手后再提交最终布局", async () => {
+    const page = await capturePage("layout");
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        structureSnapshotId: "snapshot-1",
+      },
+      furnitureDragRenderActiveId: "room-1-table-1",
+      layoutDirty: true,
+      layoutEditingLocked: false,
+      layoutSavePromise: null,
+      pendingSave: false,
+      saveLayoutOnce: vi.fn(async () => {
+        context.layoutDirty = false;
+        return true;
+      }),
+    };
+
+    await expect(page.autoSaveLayout.call(context)).resolves.toBe(false);
+    expect(context.saveLayoutOnce).not.toHaveBeenCalled();
+    expect(context.pendingSave).toBe(true);
+
+    context.furnitureDragRenderActiveId = "";
+    await expect(page.autoSaveLayout.call(context)).resolves.toBe(true);
+    expect(context.saveLayoutOnce).toHaveBeenCalledTimes(1);
+  });
+
   it("额度确认尚未结束时重复点击只进入一次确认流程", async () => {
     const page = await capturePage("render");
     const confirmation = deferred<void>();

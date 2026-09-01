@@ -30,6 +30,7 @@ type WallDragState = {
 
 type PlanViewerState = {
   furnitureDrag: FurnitureDragState | null;
+  furnitureIconSignature: string;
   gesture: ViewportGestureController | null;
   panBaseX: number;
   panBaseY: number;
@@ -51,6 +52,7 @@ function getState(component: object): PlanViewerState {
   if (!state) {
     state = {
       furnitureDrag: null,
+      furnitureIconSignature: "",
       gesture: null,
       panBaseX: 0,
       panBaseY: 0,
@@ -66,6 +68,22 @@ function getState(component: object): PlanViewerState {
   }
 
   return state;
+}
+
+function toFurnitureStageDelta(
+  state: PlanViewerState,
+  scaleValue: number,
+  deltaPxX: number,
+  deltaPxY: number,
+): { stageDx: number; stageDy: number } {
+  const scale = clampCanvasScale(scaleValue);
+  const rotationRad = (state.rotation * Math.PI) / 180;
+  const rpxX = deltaPxX * state.rpxPerPx;
+  const rpxY = deltaPxY * state.rpxPerPx;
+  return {
+    stageDx: (rpxX * Math.cos(rotationRad) + rpxY * Math.sin(rotationRad)) / scale,
+    stageDy: (-rpxX * Math.sin(rotationRad) + rpxY * Math.cos(rotationRad)) / scale,
+  };
 }
 
 Component({
@@ -154,8 +172,16 @@ Component({
       this.applyTransform();
     },
 
-    // 家具列表更新时清失败标记，避免旧失败态挡住新签名 URL
+    // 只有家具图标来源真正变化时才清失败标记；拖拽只更新位置，不能反复重试图片。
     furniture() {
+      const state = getState(this);
+      const signature = this.properties.furniture
+        .map((item) => `${item.id}:${item.icon}`)
+        .join("|");
+      if (signature === state.furnitureIconSignature) {
+        return;
+      }
+      state.furnitureIconSignature = signature;
       if (Object.keys(this.data.iconFailed).length > 0) {
         this.setData({ iconFailed: {} });
       }
@@ -320,19 +346,20 @@ Component({
       drag.lastY = touch.clientY;
 
       // 屏幕位移 → 舞台位移:逆旋转(pan 模式下 rotation 恒 0 自动退化)+ 逆缩放
-      const scale = clampCanvasScale(this.properties.scale);
-      const rotationRad = (state.rotation * Math.PI) / 180;
-      const rpxX = deltaPxX * state.rpxPerPx;
-      const rpxY = deltaPxY * state.rpxPerPx;
+      const delta = toFurnitureStageDelta(
+        state,
+        this.properties.scale,
+        deltaPxX,
+        deltaPxY,
+      );
       this.triggerEvent("furnituredrag", {
         id: drag.fid,
         phase: "move",
-        stageDx: (rpxX * Math.cos(rotationRad) + rpxY * Math.sin(rotationRad)) / scale,
-        stageDy: (-rpxX * Math.sin(rotationRad) + rpxY * Math.cos(rotationRad)) / scale,
+        ...delta,
       });
     },
 
-    handleFurnitureTouchEnd() {
+    handleFurnitureTouchEnd(event: WechatMiniprogram.TouchEvent) {
       const state = getState(this);
       const drag = state.furnitureDrag;
 
@@ -341,11 +368,19 @@ Component({
       }
 
       state.furnitureDrag = null;
+      const touch = event.changedTouches[0];
+      const delta = touch
+        ? toFurnitureStageDelta(
+          state,
+          this.properties.scale,
+          touch.clientX - drag.lastX,
+          touch.clientY - drag.lastY,
+        )
+        : { stageDx: 0, stageDy: 0 };
       this.triggerEvent("furnituredrag", {
         id: drag.fid,
         phase: "end",
-        stageDx: 0,
-        stageDy: 0,
+        ...delta,
       });
     },
 

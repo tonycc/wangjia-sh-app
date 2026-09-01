@@ -488,6 +488,7 @@ export function snapFurnitureAgainstWall(
   polygonLocal: Point2D[],
   openings: readonly FurnitureWallOpening[] = [],
   sourceWalls: readonly FurnitureWallSegment[] = [],
+  maxDistanceMm = Number.POSITIVE_INFINITY,
 ): WallSnapPose | null {
   if (polygonLocal.length < 3) {
     return null;
@@ -559,7 +560,7 @@ export function snapFurnitureAgainstWall(
       best = { ...pose, distance };
     }
   }
-  return best;
+  return best && best.distance <= Math.max(0, maxDistanceMm) ? best : null;
 }
 
 // 自动吸附朝向:家具中心 → 最近墙的内法向(落位后背靠墙、正面朝房间内)

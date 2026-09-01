@@ -64,6 +64,15 @@ describe("家具贴墙编辑", () => {
     ).toEqual([]);
   });
 
+  it("可限制松手吸附距离，避免家具从房间中部跳到远墙", () => {
+    expect(snapFurnitureAgainstWall(sofa(), rectangle, [], [], 300)).toBeNull();
+
+    const nearWall = sofa({ yMm: 650 });
+    const snapped = snapFurnitureAgainstWall(nearWall, rectangle, [], [], 300);
+    expect(snapped).not.toBeNull();
+    expect(snapped?.yMm).toBeCloseTo(nearWall.depthMm / 2, 6);
+  });
+
   it("最近墙存在门洞时跳过该墙并选择下一条合法墙", () => {
     const item = sofa();
     const snapped = snapFurnitureAgainstWall(item, rectangle, [

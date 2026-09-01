@@ -11,18 +11,55 @@
   <view wx:if="{{layoutWarning && !errorText}}" class="layout-partial-warning">
     {{layoutWarning}}
   </view>
-  <view wx:if="{{errorText}}" class="space-state-wrap">
-    <view class="space-state space-error">{{errorText}}</view>
+  <view wx:if="{{layoutFreshnessErrorText && !errorText}}" class="restore-error-banner">
+    <text>{{layoutFreshnessErrorText}}</text>
+    <view class="restore-retry" bindtap="handleRetryLayoutFreshness">
+      {{layoutFreshnessChecking ? '校验中…' : '重新校验'}}
+    </view>
   </view>
-  <view wx:elif="{{loading}}" class="space-state-wrap">
-    <view class="space-state">加载空间中…</view>
+  <view wx:if="{{restoreErrorText && !errorText}}" class="restore-error-banner">
+    <text>{{restoreErrorText}}</text>
+    <view class="restore-retry" bindtap="handleRetryRestore">
+      {{restoringRenderStates ? '同步中…' : '重新同步'}}
+    </view>
+  </view>
+  <view wx:if="{{errorText}}" class="space-state-wrap">
+    <view class="space-state-content">
+      <view class="space-state space-error">{{errorText}}</view>
+      <button
+        wx:if="{{spaceLoadRetryable}}"
+        class="space-state-retry"
+        plain
+        bindtap="handleRetrySpaces"
+      >重新加载</button>
+    </view>
+  </view>
+  <view wx:elif="{{loading}}" class="space-loading-shell">
+    <view class="space-loading-hero">
+      <view class="space-loading-toolbar">
+        <view class="space-loading-pill"></view>
+      </view>
+      <view class="space-loading-stage">
+        <view class="space-loading-spinner"></view>
+        <view class="space-loading-title">正在准备空间预览…</view>
+        <view class="space-loading-subtitle">直接打开时需要读取最新布局</view>
+      </view>
+    </view>
+    <view class="space-loading-strip">
+      <view class="space-loading-thumbs">
+        <view class="space-loading-thumb"></view>
+        <view class="space-loading-thumb"></view>
+        <view class="space-loading-thumb"></view>
+      </view>
+      <view class="space-loading-action"></view>
+    </view>
   </view>
 
   <block wx:else>
     <view class="hero-wrap">
       <view class="stage-toolbar">
         <view class="view-badge">
-          {{active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : threeDViewMode === 'roomOverview' ? '单空间俯瞰' : '360° 空间预览'}}
+          {{stageBootstrapping ? '正在准备空间' : active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : threeDViewMode === 'roomOverview' ? '单空间俯瞰' : '360° 空间预览'}}
         </view>
         <view class="stage-toolbar-actions">
           <view
@@ -64,6 +101,12 @@
             overview-camera="{{viewerOverviewCamera}}"
             scale="{{overviewScale}}"
             furniture="{{furniture}}"
+            furniture-load-key="{{furnitureLoadKey}}"
+            show-furniture-loading="{{stageBootstrapping || furnitureLoading}}"
+            furniture-loading-title="{{stageBootstrapping ? '正在准备空间预览' : '正在加载家具模型'}}"
+            furniture-loading-progress="{{furnitureProgress}}"
+            furniture-loading-loaded="{{furnitureLoaded}}"
+            furniture-loading-total="{{furnitureTotal}}"
             scene-data="{{sceneData}}"
             bind:camerachange="handleCameraChange"
             bind:furnitureprogress="handleFurnitureProgress"
@@ -79,22 +122,26 @@
           mode="aspectFit"
         ></image>
 
-        <view
-          wx:if="{{furnitureLoading && showViewer && !showImage}}"
-          class="stage-model-loading"
-        >
-          <view class="stage-model-track">
-            <view class="stage-model-fill" style="width: {{furnitureProgress}}%;"></view>
+        <!-- 无可挂载 Viewer 时的准备态兜底；有 Viewer 时统一由组件 cover-view 覆盖原生 Canvas。 -->
+        <view wx:if="{{stageBootstrapping && !showViewer}}" class="stage-bootstrap">
+          <view class="stage-bootstrap-track">
+            <view class="stage-bootstrap-fill"></view>
           </view>
-          <view class="stage-model-caption">加载 3D 模型 {{furnitureProgress}}%</view>
+          <view class="stage-bootstrap-title">
+            {{layoutFreshnessChecking ? '正在校验最新布局…' : '正在同步渲染状态…'}}
+          </view>
+          <view class="stage-bootstrap-subtitle">准备完成后将直接显示当前进度或空间预览</view>
         </view>
 
         <view wx:if="{{active && active.state === 'rendering'}}" class="stage-rendering">
           <view class="render-ring-wrap">
             <view class="render-ring"></view>
-            <view class="render-percent">{{renderProgress}}%</view>
+            <view class="render-percent">{{active.renderProgress}}%</view>
           </view>
-          <view class="render-caption">正在渲染「{{active.label}}」</view>
+          <view class="render-caption">
+            <block wx:if="{{active.renderNotice}}">{{active.renderNotice}}</block>
+            <block wx:else>正在渲染「{{active.label}}」</block>
+          </view>
         </view>
 
         <view wx:if="{{showEmptyStage}}" class="stage-empty">
@@ -107,11 +154,18 @@
           wx:if="{{showImage}}"
           class="stage-image"
           src="{{active.imageUrl}}"
+          data-room-id="{{active.roomId}}"
+          data-image-url="{{active.imageUrl}}"
           mode="aspectFit"
           lazy-load="{{false}}"
           show-menu-by-longpress
+          bindload="handleStageImageLoad"
           binderror="handleStageImageError"
         ></image>
+        <view wx:if="{{showImage && active.imageLoading}}" class="stage-image-loading">
+          <view class="stage-image-loading-spinner"></view>
+          <view class="stage-image-loading-text">正在加载效果图…</view>
+        </view>
       </view>
     </view>
 
@@ -152,6 +206,16 @@
           <text>今日剩余空间渲染 {{quota.remaining}}/{{quota.daily_limit}} 次</text>
           <text class="quota-rule">每个空间每次渲染扣 1 次；同任务失败重试不扣</text>
         </view>
+        <view class="quota-summary quota-loading" wx:elif="{{quotaLoading}}">
+          <text>正在读取今日渲染额度…</text>
+          <text class="quota-rule">空间预览可正常浏览</text>
+        </view>
+        <button
+          class="quota-retry"
+          wx:elif="{{quotaErrorText}}"
+          plain
+          bindtap="handleRetryQuota"
+        >{{quotaErrorText}} · 点击重试</button>
         <view
           class="render-button {{renderDisabled ? 'render-button-disabled' : ''}}"
           data-contract-action="createRenderJob"

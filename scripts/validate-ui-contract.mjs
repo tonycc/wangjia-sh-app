@@ -649,13 +649,19 @@ for (const snippet of [
   'wx:if="{{showFurnitureLoading}}"',
   'hidden="{{showFurnitureLoading}}"',
   "structure-furniture-loading",
-  "正在加载家具模型",
+  "furnitureLoadingTitle",
   "家具模型未加载完成",
   'catchtap="handleFurnitureRetry"',
 ]) {
   if (!structureViewer3dMarkup.includes(snippet)) {
     failures.push(`3D 户型组件缺少 Canvas 原生层加载遮罩: ${snippet}`);
   }
+}
+if (
+  !structureViewer3dScript.includes("furnitureLoadingTitle")
+  || !structureViewer3dScript.includes('value: "正在加载家具模型"')
+) {
+  failures.push("3D 户型组件须提供可复用的加载标题，且默认文案为正在加载家具模型");
 }
 for (const snippet of [
   ".structure-furniture-loading",
@@ -893,7 +899,17 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
   if (layoutConfirmScript.includes("createFloorplanSnapshot")) {
     failures.push("户型布局确认页不得按 plan_id 重新创建原始快照覆盖墙体编辑结果");
   }
-  for (const snippet of ["navigationPending", "pageAlive", "navigating: true", "fail: () =>"]) {
+  for (const snippet of [
+    "navigationPending",
+    "pageAlive",
+    "navigating: true",
+    "fail: () =>",
+    "layoutSavePromise",
+    "flushPendingLayoutSaves",
+    "if (!(await this.autoSaveLayout()))",
+    "stageRenderSpaceHandoff",
+    "clearRenderSpaceHandoff",
+  ]) {
     if (!layoutConfirmScript.includes(snippet)) {
       failures.push(`户型布局确认页缺少路由竞态保护: ${snippet}`);
     }
@@ -954,6 +970,29 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "handleFurnitureSettled",
     "threeDViewMode",
     "selectThreeDViewMode",
+    "pageAlive",
+    "renderSubmitting",
+    "restoreErrorText",
+    "selectRenderRestoreCandidates",
+    "isRenderJobRestoreCompatible",
+    "pollingTimers",
+    "renderPollDelayMs",
+    "imageLoading",
+    "canApplyRoomImageResult",
+    "takeRenderSpaceHandoff",
+    "presentSpaces",
+    "revalidateHandoff",
+    "isRenderSpacePresentationCurrent",
+    "layoutFreshnessChecking",
+    "stageBootstrapping",
+    "waitForActiveFurnitureSettled",
+    "e.detail.loadKey !== this.data.furnitureLoadKey",
+    "canRecoverFailedRenderJob",
+    "ensureQuotaAfterFailedRecovery",
+    "quotaLoading",
+    "quotaErrorText",
+    "handleRetryQuota",
+    "handleRetrySpaces",
   ]) {
     if (!renderSpaceScript.includes(snippet)) {
       failures.push(`逐空间效果页缺少机位选择渲染链路: ${snippet}`);
@@ -971,16 +1010,46 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "strip-track",
     "item.defaultThumbnailUrl",
     "{{renderButtonText}}",
-    "stage-model-loading",
-    "加载 3D 模型",
+    'furniture-load-key="{{furnitureLoadKey}}"',
+    'show-furniture-loading="{{stageBootstrapping || furnitureLoading}}"',
+    'furniture-loading-title="{{stageBootstrapping ? \'正在准备空间预览\' : \'正在加载家具模型\'}}"',
+    'furniture-loading-progress="{{furnitureProgress}}"',
+    'furniture-loading-loaded="{{furnitureLoaded}}"',
+    'furniture-loading-total="{{furnitureTotal}}"',
     'bind:furnituresettled="handleFurnitureSettled"',
+    'bindload="handleStageImageLoad"',
+    'data-room-id="{{active.roomId}}"',
+    "stage-image-loading",
+    "handleRetryRestore",
+    "space-loading-shell",
+    "handleRetrySpaces",
+    "handleRetryQuota",
+    "handleRetryLayoutFreshness",
+    "空间预览可正常浏览",
+    "stage-bootstrap",
+    "正在校验最新布局",
   ]) {
     if (!renderSpaceMarkup.includes(snippet)) {
       failures.push(`逐空间效果页缺少 3D 机位预览 UI: ${snippet}`);
     }
   }
+  if (renderSpaceMarkup.includes('class="stage-model-loading')) {
+    failures.push("逐空间效果页不得用普通 view 覆盖原生 WebGL Canvas，加载进度必须使用组件 cover-view");
+  }
   if (renderSpaceMarkup.includes("defer-placeholders") || renderSpaceScript.includes("buildFurnitureModelGroup")) {
     failures.push("逐空间效果页不得再使用参数化体块占位（defer-placeholders / buildFurnitureModelGroup）");
+  }
+  const pollSpaceBlock = renderSpaceScript.match(
+    /pollSpace\(roomId: string, jobId: string\): void \{[\s\S]*?\n  \},\n\n  updateSpace/,
+  )?.[0] ?? "";
+  if (!pollSpaceBlock || pollSpaceBlock.includes("setInterval(")) {
+    failures.push("逐空间效果页任务轮询必须等待上一请求结束后再调度，不得使用可重叠的 setInterval");
+  }
+  const loadSpacesBlock = renderSpaceScript.match(
+    /async loadSpaces\(lifecycleGeneration: number\): Promise<void> \{[\s\S]*?\n  \},\n\n  \/\*\*\n   \* 交接数据/,
+  )?.[0] ?? "";
+  if (!loadSpacesBlock || loadSpacesBlock.includes("getTodayQuota(")) {
+    failures.push("逐空间效果页首屏不得等待额度接口，额度必须独立加载");
   }
   if (!renderSpaceMarkup.includes('src="{{item.defaultThumbnailUrl || item.imageUrl}}"')) {
     failures.push("逐空间效果页底部空间条须优先默认 3D 缩略图，否则动态回退效果图");
@@ -1009,6 +1078,22 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   }
   if (!renderSpaceMarkup.includes("thumbnailFreezeUrl")) {
     failures.push("后台补截须用主舞台冻结帧遮罩，避免切景闪烁");
+  }
+  const stageFreezeStyle = Array.from(renderSpaceStyles.matchAll(
+    /\n\.stage-freeze\s*\{[\s\S]*?\n\}/g,
+  )).at(-1)?.[0] ?? "";
+  if (!stageFreezeStyle.includes("z-index: 10;")) {
+    failures.push("后台补截冻结帧必须覆盖模型加载层，避免自动恢复时再次露出进度条");
+  }
+  const thumbnailWarmupBlock = renderSpaceScript.match(
+    /async runThumbnailWarmup\([\s\S]*?\n  \},\n\n  \/\*\* 仅切换离屏 Viewer/,
+  )?.[0] ?? "";
+  if (
+    !thumbnailWarmupBlock.includes("await this.reconcileActiveRoomViewer(true)")
+    || thumbnailWarmupBlock.indexOf("await this.reconcileActiveRoomViewer(true)")
+      > thumbnailWarmupBlock.lastIndexOf('thumbnailFreezeUrl: ""')
+  ) {
+    failures.push("后台补截必须先恢复并稳定当前房间 Viewer，再清除冻结帧");
   }
   if (
     !renderSpaceScript.includes("layoutPartialWarning")

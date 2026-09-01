@@ -32,7 +32,7 @@
   >
     <cover-view class="structure-furniture-loading-card">
       <cover-view class="structure-furniture-loading-title">
-        {{furnitureLoadingError ? '家具模型未加载完成' : '正在加载家具模型'}}
+        {{furnitureLoadingError ? '家具模型未加载完成' : furnitureLoadingTitle}}
       </cover-view>
       <cover-view class="structure-furniture-loading-track">
         <cover-view

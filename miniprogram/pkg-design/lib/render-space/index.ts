@@ -35,6 +35,7 @@ import type {
   getRenderJob,
   getStructureLayout,
   getStructureSnapshot,
+  RenderJobListItem,
 } from "../../../services/api";
 
 export const MIN_ROOM_AREA_SQM = 2; // 碎片房间(<2㎡)不进可渲染列表
@@ -329,6 +330,105 @@ export type RenderJobResult = Awaited<ReturnType<typeof getRenderJob>>;
 export type StructureLayoutResult = Awaited<ReturnType<typeof getStructureLayout>>;
 export type StructureSnapshotResult = Awaited<ReturnType<typeof getStructureSnapshot>>;
 export type RenderSceneResult = NonNullable<RenderJobResult["scenes"]>[number];
+
+/**
+ * 一次性交接数据只能用于抢先构建页面骨架；布局版本与结构修订均一致后，
+ * 才能视为已和服务端当前数据对齐并开放付费渲染。
+ */
+export function isRenderSpacePresentationCurrent(
+  cachedLayout: StructureLayoutResult,
+  cachedStructure: StructureSnapshotResult,
+  latestLayout: StructureLayoutResult,
+  latestStructure: StructureSnapshotResult,
+): boolean {
+  return cachedLayout.structure_snapshot_id === latestLayout.structure_snapshot_id
+    && cachedLayout.structure_hash === latestLayout.structure_hash
+    && cachedLayout.layout_revision === latestLayout.layout_revision
+    && cachedStructure.id === latestStructure.id
+    && cachedStructure.edit_revision === latestStructure.edit_revision;
+}
+
+/** 失败任务带 jobId 时可先尝试同任务重试或额度冲正，不应被 0 额度预检挡住。 */
+export function canRecoverFailedRenderJob(
+  space: { jobId: string; state: SpaceState } | null | undefined,
+): boolean {
+  return Boolean(space?.state === "failed" && space.jobId);
+}
+
+const RESTORE_JOB_DETAIL_LIMIT = 24;
+const ACTIVE_RESTORE_JOB_STATUSES = new Set<RenderJobListItem["status"]>([
+  "CREATED",
+  "PLAN_RESOLVED",
+  "STRUCTURE_READY",
+  "QUEUED",
+  "RENDERING",
+  "PARTIAL_READY",
+]);
+
+function renderJobTimestamp(job: RenderJobListItem): number {
+  const value = job.updated_at || job.created_at || "";
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function renderJobRestorePriority(job: RenderJobListItem): number {
+  return ACTIVE_RESTORE_JOB_STATUSES.has(job.status) ? 0 : 1;
+}
+
+/**
+ * 历史恢复候选：先按户型与列表中已知的风格收窄，再优先保留进行中任务并按更新时间倒序。
+ * 列表项可能没有风格，此时保留给详情做严格校验。
+ */
+export function selectRenderRestoreCandidates(
+  jobs: RenderJobListItem[],
+  planId: string,
+  styleId: string,
+): RenderJobListItem[] {
+  return jobs
+    .filter((job) =>
+      job.floor_plan_snapshot?.source_plan_id === planId
+      && (!job.style_template || job.style_template.id === styleId)
+    )
+    .sort((left, right) =>
+      renderJobRestorePriority(left) - renderJobRestorePriority(right)
+      || renderJobTimestamp(right) - renderJobTimestamp(left)
+    )
+    .slice(0, RESTORE_JOB_DETAIL_LIMIT);
+}
+
+/** 详情必须同时匹配结构快照与当前风格，禁止换风格后恢复旧效果图。 */
+export function isRenderJobRestoreCompatible(
+  job: RenderJobResult,
+  snapshotId: string,
+  styleId: string,
+): boolean {
+  return job.structure_snapshot?.id === snapshotId
+    && job.style_template?.id === styleId;
+}
+
+/** 图片下载/加载异步结果只能回写仍处于同一空间、同一 URL 的当前页面。 */
+export function canApplyRoomImageResult(input: {
+  activeRoomId: string;
+  currentUrl: string;
+  expectedUrl: string;
+  pageAlive: boolean;
+  roomId: string;
+}): boolean {
+  return input.pageAlive
+    && input.activeRoomId === input.roomId
+    && input.currentUrl === input.expectedUrl;
+}
+
+/** 前台等待预算结束后降频轮询，任务仍在后台继续。 */
+export function renderPollDelayMs(
+  elapsedMs: number,
+  waitBudgetMs: number,
+  pollingIntervalMs: number,
+): number {
+  return elapsedMs >= waitBudgetMs
+    ? Math.max(15_000, pollingIntervalMs)
+    : pollingIntervalMs;
+}
 
 // 房内家具平面位置(世界坐标)，只用于移动安全校验。
 export interface SpaceFurniturePoint {

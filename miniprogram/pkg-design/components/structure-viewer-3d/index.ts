@@ -218,6 +218,10 @@ Component({
       type: Number,
       value: 0,
     },
+    furnitureLoadingTitle: {
+      type: String,
+      value: "正在加载家具模型",
+    },
     furnitureLoadingLoaded: {
       type: Number,
       value: 0,

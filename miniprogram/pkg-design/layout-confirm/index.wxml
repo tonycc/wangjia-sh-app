@@ -155,7 +155,7 @@
         bindtap="handleCreateRenderJob"
       >
         <view class="render-icon"></view>
-        <view>{{creating ? "创建中" : "渲染"}}</view>
+        <view>{{creating ? "打开中" : "渲染"}}</view>
       </view>
     </view>
   </view>

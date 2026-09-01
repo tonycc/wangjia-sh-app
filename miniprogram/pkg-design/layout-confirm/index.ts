@@ -59,6 +59,10 @@ import {
   forEachPreviewArtifactRoom,
   previewLodSourcesBySlot,
 } from "../lib/gltf/preview-artifact-furniture";
+import {
+  clearRenderSpaceHandoff,
+  stageRenderSpaceHandoff,
+} from "../lib/render-space/handoff";
 
 type LayoutPresentation = "structure" | "draft" | "final";
 
@@ -439,6 +443,9 @@ Page({
   layoutEditGeneration: 0,
   savingLayout: false,
   pendingSave: false,
+  // 自动保存只允许一个串行 worker；渲染入口会等待该 Promise，避免 PUT 尚未完成
+  // 就跳到效果页并读取到旧布局。
+  layoutSavePromise: null as Promise<boolean> | null,
   layoutPresentationToken: 0,
   previewArtifactGeneration: 0,
   // preview-artifact 与真实 GLB 是连续两段加载；只有当前批次两段都结束才收起 3D 遮罩。
@@ -878,8 +885,8 @@ Page({
     }
   },
 
-  // 自动保存:防重入,保存期间的新改动排队补存一次;
-  // 422(家具出房间)提示后保留本地摆位待用户继续调整;409 拉最新布局刷新
+  // 自动保存:同一 worker 串行清空保存期间产生的新改动。所有调用方共享同一个
+  // Promise，渲染入口因此可以等待最后一次布局真正落库。
   async autoSaveLayout(): Promise<boolean> {
     const snapshotId = this.data.structureSnapshotId;
 
@@ -889,14 +896,42 @@ Page({
       this.pendingSave = false;
       return true;
     }
+    if (this.layoutSavePromise) {
+      if (this.layoutDirty) {
+        this.pendingSave = true;
+      }
+      return this.layoutSavePromise;
+    }
     if (!snapshotId || !this.layoutDirty) {
       return !this.layoutDirty;
     }
-    if (this.savingLayout) {
-      this.pendingSave = true;
-      return false;
-    }
 
+    const savePromise = this.flushPendingLayoutSaves(snapshotId);
+    this.layoutSavePromise = savePromise;
+    try {
+      return await savePromise;
+    } finally {
+      if (this.layoutSavePromise === savePromise) {
+        this.layoutSavePromise = null;
+      }
+    }
+  },
+
+  async flushPendingLayoutSaves(snapshotId: string): Promise<boolean> {
+    while (this.layoutDirty || this.pendingSave) {
+      this.pendingSave = false;
+      if (!this.layoutDirty) {
+        continue;
+      }
+      if (!(await this.saveLayoutOnce(snapshotId))) {
+        return false;
+      }
+    }
+    return true;
+  },
+
+  // 422(家具出房间)提示后保留本地摆位待用户继续调整;409 拉最新布局刷新。
+  async saveLayoutOnce(snapshotId: string): Promise<boolean> {
     this.savingLayout = true;
     const saveGeneration = this.layoutEditGeneration;
     this.layoutDirty = false;
@@ -942,48 +977,54 @@ Page({
           }));
       }
       // 保存后的布局同步给鸟瞰 3D,切到 3D 时家具位置与 2D 一致(聚焦时只取该空间)
-      this.setData({
-        threeFurniture: toThreeFurnitureItems(updated, this.data.focusRoomId || undefined),
-      });
-      // 统一从已按 generation 协调过的编辑态刷新，避免旧响应覆盖新拖动。
-      this.refreshEditOverlay();
-      void this.loadThreePreviewFurniture(this.data.focusRoomId);
+      if (this.pageAlive) {
+        this.setData({
+          threeFurniture: toThreeFurnitureItems(updated, this.data.focusRoomId || undefined),
+        });
+        // 统一从已按 generation 协调过的编辑态刷新，避免旧响应覆盖新拖动。
+        this.refreshEditOverlay();
+        void this.loadThreePreviewFurniture(this.data.focusRoomId);
+      }
       return true;
     } catch (error) {
       this.layoutDirty = true;
       if (error instanceof ApiError && error.statusCode === 409) {
         // 版本冲突(其它端已保存新布局):拉取最新覆盖本地,避免反复冲突
-        wx.showToast({ icon: "none", title: "布局已在其它设备更新,已同步最新" });
-        void this.loadGeometricPreview(snapshotId);
+        if (this.pageAlive) {
+          wx.showToast({ icon: "none", title: "布局已在其它设备更新,已同步最新" });
+          void this.loadGeometricPreview(snapshotId);
+        }
         return false;
       }
       if (isLayoutSolverError(error)) {
-        wx.showToast({
-          icon: "none",
-          title: getErrorMessage(error, "家具布局生成失败,请稍后重试"),
-          duration: 2600,
-        });
+        if (this.pageAlive) {
+          wx.showToast({
+            icon: "none",
+            title: getErrorMessage(error, "家具布局生成失败,请稍后重试"),
+            duration: 2600,
+          });
+        }
         return false;
       }
       if (error instanceof ApiError && error.statusCode === 422) {
-        wx.showToast({
-          icon: "none",
-          title: "家具越界或进入墙体,请调整红框家具",
-          duration: 2200,
-        });
+        if (this.pageAlive) {
+          wx.showToast({
+            icon: "none",
+            title: "家具越界或进入墙体,请调整红框家具",
+            duration: 2200,
+          });
+        }
         return false;
       }
-      wx.showToast({
-        icon: "none",
-        title: getErrorMessage(error, "布局保存失败,请稍后重试"),
-      });
+      if (this.pageAlive) {
+        wx.showToast({
+          icon: "none",
+          title: getErrorMessage(error, "布局保存失败,请稍后重试"),
+        });
+      }
       return false;
     } finally {
       this.savingLayout = false;
-      if (this.pendingSave) {
-        this.pendingSave = false;
-        void this.autoSaveLayout();
-      }
     }
   },
 
@@ -1250,8 +1291,8 @@ Page({
     this.navigationPending = true;
     this.setData({ creating: true, errorMessage: "", navigating: true });
 
-    // 渲染前兜底:布局有未保存改动(自动保存失败残留)先保存,失败阻断
-    if (this.layoutDirty && !(await this.autoSaveLayout())) {
+    // 渲染前等待正在进行或排队中的所有布局保存；失败时阻断跳转。
+    if (!(await this.autoSaveLayout())) {
       if (this.pageAlive) {
         this.navigationPending = false;
         this.setData({ creating: false, navigating: false });
@@ -1264,6 +1305,21 @@ Page({
       return;
     }
 
+    // 上一页已经持有服务端确认后的结构与布局。通过同运行时的一次性交接让效果页
+    // 同步构建首屏，避免跳转后为相同数据再次展示整页等待态。
+    if (
+      this.structureSnapshot?.id === snapshotId
+      && this.layoutData?.structure_snapshot_id === snapshotId
+    ) {
+      stageRenderSpaceHandoff({
+        layout: this.layoutData,
+        sourcePlanId: plan.plan_id,
+        snapshotId,
+        structure: this.structureSnapshot,
+        styleId: style.id,
+      });
+    }
+
     // 逐空间渲染:进入效果页(plan/style 已存于 storage),用户在页内选空间逐个渲染。
     // 带上当前聚焦空间,效果页固定该视图,不在缩略图加载时跳房。
     const focusRoomId = this.data.focusRoomId;
@@ -1273,6 +1329,7 @@ Page({
     wx.navigateTo({
       url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(snapshotId)}${roomQuery}`,
       fail: () => {
+        clearRenderSpaceHandoff(snapshotId);
         this.navigationPending = false;
         if (!this.pageAlive) {
           return;

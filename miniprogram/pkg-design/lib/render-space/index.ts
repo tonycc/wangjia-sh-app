@@ -107,6 +107,100 @@ export function resolveFurnitureReload(input: {
   };
 }
 
+export type RoomFurnitureResourceStatus = "idle" | "loading" | "ready" | "failed";
+
+type RoomFurnitureResourceEntry<T> =
+  | { status: "loading"; promise: Promise<T> }
+  | { status: "ready"; value: T }
+  | { status: "failed" };
+
+/**
+ * 页面生命周期内的空间家具资源缓存。相同 key 的并发读取共用一笔请求；失败项允许
+ * 下次读取重新尝试，clear 后旧请求即使返回也不能重新写入缓存。
+ */
+export class RoomFurnitureResourceCache<T> {
+  private readonly entries = new Map<string, RoomFurnitureResourceEntry<T>>();
+
+  status(key: string): RoomFurnitureResourceStatus {
+    return this.entries.get(key)?.status ?? "idle";
+  }
+
+  getReady(key: string): T | undefined {
+    const entry = this.entries.get(key);
+    return entry?.status === "ready" ? entry.value : undefined;
+  }
+
+  load(key: string, loader: () => Promise<T>): Promise<T> {
+    const current = this.entries.get(key);
+    if (current?.status === "ready") {
+      return Promise.resolve(current.value);
+    }
+    if (current?.status === "loading") {
+      return current.promise;
+    }
+
+    const loadingEntry = { status: "loading" } as {
+      status: "loading";
+      promise: Promise<T>;
+    };
+    loadingEntry.promise = Promise.resolve()
+      .then(loader)
+      .then(
+        (value) => {
+          if (this.entries.get(key) === loadingEntry) {
+            this.entries.set(key, { status: "ready", value });
+          }
+          return value;
+        },
+        (error: unknown) => {
+          if (this.entries.get(key) === loadingEntry) {
+            this.entries.set(key, { status: "failed" });
+          }
+          throw error;
+        },
+      );
+    this.entries.set(key, loadingEntry);
+    return loadingEntry.promise;
+  }
+
+  invalidate(key: string): void {
+    this.entries.delete(key);
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+}
+
+/** artifact 缓存同时绑定结构、布局、风格及场景来源，避免复用过期家具资产。 */
+export function roomFurnitureResourceKey(input: {
+  snapshotId: string;
+  structureHash: string;
+  layoutRevision: number;
+  roomId: string;
+  styleId: string;
+  jobId?: string;
+  sceneId?: string;
+}): string {
+  return JSON.stringify([
+    input.snapshotId,
+    input.structureHash,
+    input.layoutRevision,
+    input.roomId,
+    input.styleId,
+    input.jobId ?? "",
+    input.sceneId ?? "",
+  ]);
+}
+
+/** 首屏完成后，普通空间切换只能使用非阻断式状态，不得重新盖住 3D 舞台。 */
+export function shouldShowBlockingFurnitureLoading(input: {
+  stageBootstrapping: boolean;
+  firstSpaceReady: boolean;
+}): boolean {
+  return input.stageBootstrapping || !input.firstSpaceReady;
+}
+
 /**
  * 空间条展示地址：优先 3D 默认机位缩略图，否则回退效果图。
  * 不得把 imageUrl 写入 defaultThumbnailUrl，否则重渲染后会残留旧结果。
@@ -160,13 +254,13 @@ export function canMutateWarmupViewer(input: {
 export function canApplyPreviewFurniture(input: {
   activeRoomId: string;
   roomId: string;
-  previewArtifactGeneration: number;
-  artifactGeneration: number;
+  requestPresentationGeneration: number;
+  currentPresentationGeneration: number;
   thumbnailWarmupActive: boolean;
   warmupGeneration?: number;
   thumbnailGeneration: number;
 }): boolean {
-  if (input.previewArtifactGeneration !== input.artifactGeneration) {
+  if (input.requestPresentationGeneration !== input.currentPresentationGeneration) {
     return false;
   }
   if (input.activeRoomId === input.roomId) {

@@ -99,8 +99,8 @@
             scale="{{overviewScale}}"
             furniture="{{furniture}}"
             furniture-load-key="{{furnitureLoadKey}}"
-            show-furniture-loading="{{stageBootstrapping || furnitureLoading}}"
-            furniture-loading-title="{{stageBootstrapping ? '正在准备空间预览' : '正在加载家具模型'}}"
+            show-furniture-loading="{{stageBootstrapping || !firstSpaceReady}}"
+            furniture-loading-title="{{stageBootstrapping ? '正在准备空间预览' : '正在加载当前空间'}}"
             furniture-loading-progress="{{furnitureProgress}}"
             furniture-loading-loaded="{{furnitureLoaded}}"
             furniture-loading-total="{{furnitureTotal}}"
@@ -184,6 +184,9 @@
                 mode="aspectFill"
               ></image>
               <view wx:else class="strip-ph"></view>
+              <view wx:if="{{item.previewLoading}}" class="strip-preview-loading">
+                <view class="strip-preview-spinner"></view>
+              </view>
               <view class="strip-state strip-state-{{item.state}}"></view>
             </view>
             <text class="strip-label {{activeRoomId === item.roomId ? 'strip-label-on' : ''}}">

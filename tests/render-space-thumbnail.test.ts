@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { UserCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 import {
@@ -16,11 +16,14 @@ import {
   spaceStripDisplayUrl,
   pickPreferredRoomId,
   resolveFurnitureReload,
+  roomFurnitureResourceKey,
+  RoomFurnitureResourceCache,
   canApplyPreviewFurniture,
   canMutateWarmupViewer,
   roomsNeedingStripThumbnail,
   selectedCameraForSpace,
   shouldContinueThumbnailWarmup,
+  shouldShowBlockingFurnitureLoading,
   shouldScheduleThumbnailCapture,
   ThumbnailCaptureQueue,
   type SpaceCore,
@@ -98,7 +101,7 @@ describe("pickPreferredRoomId", () => {
 });
 
 describe("resolveFurnitureReload / thumbnail schedule", () => {
-  it("A→B 清空家具时同步清空已加载标记，再回 A 必须重载", () => {
+  it("A→B→A 仍需重建单 Viewer 场景，但 artifact 可由房间缓存复用", () => {
     const leaveA = resolveFurnitureReload({
       furnitureLoadedRoomId: "A",
       targetRoomId: "B",
@@ -229,8 +232,8 @@ describe("resolveFurnitureReload / thumbnail schedule", () => {
   it("切房后离屏家具响应不得覆盖当前房间", () => {
     const base = {
       activeRoomId: "bed",
-      previewArtifactGeneration: 5,
-      artifactGeneration: 5,
+      requestPresentationGeneration: 5,
+      currentPresentationGeneration: 5,
       thumbnailWarmupActive: true,
       warmupGeneration: 2,
       thumbnailGeneration: 2,
@@ -254,6 +257,92 @@ describe("resolveFurnitureReload / thumbnail schedule", () => {
       roomId: "bed",
       thumbnailGeneration: 3,
     })).toBe(true);
+    expect(canApplyPreviewFurniture({
+      ...base,
+      roomId: "bed",
+      currentPresentationGeneration: 6,
+    })).toBe(false);
+  });
+});
+
+describe("RoomFurnitureResourceCache", () => {
+  it("相同空间的并发读取共用一笔请求并复用结果", async () => {
+    const cache = new RoomFurnitureResourceCache<string>();
+    const loader = vi.fn(async () => "furniture-a");
+
+    const first = cache.load("room-a", loader);
+    const second = cache.load("room-a", loader);
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      "furniture-a",
+      "furniture-a",
+    ]);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(cache.status("room-a")).toBe("ready");
+    await expect(cache.load("room-a", loader)).resolves.toBe("furniture-a");
+    expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it("失败项允许下一次读取重新请求", async () => {
+    const cache = new RoomFurnitureResourceCache<string>();
+    const loader = vi.fn()
+      .mockRejectedValueOnce(new Error("expired"))
+      .mockResolvedValueOnce("fresh");
+
+    await expect(cache.load("room-a", loader)).rejects.toThrow("expired");
+    expect(cache.status("room-a")).toBe("failed");
+    await expect(cache.load("room-a", loader)).resolves.toBe("fresh");
+    expect(loader).toHaveBeenCalledTimes(2);
+  });
+
+  it("清空缓存后旧在途响应不能回填新布局", async () => {
+    const cache = new RoomFurnitureResourceCache<string>();
+    let resolveOld!: (value: string) => void;
+    const oldRequest = cache.load("room-a", () => new Promise<string>((resolve) => {
+      resolveOld = resolve;
+    }));
+    await Promise.resolve();
+
+    cache.clear();
+    await expect(cache.load("room-a", async () => "new-layout")).resolves.toBe("new-layout");
+    resolveOld("old-layout");
+    await expect(oldRequest).resolves.toBe("old-layout");
+
+    expect(cache.getReady("room-a")).toBe("new-layout");
+  });
+
+  it("结构、布局版本或场景来源变化时生成不同缓存 key", () => {
+    const base = {
+      snapshotId: "snapshot-1",
+      structureHash: "hash-1",
+      layoutRevision: 3,
+      roomId: "room-a",
+      styleId: "style-1",
+    };
+    const first = roomFurnitureResourceKey(base);
+
+    expect(roomFurnitureResourceKey(base)).toBe(first);
+    expect(roomFurnitureResourceKey({ ...base, layoutRevision: 4 })).not.toBe(first);
+    expect(roomFurnitureResourceKey({
+      ...base,
+      jobId: "job-1",
+      sceneId: "scene-1",
+    })).not.toBe(first);
+  });
+
+  it("首屏完成后普通房间加载不再触发阻断遮罩", () => {
+    expect(shouldShowBlockingFurnitureLoading({
+      stageBootstrapping: true,
+      firstSpaceReady: true,
+    })).toBe(true);
+    expect(shouldShowBlockingFurnitureLoading({
+      stageBootstrapping: false,
+      firstSpaceReady: false,
+    })).toBe(true);
+    expect(shouldShowBlockingFurnitureLoading({
+      stageBootstrapping: false,
+      firstSpaceReady: true,
+    })).toBe(false);
   });
 });
 

@@ -951,6 +951,12 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "restoringRenderStates",
     "markPendingDefaultThumbnail",
     "resolveFurnitureReload",
+    "RoomFurnitureResourceCache",
+    "roomFurnitureCache",
+    "roomFurnitureKey",
+    "prefetchRoomFurniture",
+    "firstSpaceReady",
+    "spaceSwitchLoadingRoomId",
     "abortThumbnailWorkOnRoomChange",
     "cancelThumbnailWarmupAndRestore",
     "reconcileActiveRoomViewer",
@@ -1006,8 +1012,8 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "item.defaultThumbnailUrl",
     "{{renderButtonText}}",
     'furniture-load-key="{{furnitureLoadKey}}"',
-    'show-furniture-loading="{{stageBootstrapping || furnitureLoading}}"',
-    'furniture-loading-title="{{stageBootstrapping ? \'正在准备空间预览\' : \'正在加载家具模型\'}}"',
+    'show-furniture-loading="{{stageBootstrapping || !firstSpaceReady}}"',
+    'furniture-loading-title="{{stageBootstrapping ? \'正在准备空间预览\' : \'正在加载当前空间\'}}"',
     'furniture-loading-progress="{{furnitureProgress}}"',
     'furniture-loading-loaded="{{furnitureLoaded}}"',
     'furniture-loading-total="{{furnitureTotal}}"',
@@ -1022,11 +1028,15 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "handleRetryLayoutFreshness",
     "空间预览可正常浏览",
     "stage-bootstrap",
+    "strip-preview-loading",
     "正在校验最新布局",
   ]) {
     if (!renderSpaceMarkup.includes(snippet)) {
       failures.push(`逐空间效果页缺少 3D 机位预览 UI: ${snippet}`);
     }
+  }
+  if (renderSpaceMarkup.includes("stageBootstrapping || furnitureLoading")) {
+    failures.push("首屏完成后不得再次用家具加载状态阻断整个 3D 舞台");
   }
   if (renderSpaceMarkup.includes('class="stage-model-loading')) {
     failures.push("逐空间效果页不得用普通 view 覆盖原生 WebGL Canvas，加载进度必须使用组件 cover-view");

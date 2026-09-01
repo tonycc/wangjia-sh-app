@@ -451,6 +451,76 @@ describe("渲染主链路并发保护", () => {
     expect(context.completeFurnitureLoad).toHaveBeenCalledTimes(1);
   });
 
+  it("快速切房后旧空间 artifact 只进入缓存，不覆盖当前 Viewer", async () => {
+    const page = await capturePage("render");
+    const furniture = deferred<Array<Record<string, unknown>>>();
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        activeRoomId: "room-a",
+        snapshotId: "snapshot-1",
+        thumbnailGeneration: 2,
+        thumbnailWarmupActive: false,
+      },
+      layout: {},
+      pageAlive: true,
+      spacePresentationGeneration: 5,
+      resolveRoomFurniture: vi.fn(() => furniture.promise),
+      applyFurnitureAfterArtifact: vi.fn(),
+      nextFurnitureLoadKey: vi.fn(() => 8),
+    };
+
+    const loading = page.loadPreviewFurniture.call(context, "room-a") as Promise<boolean>;
+    context.data.activeRoomId = "room-b";
+    furniture.resolve([]);
+
+    await expect(loading).resolves.toBe(false);
+    expect(context.applyFurnitureAfterArtifact).not.toHaveBeenCalled();
+  });
+
+  it("首个空间完成后永久关闭中央家具遮罩并清除切房冻结帧", async () => {
+    const page = await capturePage("render");
+    const wxRuntime = (globalThis as unknown as {
+      wx: Record<string, unknown>;
+    }).wx;
+    Object.assign(wxRuntime, { nextTick: (callback: () => void) => callback() });
+    const room = {
+      roomId: "room-a",
+      previewLoading: true,
+    };
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        active: room,
+        activeRoomId: "room-a",
+        firstSpaceReady: false,
+        furnitureLoading: true,
+        spaces: [room],
+        thumbnailFreezeUrl: "room-a.jpg",
+        thumbnailWarmupActive: false,
+      },
+      pageAlive: true,
+      furnitureLoadedRoomId: "room-a",
+      previewModelsPending: true,
+      spaceSwitchLoadingRoomId: "room-a",
+      clearFurnitureLoadTimer: vi.fn(),
+      selectComponent: vi.fn(() => ({ relayoutCanvas: vi.fn() })),
+      setData(patch: Record<string, unknown>, callback?: () => void) {
+        Object.assign(this.data, patch);
+        callback?.();
+      },
+    };
+
+    page.completeFurnitureLoad.call(context);
+
+    expect(context.data.firstSpaceReady).toBe(true);
+    expect(context.data.furnitureLoading).toBe(false);
+    expect(context.data.thumbnailFreezeUrl).toBe("");
+    expect(context.data.spaces[0].previewLoading).toBe(false);
+  });
+
   it("失败任务即使剩余 0 次也能进入冲正后的新机位确认", async () => {
     const page = await capturePage("render");
     const space = {

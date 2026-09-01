@@ -1,6 +1,6 @@
 {
   "name": "@ai-interior/wechat-miniapp",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "scripts": {
     "dev": "echo \"用微信开发者工具打开本仓库根目录\"",

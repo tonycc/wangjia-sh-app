@@ -14,36 +14,6 @@ export function hasPartialLayoutFailures(
   return Boolean(failedRooms && failedRooms.length > 0);
 }
 
-/** 部分布局成功时生成简短、非阻断的空间提示。 */
-export function layoutPartialWarning(
-  failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
-): string {
-  if (!hasPartialLayoutFailures(failedRooms)) {
-    return "";
-  }
-  const failures = failedRooms ?? [];
-  const labels = Array.from(new Set(
-    failures
-      .map((room) => room.room_label.trim())
-      .filter((label) => label.length > 0),
-  ));
-  let subject = labels[0] || "该空间";
-  if (failures.length > 1) {
-    subject = labels.length > 0
-      ? `${labels.slice(0, 2).join("、")}等${failures.length}个空间`
-      : `${failures.length}个空间`;
-  }
-  return `${subject}暂未生成家具布局，已跳过；其他空间可继续预览和渲染`;
-}
-
-/** 布局确认页的 PUT 要求整户成功，部分布局只能查看，不能调整家具。 */
-export function layoutPartialReadOnlyWarning(
-  failedRooms: readonly LayoutFailedRoomSummary[] | undefined,
-): string {
-  const warning = layoutPartialWarning(failedRooms);
-  return warning ? `${warning}；部分布局暂不支持调整家具` : "";
-}
-
 /**
  * 布局页鸟瞰 3D 家具进度：房间 preview-artifact 准备占前 20%，真实模型逐件加载占后 80%。
  * 模型全部回调后仍停在 99%，由 settled 事件把遮罩安全收起并写成 100%。

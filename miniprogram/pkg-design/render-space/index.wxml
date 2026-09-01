@@ -8,9 +8,6 @@
     </view>
   </view>
 
-  <view wx:if="{{layoutWarning && !errorText}}" class="layout-partial-warning">
-    {{layoutWarning}}
-  </view>
   <view wx:if="{{layoutFreshnessErrorText && !errorText}}" class="restore-error-banner">
     <text>{{layoutFreshnessErrorText}}</text>
     <view class="restore-retry" bindtap="handleRetryLayoutFreshness">

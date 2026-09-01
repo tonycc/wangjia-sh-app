@@ -78,7 +78,6 @@ import {
   applyPreviewLodToFurniture,
   previewLodSourcesBySlot,
 } from "../lib/gltf/preview-artifact-furniture";
-import { layoutPartialWarning } from "../lib/floorplan/layout-preview";
 import { takeRenderSpaceHandoff } from "../lib/render-space/handoff";
 
 const THUMBNAIL_SNAPSHOT_TIMEOUT_MS = 5000;
@@ -110,7 +109,6 @@ Page({
   data: {
     loading: true,
     errorText: "",
-    layoutWarning: "",
     snapshotId: "",
     spaces: [] as SpaceItem[],
     active: null as SpaceItem | null,
@@ -303,7 +301,6 @@ Page({
     this.setData({
       loading: true,
       errorText: "",
-      layoutWarning: "",
       restoreErrorText: "",
       layoutFreshnessChecking: false,
       layoutFreshnessErrorText: "",
@@ -328,7 +325,6 @@ Page({
         stageBootstrapping: false,
         restoringRenderStates: false,
         errorText: getErrorMessage(error, "空间列表加载失败"),
-        layoutWarning: "",
         spaceLoadRetryable: true,
       });
     }
@@ -460,14 +456,12 @@ Page({
       renderNotice: "",
       renderProgress: 0,
     }));
-    const layoutWarning = layoutPartialWarning(layout.failed_rooms);
     if (spaces.length === 0) {
       this.setData({
         loading: false,
         stageBootstrapping: false,
         restoringRenderStates: false,
         errorText: "没有可渲染的空间",
-        layoutWarning,
         spaceLoadRetryable: false,
       });
       return false;
@@ -497,7 +491,6 @@ Page({
       furnitureLoaded: 0,
       furnitureTotal: 0,
       stageBootstrapping: true,
-      layoutWarning,
       restoringRenderStates: true,
       restoreErrorText: "",
       thumbnailWarmupActive: false,

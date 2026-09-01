@@ -562,9 +562,6 @@ const floorplanGestureLib = readText("miniprogram/pkg-design/lib/floorplan/gestu
 const floorplanParseLib = readText("miniprogram/pkg-design/lib/floorplan/parse.ts");
 const floorplanPlanViewLib = readText("miniprogram/pkg-design/lib/floorplan/plan-view.ts");
 const floorplanThreeSceneLib = readText("miniprogram/pkg-design/lib/floorplan/three-scene.ts");
-const floorplanLayoutPreviewLib = readText(
-  "miniprogram/pkg-design/lib/floorplan/layout-preview.ts",
-);
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
@@ -573,24 +570,22 @@ if (!miniappApiScript.includes("allow_partial: true")) {
 }
 for (const snippet of [
   "hasPartialLayoutFailures",
-  "layoutPartialReadOnlyWarning",
   "layoutEditingLocked",
-  "previewWarning",
 ]) {
   if (!layoutConfirmPageScript.includes(snippet)) {
     failures.push(`户型布局页缺少部分成功只读逻辑: ${snippet}`);
   }
 }
-if (!layoutConfirmPageMarkup.includes("layout-stage-warning")) {
-  failures.push("户型布局页必须非阻断展示未生成布局的空间");
+if (
+  layoutConfirmPageScript.includes("previewWarning")
+  || layoutConfirmPageMarkup.includes("layout-stage-warning")
+) {
+  failures.push("户型布局页不得展示部分空间未生成布局的横幅提示");
 }
 if (!layoutConfirmPageMarkup.includes(
   'editable="{{layoutPresentation === \'final\' && !layoutReadOnly}}"',
 )) {
   failures.push("部分布局下必须关闭 2D 家具编辑，避免调用要求整户成功的 PUT");
-}
-if (!floorplanLayoutPreviewLib.includes("部分布局暂不支持调整家具")) {
-  failures.push("部分布局只读状态必须向用户说明不能调整家具");
 }
 if (!/autoSaveLayout\(\): Promise<boolean>[\s\S]{0,220}this\.layoutEditingLocked/.test(
   layoutConfirmPageScript,
@@ -1096,10 +1091,10 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     failures.push("后台补截必须先恢复并稳定当前房间 Viewer，再清除冻结帧");
   }
   if (
-    !renderSpaceScript.includes("layoutPartialWarning")
-    || !renderSpaceMarkup.includes("layout-partial-warning")
+    renderSpaceScript.includes("layoutWarning")
+    || renderSpaceMarkup.includes("layout-partial-warning")
   ) {
-    failures.push("逐空间效果页必须提示并跳过布局失败的空间");
+    failures.push("逐空间效果页不得展示部分空间未生成布局的横幅提示");
   }
   if (renderSpaceScript.includes("thumbnailBatchActive")) {
     failures.push("不得恢复会锁定选房/渲染的 thumbnailBatchActive 全局批处理锁");

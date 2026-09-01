@@ -80,7 +80,6 @@
           {{previewLoading ? '正在按结构排布家具' : '正在加载家具贴图与空间材质'}}
         </view>
       </view>
-      <view wx:if="{{previewWarning}}" class="layout-stage-warning">{{previewWarning}}</view>
       <view wx:if="{{previewError}}" class="layout-stage-error">{{previewError}}</view>
       <view
         wx:if="{{previewStructure && !loading && !previewError}}"

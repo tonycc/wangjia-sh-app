@@ -177,19 +177,6 @@
   background: #ded8cf;
 }
 
-.layout-partial-warning {
-  flex-shrink: 0;
-  margin: 12rpx 24rpx 0;
-  padding: 14rpx 20rpx;
-  border: 1rpx solid rgba(176, 125, 38, 0.22);
-  border-radius: 14rpx;
-  color: #745315;
-  background: rgba(255, 249, 232, 0.94);
-  font-size: 22rpx;
-  line-height: 1.45;
-  text-align: center;
-}
-
 .restore-error-banner {
   flex-shrink: 0;
   margin: 12rpx 24rpx 0;

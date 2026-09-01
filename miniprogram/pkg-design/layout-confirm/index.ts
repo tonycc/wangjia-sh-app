@@ -47,7 +47,6 @@ import {
   hasPartialLayoutFailures,
   isCurrentLayoutFurnitureLoad,
   layoutFurnitureLoadProgressPercent,
-  layoutPartialReadOnlyWarning,
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../lib/floorplan/three-scene";
@@ -496,7 +495,6 @@ Page({
     focusRoomId: "",
     previewLoading: false,
     previewError: "",
-    previewWarning: "",
     layoutReadOnly: false,
     spacePanelVisible: false,
     structureSnapshotId: "",
@@ -1202,7 +1200,6 @@ Page({
       layoutReadOnly: false,
       previewLoading: true,
       previewError: "",
-      previewWarning: "",
       previewFurniture: [],
     });
     try {
@@ -1225,7 +1222,6 @@ Page({
         threeFurniture: toThreeFurnitureItems(layout, this.data.focusRoomId || undefined),
         layoutReadOnly,
         previewLoading: false,
-        previewWarning: layoutPartialReadOnlyWarning(layout.failed_rooms),
       });
       showLayoutUpgradeNoticeOnce(layout);
       void this.loadThreePreviewFurniture(this.data.focusRoomId);
@@ -1238,7 +1234,6 @@ Page({
         layoutReadOnly: false,
         previewError: getErrorMessage(error, "户型布局图加载失败"),
         previewLoading: false,
-        previewWarning: "",
       });
     }
   },

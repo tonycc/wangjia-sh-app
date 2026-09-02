@@ -49,15 +49,21 @@ import {
   layoutFurnitureLoadProgressPercent,
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
+import { layoutBindingsBySlot } from "../lib/floorplan/layout-asset-bindings";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../lib/floorplan/three-scene";
 import {
   toThreeFurnitureItems,
   toThreeSceneData,
 } from "../lib/floorplan/three-scene";
+import type { PreviewLodSource } from "../lib/gltf/preview-artifact-furniture";
 import {
   applyPreviewLodToFurniture,
   forEachPreviewArtifactRoom,
+  furnitureAllowsLodCategory,
+  previewLodReuseKey,
   previewLodSourcesBySlot,
+  reusablePreviewLodSourcesByKey,
+  selectPreviewArtifactRoomIds,
 } from "../lib/gltf/preview-artifact-furniture";
 import {
   clearRenderSpaceHandoff,
@@ -525,6 +531,9 @@ Page({
   threeFurnitureExpectedTotal: 0,
   threeFurnitureExpectedLoadKey: 0,
   threeFurnitureLoadSequence: 0,
+  threePreviewSourceScope: "",
+  threePreviewSourcesByReuseKey: new Map<string, PreviewLodSource>(),
+  threePreviewSourcesBySlot: new Map<string, PreviewLodSource>(),
   furnitureUndoStack: [] as EditRoomState[][],
   furnitureRedoStack: [] as EditRoomState[][],
   furnitureDragSnapshot: null as EditRoomState[] | null,
@@ -572,6 +581,9 @@ Page({
     this.threePreviewArtifactsPending = false;
     this.threeFurnitureExpectedTotal = 0;
     this.threeFurnitureExpectedLoadKey = 0;
+    this.threePreviewSourceScope = "";
+    this.threePreviewSourcesByReuseKey.clear();
+    this.threePreviewSourcesBySlot.clear();
   },
 
   onShow() {
@@ -683,7 +695,36 @@ Page({
     );
   },
 
-  /** 鸟瞰 3D：按房间拉免费 preview-artifact 注入 LOD；平面图仍用品类固定 PNG。 */
+  commitThreePreviewFurniture(
+    baseFurniture: ThreeFurnitureItem[],
+    lodSources: Map<string, PreviewLodSource>,
+  ) {
+    const finalFurniture = applyPreviewLodToFurniture(baseFurniture, lodSources);
+    const expectedTotal = finalFurniture.filter((item) => Boolean(item.modelUrl)).length;
+    const finalLoadKey = this.threeFurnitureLoadSequence + 1;
+    this.threeFurnitureLoadSequence = finalLoadKey;
+    this.threePreviewArtifactsPending = false;
+    this.threeFurnitureExpectedTotal = expectedTotal;
+    this.threeFurnitureExpectedLoadKey = finalLoadKey;
+    this.setData({
+      threeFurniture: finalFurniture,
+      threeFurnitureLoaded: 0,
+      threeFurnitureLoading: expectedTotal > 0,
+      threeFurnitureLoadKey: finalLoadKey,
+      threeFurnitureProgress: expectedTotal === 0
+        ? 100
+        : layoutFurnitureLoadProgressPercent({
+          artifactDone: true,
+          artifactsLoaded: 1,
+          artifactsTotal: 1,
+          modelsLoaded: 0,
+          modelsTotal: expectedTotal,
+        }),
+      threeFurnitureTotal: expectedTotal,
+    });
+  },
+
+  /** 鸟瞰 3D：artifact 保留为 3D 真源，相同资产版本/家具语义只请求一个代表房间。 */
   async loadThreePreviewFurniture(focusRoomId: string): Promise<void> {
     const snapshotId = this.data.structureSnapshotId;
     const layout = this.layoutData;
@@ -692,16 +733,99 @@ Page({
     }
     const generation = this.previewArtifactGeneration + 1;
     this.previewArtifactGeneration = generation;
-    const roomIds = focusRoomId
-      ? [focusRoomId]
-      : layout.rooms
-          .filter((room) => !isAcRoomName(room.room_label))
-          .map((room) => room.room_id);
+    const rooms = layout.rooms.filter((room) =>
+      !isAcRoomName(room.room_label)
+      && (!focusRoomId || room.room_id === focusRoomId),
+    );
+    const roomIds = rooms.map((room) => room.room_id);
     const baseFurniture = toThreeFurnitureItems(layout, focusRoomId || undefined);
+    const bindingScope = (layout.asset_bindings ?? [])
+      .map((binding) => [
+        binding.slot_id,
+        binding.status,
+        binding.design_asset_id ?? "",
+        binding.derivation_job_id ?? "",
+        binding.content_version ?? "",
+        binding.preview_lod2?.content_hash ?? "",
+      ])
+      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+    const furnitureScope = layout.rooms
+      .flatMap((room) => room.items.map((item) => [item.slot_id, item.name]))
+      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+    const sourceScope = JSON.stringify([
+      snapshotId,
+      layout.structure_hash,
+      layout.layout_revision,
+      bindingScope,
+      furnitureScope,
+    ]);
+    if (sourceScope !== this.threePreviewSourceScope) {
+      this.threePreviewSourceScope = sourceScope;
+      this.threePreviewSourcesByReuseKey.clear();
+      this.threePreviewSourcesBySlot.clear();
+    }
+
+    const hasBindingIndex = Array.isArray(layout.asset_bindings)
+      && layout.asset_bindings.length > 0;
+    const bindingsBySlot = layoutBindingsBySlot(layout.asset_bindings);
+    const itemNameBySlot = new Map<string, string>();
+    const lodSources = new Map<string, PreviewLodSource>();
+    const candidates = rooms.map((room) => {
+      let requiresExactRoom = !hasBindingIndex;
+      const reuseKeys = new Set<string>();
+      for (const item of room.items) {
+        itemNameBySlot.set(item.slot_id, item.name);
+        const cachedBySlot = this.threePreviewSourcesBySlot.get(item.slot_id);
+        if (cachedBySlot && furnitureAllowsLodCategory(
+          item.name,
+          cachedBySlot.semanticCategory,
+        )) {
+          lodSources.set(item.slot_id, cachedBySlot);
+          continue;
+        }
+        if (!hasBindingIndex) {
+          continue;
+        }
+        const binding = bindingsBySlot.get(item.slot_id);
+        if (!binding) {
+          requiresExactRoom = true;
+          continue;
+        }
+        if (binding.status !== "resolved") {
+          continue;
+        }
+        const reuseKey = previewLodReuseKey(binding, item.name);
+        if (!reuseKey) {
+          requiresExactRoom = true;
+          continue;
+        }
+        const cachedByAsset = this.threePreviewSourcesByReuseKey.get(reuseKey);
+        if (cachedByAsset && furnitureAllowsLodCategory(
+          item.name,
+          cachedByAsset.semanticCategory,
+        )) {
+          lodSources.set(item.slot_id, cachedByAsset);
+        } else {
+          reuseKeys.add(reuseKey);
+        }
+      }
+      return {
+        requiresExactRoom,
+        reuseKeys: [...reuseKeys],
+        roomId: room.room_id,
+      };
+    });
+    const initialRoomIds = selectPreviewArtifactRoomIds(candidates);
+
+    if (initialRoomIds.length === 0) {
+      this.commitThreePreviewFurniture(baseFurniture, lodSources);
+      return;
+    }
+
     let artifactsLoaded = 0;
     const resetLoadKey = this.threeFurnitureLoadSequence + 1;
     this.threeFurnitureLoadSequence = resetLoadKey;
-    this.threePreviewArtifactsPending = roomIds.length > 0;
+    this.threePreviewArtifactsPending = true;
     this.threeFurnitureExpectedTotal = 0;
     this.threeFurnitureExpectedLoadKey = 0;
     this.setData({
@@ -709,28 +833,35 @@ Page({
       threeFurniture: [],
       threeFurnitureLoadKey: resetLoadKey,
       threeFurnitureLoaded: 0,
-      threeFurnitureLoading: roomIds.length > 0,
-      threeFurnitureProgress: roomIds.length > 0
-        ? layoutFurnitureLoadProgressPercent({
-          artifactDone: false,
-          artifactsLoaded: 0,
-          artifactsTotal: roomIds.length,
-          modelsLoaded: 0,
-          modelsTotal: 0,
-        })
-        : 100,
+      threeFurnitureLoading: true,
+      threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
+        artifactDone: false,
+        artifactsLoaded: 0,
+        artifactsTotal: roomIds.length,
+        modelsLoaded: 0,
+        modelsTotal: 0,
+      }),
       threeFurnitureTotal: 0,
     });
-    if (roomIds.length === 0) {
-      return;
-    }
-    const lodSources = new Map<
-      string,
-      { contentHash: string; offsetDeg: number; url: string }
-    >();
-    await forEachPreviewArtifactRoom(
-      roomIds,
-      async (roomId) => {
+
+    const mergeArtifact = (
+      artifact: Awaited<ReturnType<typeof postRoomPreviewArtifact>>,
+    ) => {
+      for (const [slotId, source] of previewLodSourcesBySlot(artifact)) {
+        lodSources.set(slotId, source);
+        this.threePreviewSourcesBySlot.set(slotId, source);
+      }
+      for (const [reuseKey, source] of reusablePreviewLodSourcesByKey(
+        artifact,
+        bindingsBySlot,
+        itemNameBySlot,
+      )) {
+        this.threePreviewSourcesByReuseKey.set(reuseKey, source);
+      }
+    };
+
+    const fetchArtifacts = async (requestedRoomIds: readonly string[]) => {
+      await forEachPreviewArtifactRoom(requestedRoomIds, async (roomId) => {
         if (this.previewArtifactGeneration !== generation) {
           return;
         }
@@ -739,9 +870,7 @@ Page({
           if (this.previewArtifactGeneration !== generation) {
             return;
           }
-          for (const [slotId, source] of previewLodSourcesBySlot(artifact)) {
-            lodSources.set(slotId, source);
-          }
+          mergeArtifact(artifact);
         } catch (error) {
           if (this.previewArtifactGeneration !== generation) {
             return;
@@ -764,37 +893,55 @@ Page({
             });
           }
         }
-      },
-    );
+      });
+    };
+
+    await fetchArtifacts(initialRoomIds);
     if (this.previewArtifactGeneration !== generation) {
       return;
     }
-    // 房间 artifact 只更新进度，不把部分 LOD 提前注入 WebGL。否则某个房间先返回时，
+
+    const applyReusableSources = () => {
+      for (const [slotId, itemName] of itemNameBySlot) {
+        if (lodSources.has(slotId)) {
+          continue;
+        }
+        const reuseKey = previewLodReuseKey(bindingsBySlot.get(slotId), itemName);
+        const source = reuseKey
+          ? this.threePreviewSourcesByReuseKey.get(reuseKey)
+          : undefined;
+        if (source && furnitureAllowsLodCategory(itemName, source.semanticCategory)) {
+          lodSources.set(slotId, source);
+        }
+      }
+    };
+    applyReusableSources();
+
+    // 代表房间绑定变更/缺 LOD 时，只对仍缺模型的房间做精确回退。
+    const attemptedRoomIds = new Set(initialRoomIds);
+    const fallbackRoomIds = rooms
+      .filter((room) => !attemptedRoomIds.has(room.room_id))
+      .filter((room) => room.items.some((item) => {
+        const source = lodSources.get(item.slot_id);
+        if (source && furnitureAllowsLodCategory(item.name, source.semanticCategory)) {
+          return false;
+        }
+        const binding = bindingsBySlot.get(item.slot_id);
+        return !binding || binding.status === "resolved";
+      }))
+      .map((room) => room.room_id);
+    if (fallbackRoomIds.length > 0) {
+      await fetchArtifacts(fallbackRoomIds);
+      if (this.previewArtifactGeneration !== generation) {
+        return;
+      }
+      applyReusableSources();
+    }
+
+    // artifact 请求只更新进度，不把部分 LOD 提前注入 WebGL。否则某个房间先返回时，
     // 组件会把这一小批当作完整模型批次揭开，原生 Canvas 又会压住进度卡片。
-    // 所有房间完成后统一生成唯一的最终批次，加载计数和可见内容才具有同一口径。
-    const finalFurniture = applyPreviewLodToFurniture(baseFurniture, lodSources);
-    const expectedTotal = finalFurniture.filter((item) => Boolean(item.modelUrl)).length;
-    const finalLoadKey = this.threeFurnitureLoadSequence + 1;
-    this.threeFurnitureLoadSequence = finalLoadKey;
-    this.threePreviewArtifactsPending = false;
-    this.threeFurnitureExpectedTotal = expectedTotal;
-    this.threeFurnitureExpectedLoadKey = finalLoadKey;
-    this.setData({
-      threeFurniture: finalFurniture,
-      threeFurnitureLoaded: 0,
-      threeFurnitureLoading: expectedTotal > 0,
-      threeFurnitureLoadKey: finalLoadKey,
-      threeFurnitureProgress: expectedTotal === 0
-        ? 100
-        : layoutFurnitureLoadProgressPercent({
-          artifactDone: true,
-          artifactsLoaded: roomIds.length,
-          artifactsTotal: roomIds.length,
-          modelsLoaded: 0,
-          modelsTotal: expectedTotal,
-        }),
-      threeFurnitureTotal: expectedTotal,
-    });
+    // 本轮代表/回退请求完成后统一生成唯一最终批次，加载计数与可见内容保持同一口径。
+    this.commitThreePreviewFurniture(baseFurniture, lodSources);
   },
 
   // 鸟瞰 3D 场景:聚焦单空间时只渲染该空间(与 2D 聚焦同口径),空 id = 全屋
@@ -1140,9 +1287,6 @@ Page({
       // 保存后的布局同步给鸟瞰 3D,切到 3D 时家具位置与 2D 一致(聚焦时只取该空间)
       // 保存期间若又开始拖动，等待下一轮保存，禁止旧回包刷新 2D/3D 干扰当前手势。
       if (this.pageAlive && canApplySavedLayout) {
-        this.setData({
-          threeFurniture: toThreeFurnitureItems(updated, this.data.focusRoomId || undefined),
-        });
         if (shouldRefreshSavedFurniture) {
           this.refreshEditOverlay();
         }
@@ -1219,7 +1363,6 @@ Page({
         layoutPresentation: "final",
         previewStructure: this.buildStructureView(),
         previewFurniture: this.buildFurnitureView(),
-        threeFurniture: toThreeFurnitureItems(layout, this.data.focusRoomId || undefined),
         layoutReadOnly,
         previewLoading: false,
       });
@@ -1421,9 +1564,6 @@ Page({
       previewStructure: this.buildStructureView(),
       previewFurniture: this.buildFurnitureView(),
       threeSceneData: this.buildThreeSceneData(),
-      threeFurniture: this.layoutData
-        ? toThreeFurnitureItems(this.layoutData, roomId || undefined)
-        : [],
     });
     void this.loadThreePreviewFurniture(roomId);
   },

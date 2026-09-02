@@ -1,6 +1,7 @@
 // 将 preview-artifact 的 furniture_bindings 落到布局家具体：按 slot_id 注入签名 URL。
 // 铺场优先 preview_lod2，否则 preview_lod1 / preview_lod；不持久化 URL，仅用 content_hash 缓存。
 import type { CompiledPreviewArtifactResponse } from "../../../services/api";
+import type { LayoutAssetBinding } from "../floorplan/layout-asset-bindings";
 import type { ThreeFurnitureItem } from "../floorplan/three-scene";
 
 export type PreviewLodSource = {
@@ -8,6 +9,12 @@ export type PreviewLodSource = {
   offsetDeg: number;
   semanticCategory?: string;
   url: string;
+};
+
+export type PreviewArtifactRoomCandidate = {
+  requiresExactRoom: boolean;
+  reuseKeys: readonly string[];
+  roomId: string;
 };
 
 export const PREVIEW_ARTIFACT_MAX_CONCURRENCY = 2;
@@ -39,6 +46,89 @@ export async function forEachPreviewArtifactRoom<T>(
     }
   };
   await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+}
+
+/** resolved 资产 + 派生/内容身份 + 家具名共同决定可安全复用的 manifest 绑定。 */
+export function previewLodReuseKey(
+  binding: LayoutAssetBinding | null | undefined,
+  furnitureName: string,
+): string | null {
+  if (binding?.status !== "resolved" || !binding.design_asset_id) {
+    return null;
+  }
+  const contentVersion = binding.content_version ?? "";
+  const previewLod2Hash = binding.preview_lod2?.content_hash ?? "";
+  if (!contentVersion && !previewLod2Hash) {
+    return null;
+  }
+  return JSON.stringify([
+    binding.design_asset_id,
+    binding.derivation_job_id ?? "",
+    contentVersion,
+    previewLod2Hash,
+    furnitureName,
+  ]);
+}
+
+/**
+ * 对重复房型贪心选择能覆盖更多资产/家具组合的代表房间。缺少 layout
+ * 绑定的房间不能跨 slot 复用，必须保留精确请求。
+ */
+export function selectPreviewArtifactRoomIds(
+  candidates: readonly PreviewArtifactRoomCandidate[],
+): string[] {
+  const selected = new Set<string>();
+  const coveredKeys = new Set<string>();
+  const allKeys = new Set<string>();
+
+  for (const candidate of candidates) {
+    for (const key of candidate.reuseKeys) {
+      allKeys.add(key);
+    }
+    if (candidate.requiresExactRoom && candidate.roomId) {
+      selected.add(candidate.roomId);
+      for (const key of candidate.reuseKeys) {
+        coveredKeys.add(key);
+      }
+    }
+  }
+
+  while ([...allKeys].some((key) => !coveredKeys.has(key))) {
+    let bestCandidate: PreviewArtifactRoomCandidate | null = null;
+    let bestCoverage = 0;
+    for (const candidate of candidates) {
+      if (!candidate.roomId || selected.has(candidate.roomId)) {
+        continue;
+      }
+      let coverage = 0;
+      for (const key of new Set(candidate.reuseKeys)) {
+        if (!coveredKeys.has(key)) {
+          coverage += 1;
+        }
+      }
+      if (coverage > bestCoverage) {
+        bestCandidate = candidate;
+        bestCoverage = coverage;
+      }
+    }
+    if (!bestCandidate || bestCoverage === 0) {
+      break;
+    }
+    selected.add(bestCandidate.roomId);
+    for (const key of bestCandidate.reuseKeys) {
+      coveredKeys.add(key);
+    }
+  }
+
+  const emitted = new Set<string>();
+  const roomIds: string[] = [];
+  for (const candidate of candidates) {
+    if (selected.has(candidate.roomId) && !emitted.has(candidate.roomId)) {
+      emitted.add(candidate.roomId);
+      roomIds.push(candidate.roomId);
+    }
+  }
+  return roomIds;
 }
 
 // 名称 → 允许的 design-asset 类别。防止「床」子串命中「床头柜」后把床 GLB 缩到床头柜尺寸。
@@ -111,6 +201,53 @@ export function previewLodSourcesBySlot(
     map.set(binding.slot_id, source);
   }
   return map;
+}
+
+/**
+ * 仅当 layout 身份与 artifact manifest 一致时，才允许把完整 3D 绑定跨同类 slot 复用。
+ * URL、朝向和品类始终取 artifact；layout 只提供预期的资产身份与内容版本。
+ */
+export function reusablePreviewLodSourcesByKey(
+  artifact: CompiledPreviewArtifactResponse,
+  expectedBindingsBySlot: ReadonlyMap<string, LayoutAssetBinding>,
+  furnitureNameBySlot: ReadonlyMap<string, string>,
+): Map<string, PreviewLodSource> {
+  const reusable = new Map<string, PreviewLodSource>();
+  const sourcesBySlot = previewLodSourcesBySlot(artifact);
+  for (const artifactBinding of artifact.manifest?.furniture_bindings ?? []) {
+    const slotId = artifactBinding.slot_id;
+    const source = sourcesBySlot.get(slotId);
+    const expectedBinding = expectedBindingsBySlot.get(slotId);
+    const furnitureName = furnitureNameBySlot.get(slotId);
+    if (
+      !source
+      || !expectedBinding
+      || !furnitureName
+      || !artifactBinding.design_asset_id
+      || artifactBinding.design_asset_id !== expectedBinding.design_asset_id
+      || (
+        expectedBinding.derivation_job_id
+        && expectedBinding.derivation_job_id !== artifactBinding.derivation_job_id
+      )
+      || (
+        expectedBinding.content_version
+        && expectedBinding.content_version !== artifactBinding.content_version
+      )
+      || (
+        expectedBinding.preview_lod2?.content_hash
+        && expectedBinding.preview_lod2.content_hash
+          !== artifactBinding.preview_lod2?.content_hash
+      )
+      || !furnitureAllowsLodCategory(furnitureName, source.semanticCategory)
+    ) {
+      continue;
+    }
+    const reuseKey = previewLodReuseKey(expectedBinding, furnitureName);
+    if (reuseKey) {
+      reusable.set(reuseKey, source);
+    }
+  }
+  return reusable;
 }
 
 /** 布局家具项叠加 artifact LOD；无匹配 slot 时不带 modelUrl（3D 不渲染该件）。 */

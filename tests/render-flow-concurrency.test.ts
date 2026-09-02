@@ -30,6 +30,7 @@ async function capturePage(modulePath: "layout" | "render"): Promise<PageDefinit
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetModules();
   vi.unstubAllGlobals();
 });
@@ -449,6 +450,38 @@ describe("渲染主链路并发保护", () => {
     expect(context.data.furnitureLoaded).toBe(1);
     page.handleFurnitureSettled.call(context, event(7));
     expect(context.completeFurnitureLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it("当前空间等待 artifact 时从 8% 缓慢推进，切房后停止旧进度", async () => {
+    vi.useFakeTimers();
+    const page = await capturePage("render");
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        activeRoomId: "room-a",
+        furnitureProgress: 8,
+      },
+      pageAlive: true,
+      furnitureArtifactProgressRoomId: "",
+      furnitureArtifactProgressTimer: null,
+      furnitureLoadedRoomId: "",
+      furnitureProgressTarget: 8,
+      furnitureProgressTimer: null,
+      setData(patch: Record<string, unknown>) {
+        Object.assign(this.data, patch);
+      },
+    };
+
+    page.startFurnitureArtifactProgress.call(context, "room-a");
+    await vi.advanceTimersByTimeAsync(530);
+    expect(context.data.furnitureProgress).toBe(9);
+
+    context.data.activeRoomId = "room-b";
+    await vi.advanceTimersByTimeAsync(450);
+    expect(context.data.furnitureProgress).toBe(9);
+    expect(context.furnitureArtifactProgressRoomId).toBe("");
+    expect(context.furnitureArtifactProgressTimer).toBeNull();
   });
 
   it("快速切房后旧空间 artifact 只进入缓存，不覆盖当前 Viewer", async () => {

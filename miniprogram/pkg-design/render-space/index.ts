@@ -56,6 +56,8 @@ import {
   selectedCameraForSpace,
   showRenderChargeConfirm,
   furnitureLoadProgressPercent,
+  nextFurnitureArtifactProgressPercent,
+  nextFurnitureDisplayProgress,
   pickPreferredRoomId,
   resolveFurnitureReload,
   roomFurnitureResourceKey,
@@ -84,6 +86,8 @@ import { takeRenderSpaceHandoff } from "../lib/render-space/handoff";
 
 const THUMBNAIL_SNAPSHOT_TIMEOUT_MS = 5000;
 const FURNITURE_LOAD_TIMEOUT_MS = 15000;
+const FURNITURE_ARTIFACT_PROGRESS_TICK_MS = 450;
+const FURNITURE_PROGRESS_TICK_MS = 80;
 
 interface SpaceItem extends SpaceCore {
   state: SpaceState;
@@ -179,6 +183,10 @@ Page({
   // 已写入带 modelUrl 的家具，等待 3D 组件 furnituresettled
   previewModelsPending: false,
   furnitureLoadTimer: null as number | null,
+  furnitureProgressTarget: 0,
+  furnitureProgressTimer: null as number | null,
+  furnitureArtifactProgressRoomId: "",
+  furnitureArtifactProgressTimer: null as number | null,
   thumbnailQueue: new ThumbnailCaptureQueue(),
   roomFurnitureCache: new RoomFurnitureResourceCache<ThreeFurnitureItem[]>(),
   furnitureLoadSequence: 0,
@@ -254,6 +262,8 @@ Page({
     this.stopAllPolling();
     this.stopAllProgress();
     this.clearFurnitureLoadTimer();
+    this.stopFurnitureArtifactProgress();
+    this.resetFurnitureProgress(0);
     this.thumbnailGeneration += 1;
     this.quotaRequestGeneration += 1;
     this.layoutFreshnessRequestGeneration += 1;
@@ -424,6 +434,8 @@ Page({
     this.stopAllPolling();
     this.stopAllProgress();
     this.clearFurnitureLoadTimer();
+    this.stopFurnitureArtifactProgress();
+    this.resetFurnitureProgress(0);
     this.thumbnailGeneration += 1;
     this.thumbnailQueue.clear();
     this.previewModelsPending = false;
@@ -846,6 +858,24 @@ Page({
       furnitureLoadedRoomId: this.furnitureLoadedRoomId,
       targetRoomId: roomId,
     });
+    const continueVisibleFurnitureLoad = Boolean(
+      reload.shouldReload
+      && !roomChanged
+      && this.data.furnitureLoading,
+    );
+    let furnitureProgress = this.data.furnitureProgress;
+    if (roomChanged) {
+      this.stopFurnitureArtifactProgress();
+      if (!reload.shouldReload) {
+        furnitureProgress = this.resetFurnitureProgress(furnitureProgress);
+      }
+    }
+    if (reload.shouldReload && !continueVisibleFurnitureLoad) {
+      this.stopFurnitureArtifactProgress();
+      furnitureProgress = this.resetFurnitureProgress(
+        furnitureLoadProgressPercent({ artifactDone: false, loaded: 0, total: 0 }),
+      );
+    }
     if (reload.shouldReload) {
       this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
     }
@@ -870,9 +900,7 @@ Page({
       sceneData: this.structure ? toThreeSceneData(this.structure, roomId) : null,
       furniture: reload.shouldReload ? [] : this.data.furniture,
       furnitureLoading: reload.shouldReload ? true : this.data.furnitureLoading,
-      furnitureProgress: reload.shouldReload
-        ? furnitureLoadProgressPercent({ artifactDone: false, loaded: 0, total: 0 })
-        : this.data.furnitureProgress,
+      furnitureProgress,
       furnitureLoaded: reload.shouldReload ? 0 : this.data.furnitureLoaded,
       furnitureTotal: reload.shouldReload ? 0 : this.data.furnitureTotal,
       threeDViewMode,
@@ -888,6 +916,9 @@ Page({
         }
         : {}),
     });
+    if (reload.shouldReload) {
+      this.startFurnitureArtifactProgress(roomId);
+    }
     this.syncStage();
   },
 
@@ -1004,6 +1035,112 @@ Page({
     return this.furnitureLoadSequence;
   },
 
+  /** 开始新一轮可见加载时重置进度，并终止上一轮尚未执行的平滑动画。 */
+  resetFurnitureProgress(progress: number): number {
+    if (this.furnitureProgressTimer !== null) {
+      clearTimeout(this.furnitureProgressTimer);
+      this.furnitureProgressTimer = null;
+    }
+    const normalized = Math.max(0, Math.min(100, Math.round(progress) || 0));
+    this.furnitureProgressTarget = normalized;
+    return normalized;
+  },
+
+  /** 把组件离散上报的模型进度平滑、单调地追到目标值。 */
+  advanceFurnitureProgress(targetProgress: number): void {
+    const normalized = Math.max(
+      0,
+      Math.min(100, Math.round(targetProgress) || 0),
+    );
+    this.furnitureProgressTarget = Math.max(
+      this.furnitureProgressTarget,
+      normalized,
+    );
+    if (
+      !this.pageAlive
+      || this.furnitureProgressTimer !== null
+      || this.data.furnitureProgress >= this.furnitureProgressTarget
+    ) {
+      return;
+    }
+    const tick = () => {
+      this.furnitureProgressTimer = null;
+      if (!this.pageAlive) {
+        return;
+      }
+      const next = nextFurnitureDisplayProgress(
+        this.data.furnitureProgress,
+        this.furnitureProgressTarget,
+      );
+      if (next > this.data.furnitureProgress) {
+        this.setData({ furnitureProgress: next });
+      }
+      if (next < this.furnitureProgressTarget) {
+        this.furnitureProgressTimer = setTimeout(
+          tick,
+          FURNITURE_PROGRESS_TICK_MS,
+        ) as unknown as number;
+      }
+    };
+    this.furnitureProgressTimer = setTimeout(
+      tick,
+      FURNITURE_PROGRESS_TICK_MS,
+    ) as unknown as number;
+  },
+
+  /**
+   * preview-artifact 接口没有字节级进度；当前可见房间等待期间按固定节奏估算到
+   * 19%，给真实模型加载阶段保留 20%～99%。
+   */
+  startFurnitureArtifactProgress(roomId: string): void {
+    if (!this.pageAlive || this.data.activeRoomId !== roomId) {
+      return;
+    }
+    if (
+      this.furnitureArtifactProgressRoomId === roomId
+      && this.furnitureArtifactProgressTimer !== null
+    ) {
+      return;
+    }
+    this.stopFurnitureArtifactProgress();
+    this.furnitureArtifactProgressRoomId = roomId;
+    const tick = () => {
+      this.furnitureArtifactProgressTimer = null;
+      if (
+        !this.pageAlive
+        || this.data.activeRoomId !== roomId
+        || this.furnitureLoadedRoomId === roomId
+      ) {
+        this.furnitureArtifactProgressRoomId = "";
+        return;
+      }
+      const target = nextFurnitureArtifactProgressPercent(
+        Math.max(this.data.furnitureProgress, this.furnitureProgressTarget),
+      );
+      this.advanceFurnitureProgress(target);
+      if (target < 19) {
+        this.furnitureArtifactProgressTimer = setTimeout(
+          tick,
+          FURNITURE_ARTIFACT_PROGRESS_TICK_MS,
+        ) as unknown as number;
+      }
+    };
+    if (this.data.furnitureProgress < 19) {
+      this.furnitureArtifactProgressTimer = setTimeout(
+        tick,
+        FURNITURE_ARTIFACT_PROGRESS_TICK_MS,
+      ) as unknown as number;
+    }
+  },
+
+  stopFurnitureArtifactProgress(): void {
+    if (this.furnitureArtifactProgressTimer !== null) {
+      clearTimeout(this.furnitureArtifactProgressTimer);
+      this.furnitureArtifactProgressTimer = null;
+    }
+    this.furnitureArtifactProgressRoomId = "";
+  },
+
   /**
    * 拉取或复用 preview-artifact，并把家具应用到仍然有效的当前房间/离屏补截房间。
    * @returns 是否已把家具应用到 Viewer（过期请求仍可留在缓存，但返回 false）。
@@ -1099,6 +1236,9 @@ Page({
     this.furnitureLoadedRoomId = roomId;
     const modelCount = furniture.filter((item) => Boolean(item.modelUrl)).length;
     const isActiveRoom = roomId === this.data.activeRoomId;
+    if (isActiveRoom) {
+      this.stopFurnitureArtifactProgress();
+    }
     if (furniture.length === 0 || modelCount === 0) {
       this.setData({
         furniture,
@@ -1120,13 +1260,13 @@ Page({
         furnitureLoadKey: loadKey,
         furnitureLoading: true,
         furnitureLoaded: 0,
-        furnitureProgress: furnitureLoadProgressPercent({
-          artifactDone: true,
-          loaded: 0,
-          total: modelCount,
-        }),
         furnitureTotal: modelCount,
       });
+      this.advanceFurnitureProgress(furnitureLoadProgressPercent({
+        artifactDone: true,
+        loaded: 0,
+        total: modelCount,
+      }));
       this.armFurnitureLoadTimeout();
       return;
     }
@@ -1171,6 +1311,7 @@ Page({
       this.previewModelsPending = false;
       return;
     }
+    this.stopFurnitureArtifactProgress();
     this.previewModelsPending = false;
     const roomId = this.data.activeRoomId;
     const spaces = this.data.spaces.map((space) =>
@@ -1186,11 +1327,12 @@ Page({
     if (clearSwitchFreeze) {
       this.spaceSwitchLoadingRoomId = "";
     }
+    const completedProgress = this.resetFurnitureProgress(100);
     this.setData({
       active,
       firstSpaceReady: true,
       furnitureLoading: false,
-      furnitureProgress: 100,
+      furnitureProgress: completedProgress,
       spaces,
       ...(clearSwitchFreeze ? { thumbnailFreezeUrl: "" } : {}),
     }, () => {
@@ -1231,20 +1373,25 @@ Page({
       return;
     }
     this.clearFurnitureLoadTimer();
+    this.stopFurnitureArtifactProgress();
     this.previewModelsPending = false;
     this.furnitureLoadedRoomId = reload.nextLoadedRoomId;
     this.armFurnitureLoadTimeout();
-    this.setData({
-      furniture: [],
-      furnitureLoading: true,
-      furnitureLoaded: 0,
-      furnitureProgress: furnitureLoadProgressPercent({
+    const artifactStartProgress = this.resetFurnitureProgress(
+      furnitureLoadProgressPercent({
         artifactDone: false,
         loaded: 0,
         total: 0,
       }),
+    );
+    this.setData({
+      furniture: [],
+      furnitureLoading: true,
+      furnitureLoaded: 0,
+      furnitureProgress: artifactStartProgress,
       furnitureTotal: 0,
     });
+    this.startFurnitureArtifactProgress(roomId);
     const applied = await this.loadPreviewFurniture(roomId);
     if (applied && waitUntilSettled) {
       await this.waitForActiveFurnitureSettled(roomId);
@@ -1304,14 +1451,14 @@ Page({
     }
     this.setData({
       furnitureLoaded: e.detail.loaded,
-      furnitureProgress: furnitureLoadProgressPercent({
-        artifactDone: true,
-        // 下载或解析失败的候选模型也算完成尝试，避免进度因跳过项停滞。
-        loaded: e.detail.completed,
-        total: e.detail.total,
-      }),
       furnitureTotal: e.detail.total,
     });
+    this.advanceFurnitureProgress(furnitureLoadProgressPercent({
+      artifactDone: true,
+      // 下载或解析失败的候选模型也算完成尝试，避免进度因跳过项停滞。
+      loaded: e.detail.completed,
+      total: e.detail.total,
+    }));
   },
 
   handleFurnitureSettled(
@@ -1341,6 +1488,9 @@ Page({
       this.furnitureLoadedRoomId = "";
       this.roomFurnitureCache.invalidate(cacheKey);
       this.armFurnitureLoadTimeout();
+      this.stopFurnitureArtifactProgress();
+      this.resetFurnitureProgress(this.data.furnitureProgress);
+      this.startFurnitureArtifactProgress(roomId);
       void this.loadPreviewFurniture(roomId, { forceRefresh: true });
       return;
     }
@@ -1798,13 +1948,17 @@ Page({
         : {}),
     }, () => {
       if (returningToThreeD) {
-        this.setData({
-          furnitureLoading: true,
-          furnitureProgress: furnitureLoadProgressPercent({
+        this.stopFurnitureArtifactProgress();
+        const modelStartProgress = this.resetFurnitureProgress(
+          furnitureLoadProgressPercent({
             artifactDone: true,
             loaded: 0,
             total: this.data.furniture.filter((item) => Boolean(item.modelUrl)).length,
           }),
+        );
+        this.setData({
+          furnitureLoading: true,
+          furnitureProgress: modelStartProgress,
         });
         this.armFurnitureLoadTimeout();
       }

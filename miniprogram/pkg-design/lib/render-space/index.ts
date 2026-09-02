@@ -358,7 +358,29 @@ export function furnitureLoadProgressPercent(input: {
   if (input.total <= 0) {
     return 20;
   }
-  return Math.min(99, 20 + Math.round((input.loaded / input.total) * 80));
+  const loaded = Math.max(0, Math.min(input.loaded, input.total));
+  return Math.min(99, 20 + Math.round((loaded / input.total) * 80));
+}
+
+/** 单个 artifact 没有服务端细粒度进度时，用受限估算避免加载条长期停在 8%。 */
+export function nextFurnitureArtifactProgressPercent(currentProgress: number): number {
+  const current = Math.max(0, Math.min(19, Math.round(currentProgress) || 0));
+  return Math.min(19, Math.max(8, current + 1));
+}
+
+/**
+ * 把模型离散回调逐步追到目标值；旧批次或组件重建带来的较小目标不会让百分比倒退。
+ */
+export function nextFurnitureDisplayProgress(
+  currentProgress: number,
+  targetProgress: number,
+): number {
+  const current = Math.max(0, Math.min(100, Math.round(currentProgress) || 0));
+  const target = Math.max(0, Math.min(100, Math.round(targetProgress) || 0));
+  if (target <= current) {
+    return current;
+  }
+  return Math.min(target, current + 3);
 }
 
 export function withTimeout<T>(

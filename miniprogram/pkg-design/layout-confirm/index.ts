@@ -47,6 +47,7 @@ import {
   hasPartialLayoutFailures,
   isCurrentLayoutFurnitureLoad,
   layoutFurnitureLoadProgressPercent,
+  nextLayoutFurnitureDisplayProgress,
   toLayoutDecorStyle,
 } from "../lib/floorplan/layout-preview";
 import { layoutBindingsBySlot } from "../lib/floorplan/layout-asset-bindings";
@@ -531,6 +532,8 @@ Page({
   threeFurnitureExpectedTotal: 0,
   threeFurnitureExpectedLoadKey: 0,
   threeFurnitureLoadSequence: 0,
+  threeFurnitureProgressTarget: 0,
+  threeFurnitureProgressTimer: null as ReturnType<typeof setTimeout> | null,
   threePreviewSourceScope: "",
   threePreviewSourcesByReuseKey: new Map<string, PreviewLodSource>(),
   threePreviewSourcesBySlot: new Map<string, PreviewLodSource>(),
@@ -581,6 +584,7 @@ Page({
     this.threePreviewArtifactsPending = false;
     this.threeFurnitureExpectedTotal = 0;
     this.threeFurnitureExpectedLoadKey = 0;
+    this.resetThreeFurnitureProgress(0);
     this.threePreviewSourceScope = "";
     this.threePreviewSourcesByReuseKey.clear();
     this.threePreviewSourcesBySlot.clear();
@@ -695,33 +699,85 @@ Page({
     );
   },
 
+  resetThreeFurnitureProgress(progress: number): number {
+    if (this.threeFurnitureProgressTimer !== null) {
+      clearTimeout(this.threeFurnitureProgressTimer);
+      this.threeFurnitureProgressTimer = null;
+    }
+    const normalized = Math.max(0, Math.min(100, Math.round(progress) || 0));
+    this.threeFurnitureProgressTarget = normalized;
+    return normalized;
+  },
+
+  advanceThreeFurnitureProgress(targetProgress: number) {
+    const normalized = Math.max(
+      0,
+      Math.min(100, Math.round(targetProgress) || 0),
+    );
+    this.threeFurnitureProgressTarget = Math.max(
+      this.threeFurnitureProgressTarget,
+      normalized,
+    );
+    if (
+      this.threeFurnitureProgressTimer !== null
+      || this.data.threeFurnitureProgress >= this.threeFurnitureProgressTarget
+    ) {
+      return;
+    }
+    const tick = () => {
+      this.threeFurnitureProgressTimer = null;
+      if (!this.pageAlive) {
+        return;
+      }
+      const next = nextLayoutFurnitureDisplayProgress(
+        this.data.threeFurnitureProgress,
+        this.threeFurnitureProgressTarget,
+      );
+      if (next > this.data.threeFurnitureProgress) {
+        this.setData({ threeFurnitureProgress: next });
+      }
+      if (next < this.threeFurnitureProgressTarget) {
+        this.threeFurnitureProgressTimer = setTimeout(tick, 80);
+      }
+    };
+    this.threeFurnitureProgressTimer = setTimeout(tick, 80);
+  },
+
   commitThreePreviewFurniture(
     baseFurniture: ThreeFurnitureItem[],
     lodSources: Map<string, PreviewLodSource>,
   ) {
     const finalFurniture = applyPreviewLodToFurniture(baseFurniture, lodSources);
     const expectedTotal = finalFurniture.filter((item) => Boolean(item.modelUrl)).length;
+    const artifactsWerePending = this.threePreviewArtifactsPending;
     const finalLoadKey = this.threeFurnitureLoadSequence + 1;
+    const modelStartProgress = expectedTotal === 0
+      ? 100
+      : layoutFurnitureLoadProgressPercent({
+        artifactDone: true,
+        artifactsLoaded: 1,
+        artifactsTotal: 1,
+        modelsLoaded: 0,
+        modelsTotal: expectedTotal,
+      });
     this.threeFurnitureLoadSequence = finalLoadKey;
     this.threePreviewArtifactsPending = false;
     this.threeFurnitureExpectedTotal = expectedTotal;
     this.threeFurnitureExpectedLoadKey = finalLoadKey;
+    const displayedProgress = artifactsWerePending && expectedTotal > 0
+      ? this.data.threeFurnitureProgress
+      : this.resetThreeFurnitureProgress(modelStartProgress);
     this.setData({
       threeFurniture: finalFurniture,
       threeFurnitureLoaded: 0,
       threeFurnitureLoading: expectedTotal > 0,
       threeFurnitureLoadKey: finalLoadKey,
-      threeFurnitureProgress: expectedTotal === 0
-        ? 100
-        : layoutFurnitureLoadProgressPercent({
-          artifactDone: true,
-          artifactsLoaded: 1,
-          artifactsTotal: 1,
-          modelsLoaded: 0,
-          modelsTotal: expectedTotal,
-        }),
+      threeFurnitureProgress: displayedProgress,
       threeFurnitureTotal: expectedTotal,
     });
+    if (artifactsWerePending && expectedTotal > 0) {
+      this.advanceThreeFurnitureProgress(modelStartProgress);
+    }
   },
 
   /** 鸟瞰 3D：artifact 保留为 3D 真源，相同资产版本/家具语义只请求一个代表房间。 */
@@ -822,8 +878,16 @@ Page({
       return;
     }
 
-    let artifactsLoaded = 0;
     const resetLoadKey = this.threeFurnitureLoadSequence + 1;
+    const artifactStartProgress = this.resetThreeFurnitureProgress(
+      layoutFurnitureLoadProgressPercent({
+        artifactDone: false,
+        artifactsLoaded: 0,
+        artifactsTotal: initialRoomIds.length,
+        modelsLoaded: 0,
+        modelsTotal: 0,
+      }),
+    );
     this.threeFurnitureLoadSequence = resetLoadKey;
     this.threePreviewArtifactsPending = true;
     this.threeFurnitureExpectedTotal = 0;
@@ -834,13 +898,7 @@ Page({
       threeFurnitureLoadKey: resetLoadKey,
       threeFurnitureLoaded: 0,
       threeFurnitureLoading: true,
-      threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
-        artifactDone: false,
-        artifactsLoaded: 0,
-        artifactsTotal: roomIds.length,
-        modelsLoaded: 0,
-        modelsTotal: 0,
-      }),
+      threeFurnitureProgress: artifactStartProgress,
       threeFurnitureTotal: 0,
     });
 
@@ -860,7 +918,12 @@ Page({
       }
     };
 
-    const fetchArtifacts = async (requestedRoomIds: readonly string[]) => {
+    const fetchArtifacts = async (
+      requestedRoomIds: readonly string[],
+      progressStart: number,
+      progressEnd: number,
+    ) => {
+      let batchLoaded = 0;
       await forEachPreviewArtifactRoom(requestedRoomIds, async (roomId) => {
         if (this.previewArtifactGeneration !== generation) {
           return;
@@ -881,22 +944,24 @@ Page({
           );
         } finally {
           if (this.previewArtifactGeneration === generation) {
-            artifactsLoaded += 1;
-            this.setData({
-              threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
-                artifactDone: false,
-                artifactsLoaded,
-                artifactsTotal: roomIds.length,
-                modelsLoaded: 0,
-                modelsTotal: 0,
-              }),
-            });
+            batchLoaded += 1;
+            this.advanceThreeFurnitureProgress(layoutFurnitureLoadProgressPercent({
+              artifactDone: false,
+              artifactEndPercent: progressEnd,
+              artifactStartPercent: progressStart,
+              artifactsLoaded: batchLoaded,
+              artifactsTotal: requestedRoomIds.length,
+              modelsLoaded: 0,
+              modelsTotal: 0,
+            }));
           }
         }
       });
     };
 
-    await fetchArtifacts(initialRoomIds);
+    // 可能需要第二轮精确回退时，为回退请求预留 15%～19% 的可见进度。
+    const initialArtifactProgressEnd = initialRoomIds.length < roomIds.length ? 15 : 19;
+    await fetchArtifacts(initialRoomIds, 8, initialArtifactProgressEnd);
     if (this.previewArtifactGeneration !== generation) {
       return;
     }
@@ -931,12 +996,13 @@ Page({
       }))
       .map((room) => room.room_id);
     if (fallbackRoomIds.length > 0) {
-      await fetchArtifacts(fallbackRoomIds);
+      await fetchArtifacts(fallbackRoomIds, initialArtifactProgressEnd, 19);
       if (this.previewArtifactGeneration !== generation) {
         return;
       }
       applyReusableSources();
     }
+    this.advanceThreeFurnitureProgress(19);
 
     // artifact 请求只更新进度，不把部分 LOD 提前注入 WebGL。否则某个房间先返回时，
     // 组件会把这一小批当作完整模型批次揭开，原生 Canvas 又会压住进度卡片。
@@ -1468,19 +1534,31 @@ Page({
     })) {
       return;
     }
+    const progressTarget = layoutFurnitureLoadProgressPercent({
+      artifactDone: true,
+      artifactsLoaded: 1,
+      artifactsTotal: 1,
+      modelsLoaded: completed,
+      modelsTotal: total,
+    });
+    // settled 后因结构资源变化而重新加载属于新一轮可见周期，可从模型阶段起点重新显示；
+    // 同一可见周期内的旧回调或内部重建不得让百分比倒退。
+    const restartedAfterSettled = !this.data.threeFurnitureLoading
+      && total > 0
+      && completed === 0;
+    const displayedProgress = restartedAfterSettled
+      ? this.resetThreeFurnitureProgress(progressTarget)
+      : this.data.threeFurnitureProgress;
     this.setData({
       threeFurnitureLoaded: loaded,
       // 地板贴图或结构资源到位会触发内部重建；当前批次重新从 0 加载时必须恢复遮罩。
       threeFurnitureLoading: total > 0,
-      threeFurnitureProgress: layoutFurnitureLoadProgressPercent({
-        artifactDone: true,
-        artifactsLoaded: 1,
-        artifactsTotal: 1,
-        modelsLoaded: completed,
-        modelsTotal: total,
-      }),
+      threeFurnitureProgress: displayedProgress,
       threeFurnitureTotal: total,
     });
+    if (!restartedAfterSettled) {
+      this.advanceThreeFurnitureProgress(progressTarget);
+    }
   },
 
   handleThreeFurnitureSettled(
@@ -1505,18 +1583,22 @@ Page({
       return;
     }
     const allSettled = didSettleAllLayoutFurnitureModels({ failed, loaded, total });
+    const settledProgress = allSettled
+      ? 100
+      : layoutFurnitureLoadProgressPercent({
+        artifactDone: true,
+        artifactsLoaded: 1,
+        artifactsTotal: 1,
+        modelsLoaded: Math.min(total, loaded + failed),
+        modelsTotal: total,
+      });
+    const displayedProgress = this.resetThreeFurnitureProgress(
+      Math.max(this.data.threeFurnitureProgress, settledProgress),
+    );
     this.setData({
       threeFurnitureLoaded: loaded,
       threeFurnitureLoading: false,
-      threeFurnitureProgress: allSettled
-        ? 100
-        : layoutFurnitureLoadProgressPercent({
-          artifactDone: true,
-          artifactsLoaded: 1,
-          artifactsTotal: 1,
-          modelsLoaded: Math.min(total, loaded + failed),
-          modelsTotal: total,
-        }),
+      threeFurnitureProgress: displayedProgress,
       threeFurnitureTotal: total,
     });
   },

@@ -6,6 +6,7 @@ import {
   hasPartialLayoutFailures,
   isCurrentLayoutFurnitureLoad,
   layoutFurnitureLoadProgressPercent,
+  nextLayoutFurnitureDisplayProgress,
   toLayoutDecorStyle,
 } from "../miniprogram/pkg-design/lib/floorplan/layout-preview";
 import type { ConfirmRoom } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
@@ -78,6 +79,39 @@ describe("colored plan material profile", () => {
       modelsLoaded: 4,
       modelsTotal: 4,
     })).toBe(99);
+  });
+
+  it("按实际请求批次分配 artifact 进度区间", () => {
+    expect(layoutFurnitureLoadProgressPercent({
+      artifactDone: false,
+      artifactEndPercent: 15,
+      artifactStartPercent: 8,
+      artifactsLoaded: 1,
+      artifactsTotal: 2,
+      modelsLoaded: 0,
+      modelsTotal: 0,
+    })).toBe(12);
+    expect(layoutFurnitureLoadProgressPercent({
+      artifactDone: false,
+      artifactEndPercent: 19,
+      artifactStartPercent: 15,
+      artifactsLoaded: 1,
+      artifactsTotal: 2,
+      modelsLoaded: 0,
+      modelsTotal: 0,
+    })).toBe(17);
+  });
+
+  it("显示进度平滑追赶目标且不会倒退", () => {
+    expect(nextLayoutFurnitureDisplayProgress(20, 60)).toBe(23);
+    expect(nextLayoutFurnitureDisplayProgress(30, 20)).toBe(30);
+    expect(nextLayoutFurnitureDisplayProgress(99, 100)).toBe(100);
+
+    let displayed = 20;
+    for (let index = 0; index < 20; index += 1) {
+      displayed = nextLayoutFurnitureDisplayProgress(displayed, 60);
+    }
+    expect(displayed).toBe(60);
   });
 
   it("没有可加载模型时直接完成", () => {

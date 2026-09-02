@@ -74,6 +74,7 @@
   height: 12rpx;
   background-color: #d06e44;
   border-radius: 999rpx;
+  transition: width 160ms linear;
 }
 
 .structure-furniture-loading-error .structure-furniture-loading-fill {

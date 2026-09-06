@@ -21,7 +21,8 @@ import {
   userCameraTargetHeightMm,
 } from "../floorplan/camera-navigation";
 import type { Point2D } from "../floorplan/geometry";
-import { pointInPolygon } from "../floorplan/geometry";
+import { toBounds } from "../floorplan/geometry";
+import { toThreeSceneData, wallSolidSections } from "../floorplan/three-scene";
 import {
   getNumber,
   getRecordList,
@@ -730,7 +731,7 @@ export function cameraStorageScope(
 function cameraObstaclesFromSnapshot(
   structure: StructureSnapshotResult,
 ): CameraObstacle[] {
-  return getRecordList(structure.element_mesh_summary)
+  const elements = getRecordList(structure.element_mesh_summary)
     .map((element): CameraObstacle | null => {
       const points = toStructureElementPoints(element);
       if (points.length < 3) {
@@ -753,18 +754,23 @@ function cameraObstaclesFromSnapshot(
       };
     })
     .filter((obstacle): obstacle is CameraObstacle => obstacle !== null);
+  const walls = toThreeSceneData(structure)?.walls ?? [];
+  return [...elements, ...walls.flatMap(wallSolidSections)];
 }
 
 function obstacleBelongsToRoom(obstacle: CameraObstacle, roomPolygon: Point2D[]): boolean {
-  const center = {
-    x: obstacle.points.reduce((sum, point) => sum + point.x, 0) / obstacle.points.length,
-    y: obstacle.points.reduce((sum, point) => sum + point.y, 0) / obstacle.points.length,
-  };
-  return (
-    pointInPolygon(center, roomPolygon)
-    || obstacle.points.some((point) => pointInPolygon(point, roomPolygon))
-    || roomPolygon.some((point) => pointInPolygon(point, obstacle.points))
-  );
+  const roomBounds = toBounds(roomPolygon);
+  const obstacleBounds = toBounds(obstacle.points);
+  if (!roomBounds || !obstacleBounds) {
+    return false;
+  }
+  // 房间净轮廓可与外侧墙面有小间隙；预筛保留站位180毫米安全距离内的实体，
+  // 也涵盖中心与顶点在房外的长墙，实际碰撞仍交给相机多边形校验。
+  const clearanceMm = 180;
+  return obstacleBounds.maxX >= roomBounds.minX - clearanceMm
+    && obstacleBounds.minX <= roomBounds.maxX + clearanceMm
+    && obstacleBounds.maxY >= roomBounds.minY - clearanceMm
+    && obstacleBounds.minY <= roomBounds.maxY + clearanceMm;
 }
 
 export function buildSpaceCores(

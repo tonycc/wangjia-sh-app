@@ -28,6 +28,29 @@ const room = [
 ];
 
 describe("用户相机安全校验", () => {
+  it("粗网格无站位时沿边界补充合法默认相机，且结果确定", () => {
+    const polygon = [{ x: 0, y: 0 }, { x: 3000, y: 0 },
+      { x: 3000, y: 3500 }, { x: 0, y: 3500 }];
+    const furniture = [
+      { name: "床", widthMm: 2100, depthMm: 2000, heightMm: 500,
+        areaMm2: 4200000, frontDeg: 90, xMm: 1500, yMm: 1400 },
+      { name: "衣柜", widthMm: 2600, depthMm: 600, heightMm: 2200,
+        areaMm2: 1560000, frontDeg: 270, xMm: 1500, yMm: 3050 },
+    ];
+    const camera = roomDefaultRenderCamera(polygon, furniture);
+    expect(camera).not.toBeNull();
+    expect(isUserCameraSafe(camera!, polygon, furniture)).toBe(true);
+    expect(roomDefaultRenderCamera(polygon, furniture)).toEqual(camera);
+    expect(roomNavigationStartCamera(polygon, furniture)).not.toBeNull();
+  });
+
+  it("全部站位被占用时兜底不会绕过家具安全限制", () => {
+    const furniture = [{ name: "储物柜", widthMm: 5000, depthMm: 4000, heightMm: 2200,
+      areaMm2: 20000000, frontDeg: 90, xMm: 2500, yMm: 2000 }];
+    expect(roomDefaultRenderCamera(room, furniture)).toBeNull();
+    expect(roomNavigationStartCamera(room, furniture)).toBeNull();
+  });
+
   it("只生成一个安全的导航起点", () => {
     const camera = roomNavigationStartCamera(room);
     expect(camera).not.toBeNull();

@@ -541,7 +541,8 @@ export function isFurnitureVisibleFromCamera(
     (obstacle) => obstacle.points.length < 3
       || obstacle.bottomMm >= eyeHeightMm
       || obstacle.topMm <= targetHeightMm
-      || sightlineAvoidsPolygon(eye, target, obstacle.points, false),
+      || sightlineAvoidsPolygon(eye, target, obstacle.points, false,
+        { eyeHeightMm, targetHeightMm, bottomMm: obstacle.bottomMm, topMm: obstacle.topMm }),
   );
 }
 
@@ -591,6 +592,7 @@ function sightlineAvoidsPolygon(
   target: Point2D,
   polygon: Point2D[],
   allowTargetInside: boolean,
+  heightBand?: { eyeHeightMm: number; targetHeightMm: number; bottomMm: number; topMm: number },
 ): boolean {
   const targetInside = allowTargetInside && pointPolygonClearance(target, polygon) <= 1;
   const distance = Math.hypot(target.x - eye.x, target.y - eye.y);
@@ -598,6 +600,13 @@ function sightlineAvoidsPolygon(
   const lastSample = Math.max(0, Math.floor(sampleCount * 0.95));
   for (let index = 1; index <= lastSample; index += 1) {
     const ratio = index / sampleCount;
+    if (heightBand) {
+      const height = heightBand.eyeHeightMm
+        + (heightBand.targetHeightMm - heightBand.eyeHeightMm) * ratio;
+      if (height <= heightBand.bottomMm || height >= heightBand.topMm) {
+        continue;
+      }
+    }
     if (
       pointPolygonClearance(pointAtRatio(eye, target, ratio), polygon)
         < SIGHTLINE_OBSTACLE_CLEARANCE_MM
@@ -680,7 +689,8 @@ export function isUserCameraSafe(
     (item) => item.points.length < 3
       || item.bottomMm >= eyeHeightMm
       || item.topMm <= targetHeightMm
-      || sightlineAvoidsPolygon(eye, target, item.points, false),
+      || sightlineAvoidsPolygon(eye, target, item.points, false,
+        { eyeHeightMm, targetHeightMm, bottomMm: item.bottomMm, topMm: item.topMm }),
   );
 }
 
@@ -702,6 +712,63 @@ function navigationGrid(polygon: Point2D[]): Point2D[] {
       };
       if (pointInPolygon(point, polygon)) {
         points.push(point);
+      }
+    }
+  }
+  return points;
+}
+
+/** 普通网格无解时沿房间/障碍边界补站位；限制数量，避免移动端展开全量密网格。 */
+function fallbackNavigationPoints(
+  polygon: Point2D[],
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[],
+): Point2D[] {
+  const occupied = [
+    ...furniture.map(furnitureFootprint),
+    ...obstacles.filter((item) =>
+      item.bottomMm < MIN_USER_CAMERA_EYE_HEIGHT_MM && item.topMm > 0,
+    ).map((item) => item.points),
+  ];
+  const points: Point2D[] = [];
+  const seen = new Set<string>();
+  let attempts = 0;
+  const append = (point: Point2D): void => {
+    if (points.length >= 128 || attempts >= 2048) {
+      return;
+    }
+    attempts += 1;
+    if (!pointInPolygon(point, polygon)) {
+      return;
+    }
+    const key = `${point.x.toFixed(1)}:${point.y.toFixed(1)}`;
+    if (seen.has(key) || occupied.some((shape) =>
+      pointPolygonClearance(point, shape) < MIN_FURNITURE_CLEARANCE_MM,
+    )) {
+      return;
+    }
+    seen.add(key);
+    points.push(point);
+  };
+  for (const shape of [polygon, ...occupied]) {
+    for (let index = 0;
+      index < shape.length && points.length < 128 && attempts < 2048;
+      index += 1) {
+      const start = shape[index];
+      const end = shape[(index + 1) % shape.length];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length < 1) {
+        continue;
+      }
+      const normal = { x: -(end.y - start.y) / length, y: (end.x - start.x) / length };
+      for (const ratio of [0.5, 0.25, 0.75]) {
+        const anchor = pointAtRatio(start, end, ratio);
+        for (const offset of [200, 300]) {
+          for (const sign of [-1, 1]) {
+            append({ x: anchor.x + normal.x * offset * sign,
+              y: anchor.y + normal.y * offset * sign });
+          }
+        }
       }
     }
   }
@@ -1113,6 +1180,29 @@ function enumerateSafeCameraCandidates(
         };
         if (isUserCameraSafe(camera, polygon, furniture, obstacles, minSeparationMm)) {
           candidates.push(camera);
+        }
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    const fallbackEyes = fallbackNavigationPoints(polygon, furniture, obstacles);
+    const fallbackTargets = [...targets, ...fallbackEyes].slice(0, 32);
+    for (const target of fallbackTargets) {
+      for (const eye of fallbackEyes) {
+        const distance = Math.hypot(eye.x - target.x, eye.y - target.y);
+        const heights = preferredCameraHeights(furniture, distance);
+        for (const fovHorizontalDeg of [
+          DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG, DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG,
+        ]) {
+          const camera = { eyeXMm: eye.x, eyeYMm: eye.y, ...heights,
+            targetXMm: target.x, targetYMm: target.y, fovHorizontalDeg };
+          // 兜底遵循正式提交的 300mm 下限，仍执行完整家具、结构和视线校验。
+          if (isUserCameraSafe(camera, polygon, furniture, obstacles, 300)) {
+            candidates.push(camera);
+            if (candidates.length >= 256) {
+              return candidates;
+            }
+          }
         }
       }
     }

@@ -308,26 +308,33 @@ function wallLength(wall: { p0: Point2D; p1: Point2D }): number {
 }
 
 // 洞口归属:优先 host id 匹配,失败时按几何(中点贴近墙轴且投影落在墙段内)
-function attachOpeningToWall(
+function attachOpeningToWalls(
   opening: Record<string, unknown>,
   span: Segment2D,
   walls: ThreeWall[],
-  wallIndexById: Map<string, number>,
-): ThreeWall | null {
-  const hostId = toOpeningHostIds(opening)[0];
-  const hosted = hostId ? walls[wallIndexById.get(hostId) ?? -1] : undefined;
-
-  if (hosted) {
+): ThreeWall[] {
+  const hostIds = toOpeningHostIds(opening);
+  const mid = { x: (span.p0.x + span.p1.x) / 2, y: (span.p0.y + span.p1.y) / 2 };
+  const hosted = walls.filter((wall) => {
+    if (!hostIds.includes(wall.sourceId)) {
+      return false;
+    }
+    const ends = [projectToWall(span.p0, wall).t, projectToWall(span.p1, wall).t];
+    return projectToWall(mid, wall).distance <= Math.max(wall.thickness, 200)
+      && Math.min(wallLength(wall), Math.max(...ends)) > Math.max(0, Math.min(...ends));
+  });
+  if (hosted.length > 0) {
     return hosted;
   }
-
-  const mid = { x: (span.p0.x + span.p1.x) / 2, y: (span.p0.y + span.p1.y) / 2 };
+  if (hostIds.length > 0) {
+    return [];
+  }
   let best: ThreeWall | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const wall of walls) {
     const { distance, t } = projectToWall(mid, wall);
     if (
-      distance < wall.thickness / 2 + HOST_MATCH_SLACK_MM &&
+      distance <= Math.max(wall.thickness, 200) &&
       t > -HOST_MATCH_SLACK_MM &&
       t < wallLength(wall) + HOST_MATCH_SLACK_MM &&
       distance < bestDistance
@@ -336,7 +343,58 @@ function attachOpeningToWall(
       best = wall;
     }
   }
-  return best;
+  return best ? [best] : [];
+}
+
+/** 从已解析的墙/开口恢复相机用实体带，保持门洞、窗台和过梁的竖向范围。 */
+export function wallSolidSections(wall: ThreeWall): Array<{
+  bottomMm: number; topMm: number; points: Point2D[];
+}> {
+  const length = wallLength(wall);
+  if (length < 1 || wall.top <= wall.bottom) {
+    return [];
+  }
+  const half = wall.thickness / 2;
+  const axis = { x: (wall.p1.x - wall.p0.x) / length, y: (wall.p1.y - wall.p0.y) / length };
+  const holes = wall.openings.filter((hole) => hole.top > hole.bottom).map((hole) => ({
+    ...hole,
+    // 洞跨越采样接缝时同时切掉该段端帽，不能让相邻段延伸把开口重新堵住。
+    t0: hole.t0 <= 1e-6 ? -half : hole.t0,
+    t1: hole.t1 >= length - 1e-6 ? length + half : hole.t1,
+  }));
+  const cuts = [...new Set([-half, length + half, ...holes.flatMap((hole) => [hole.t0, hole.t1])])]
+    .sort((left, right) => left - right);
+  const sections: Array<{ bottomMm: number; topMm: number; points: Point2D[] }> = [];
+  for (let index = 0; index < cuts.length - 1; index += 1) {
+    const start = cuts[index];
+    const end = cuts[index + 1];
+    const midpoint = (start + end) / 2;
+    const vertical = holes.filter((hole) => hole.t0 <= midpoint && hole.t1 >= midpoint)
+      .sort((left, right) => left.bottom - right.bottom);
+    const bands: Array<[number, number]> = [];
+    let bottom = wall.bottom;
+    for (const hole of vertical) {
+      if (hole.bottom > bottom) {
+        bands.push([bottom, Math.min(hole.bottom, wall.top)]);
+      }
+      bottom = Math.max(bottom, hole.top);
+    }
+    if (bottom < wall.top) {
+      bands.push([bottom, wall.top]);
+    }
+    const point = (along: number, normal: number): Point2D => ({
+      x: wall.p0.x + axis.x * along - axis.y * normal,
+      y: wall.p0.y + axis.y * along + axis.x * normal,
+    });
+    for (const [bottomMm, topMm] of bands) {
+      if (topMm > bottomMm && end > start) {
+        sections.push({ bottomMm, topMm, points: [
+          point(start, -half), point(end, -half), point(end, half), point(start, half),
+        ] });
+      }
+    }
+  }
+  return sections;
 }
 
 export function toThreeSceneData(
@@ -413,7 +471,6 @@ export function toThreeSceneData(
   }
 
   const walls: ThreeWall[] = [];
-  const wallIndexById = new Map<string, number>();
   const seenWallLocations = new Set<string>();
   for (const wall of sourceWalls) {
     const location = getRecord(wall.location);
@@ -446,7 +503,6 @@ export function toThreeSceneData(
         }
       }
 
-      wallIndexById.set(wallId, walls.length);
       walls.push({
         bottom,
         id: `${wallId}-${walls.length}`,
@@ -462,18 +518,23 @@ export function toThreeSceneData(
 
   // 与 2D 户型图共用宿主墙方向。酷家乐部分洞口返回穿墙深度线,
   // 必须按宿主墙方向重建门宽后再投影到墙轴,否则 3D 洞口宽度会变成 0。
-  const wallSegmentById = new Map<string, Segment2D>();
-  for (const wall of sourceWalls) {
-    const wallId = getString(wall.wallId) || getString(wall.id);
-    const segment = toSegments(toWallPoints(wall))[0];
-    if (wallId && segment) {
-      wallSegmentById.set(wallId, segment);
-    }
-  }
-
   for (const opening of sourceOpenings) {
-    const hostId = toOpeningHostIds(opening)[0];
-    const span = toOpeningSpan(toOpeningPoints(opening), wallSegmentById.get(hostId));
+    const hostIds = toOpeningHostIds(opening);
+    const rawPoints = toOpeningPoints(opening);
+    const rawSpan = toOpeningSpan(rawPoints);
+    const midpoint = rawSpan ? {
+      x: (rawSpan.p0.x + rawSpan.p1.x) / 2, y: (rawSpan.p0.y + rawSpan.p1.y) / 2,
+    } : null;
+    // 曲墙宿主有多个采样段，按洞口附近的墙轴纠正朝向，不能固定使用首段。
+    const hostSegment = midpoint ? walls.filter((wall) => hostIds.includes(wall.sourceId))
+      .sort((left, right) => {
+        const distance = (wall: ThreeWall): number => {
+          const projected = projectToWall(midpoint, wall);
+          return projected.distance + Math.max(0, -projected.t, projected.t - wallLength(wall));
+        };
+        return distance(left) - distance(right);
+      })[0] : undefined;
+    const span = toOpeningSpan(rawPoints, hostSegment);
 
     if (!span) {
       continue;
@@ -485,51 +546,48 @@ export function toThreeSceneData(
       continue;
     }
 
-    const wall = attachOpeningToWall(opening, span, walls, wallIndexById);
+    for (const wall of attachOpeningToWalls(opening, span, walls)) {
 
-    if (!wall) {
-      continue;
-    }
-
-    // 普通窗贴着阳台空间的一侧 → 阳台护栏窗(黑框大玻璃 + 密竖梃)
-    if (kind === "window") {
-      const probes = sideProbes(span, wall.thickness / 2 + 150);
-      if (probes && (shapeHit(probes[0], balconyShapes) || shapeHit(probes[1], balconyShapes))) {
-        kind = "balcony";
+      // 普通窗贴着阳台空间的一侧 → 阳台护栏窗(黑框大玻璃 + 密竖梃)
+      if (kind === "window") {
+        const probes = sideProbes(span, wall.thickness / 2 + 150);
+        if (probes && (shapeHit(probes[0], balconyShapes) || shapeHit(probes[1], balconyShapes))) {
+          kind = "balcony";
+        }
       }
-    }
 
-    // 入户门:洞口恰有一侧不属于任何室内空间
-    let exterior = false;
-    if (kind === "door" || kind === "slide") {
-      const probes = sideProbes(span, wall.thickness / 2 + 150);
-      if (probes) {
-        exterior = shapeHit(probes[0], roomShapes) !== shapeHit(probes[1], roomShapes);
+      // 入户门:洞口恰有一侧不属于任何室内空间
+      let exterior = false;
+      if (kind === "door" || kind === "slide") {
+        const probes = sideProbes(span, wall.thickness / 2 + 150);
+        if (probes) {
+          exterior = shapeHit(probes[0], roomShapes) !== shapeHit(probes[1], roomShapes);
+        }
       }
+
+      const projected = [projectToWall(span.p0, wall).t, projectToWall(span.p1, wall).t];
+      const length = wallLength(wall);
+      const t0 = Math.max(0, Math.min(projected[0], projected[1]));
+      const t1 = Math.min(length, Math.max(projected[0], projected[1]));
+
+      if (t1 - t0 < 100) {
+        continue;
+      }
+
+      const zRange = toOpeningVerticalRange(opening);
+      wall.openings.push({
+        bottom: Math.max(wall.bottom, zRange.bottom),
+        exterior,
+        id: getString(opening.holeId) || getString(opening.id) || `opening-${t0.toFixed(0)}`,
+        kind,
+        outwardSign: kind === "bay"
+          ? bayOutwardSignForWall(wall, (t0 + t1) / 2, roomShapes)
+          : 1,
+        t0,
+        t1,
+        top: Math.min(wall.top, zRange.top),
+      });
     }
-
-    const projected = [projectToWall(span.p0, wall).t, projectToWall(span.p1, wall).t];
-    const length = wallLength(wall);
-    const t0 = Math.max(0, Math.min(projected[0], projected[1]));
-    const t1 = Math.min(length, Math.max(projected[0], projected[1]));
-
-    if (t1 - t0 < 100) {
-      continue;
-    }
-
-    const zRange = toOpeningVerticalRange(opening);
-    wall.openings.push({
-      bottom: Math.max(wall.bottom, zRange.bottom),
-      exterior,
-      id: getString(opening.holeId) || getString(opening.id) || `opening-${t0.toFixed(0)}`,
-      kind,
-      outwardSign: kind === "bay"
-        ? bayOutwardSignForWall(wall, (t0 + t1) / 2, roomShapes)
-        : 1,
-      t0,
-      t1,
-      top: Math.min(wall.top, zRange.top),
-    });
   }
 
   for (const wall of walls) {
@@ -946,17 +1004,19 @@ export function buildStructureModelGroup(
     const extend = wall.thickness / 2; // 端头延伸半厚,转角咬合
     let cursor = -extend;
     for (const hole of wall.openings) {
+      const holeStart = hole.t0 <= 1e-6 ? -extend : hole.t0;
+      const holeEnd = hole.t1 >= length - 1e-6 ? length + extend : hole.t1;
       addWallBox(
         frame,
         wallFaces,
-        (cursor + hole.t0) / 2,
-        hole.t0 - cursor,
+        (cursor + holeStart) / 2,
+        holeStart - cursor,
         wall.bottom,
         wall.top,
         wall.thickness,
       );
-      const holeCenter = (hole.t0 + hole.t1) / 2;
-      const holeWidth = hole.t1 - hole.t0;
+      const holeCenter = (holeStart + holeEnd) / 2;
+      const holeWidth = holeEnd - holeStart;
       // 洞上过梁与窗下矮墙
       addWallBox(frame, wallFaces, holeCenter, holeWidth, hole.top, wall.top, wall.thickness);
       if (hole.kind !== "bay" && hole.bottom > wall.bottom) {
@@ -982,7 +1042,7 @@ export function buildStructureModelGroup(
       } else if (hole.kind === "bay") {
         addBayFill(frame, wall, hole);
       }
-      cursor = hole.t1;
+      cursor = holeEnd;
     }
     addWallBox(
       frame,

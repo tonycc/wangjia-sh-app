@@ -1,7 +1,6 @@
 // 用户选视角的最小几何工具。
 //
-// 系统只负责给3D浏览器找到一个可进入房间的导航起点，不生成多机位。卫生间起点
-// 会优先保证主要卫浴设施同时可见；用户旋转、俯仰和缩放后的当前相机才会提交后端。
+// 每空间只保留一个相机；默认取景优先避开前景墙，用户可安全移动、环视与缩放。
 import type { Point2D } from "./geometry";
 import { pointInPolygon } from "./geometry";
 
@@ -31,6 +30,133 @@ export type CameraObstacle = {
   points: Point2D[];
   topMm: number;
 };
+
+export type CameraMoveDirection = "forward" | "backward" | "left" | "right";
+
+/** 线段与有高度的实体求交；按边界交点分段，避免薄墙落在采样间隙内。 */
+function segmentHitsVolume(
+  eye: Point2D, target: Point2D, eyeHeight: number, targetHeight: number,
+  obstacle: CameraObstacle,
+): boolean {
+  const dx = target.x - eye.x;
+  const dy = target.y - eye.y;
+  const dz = targetHeight - eyeHeight;
+  const cuts = [0, 1];
+  for (let i = 0; i < obstacle.points.length; i += 1) {
+    const a = obstacle.points[i];
+    const b = obstacle.points[(i + 1) % obstacle.points.length];
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const cross = dx * ey - dy * ex;
+    if (Math.abs(cross) < 1e-8) continue;
+    const t = ((a.x - eye.x) * ey - (a.y - eye.y) * ex) / cross;
+    const u = ((a.x - eye.x) * dy - (a.y - eye.y) * dx) / cross;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+  }
+  if (Math.abs(dz) > 1e-8) {
+    for (const h of [obstacle.bottomMm, obstacle.topMm]) {
+      const t = (h - eyeHeight) / dz;
+      if (t > 0 && t < 1) cuts.push(t);
+    }
+  }
+  cuts.sort((a, b) => a - b);
+  return cuts.slice(1).some((end, i) => {
+    const t = (cuts[i] + end) / 2;
+    const height = eyeHeight + dz * t;
+    return height > obstacle.bottomMm && height < obstacle.topMm
+      && pointInPolygon({ x: eye.x + dx * t, y: eye.y + dy * t }, obstacle.points);
+  });
+}
+
+/** 评价整幅画面中的近处结构遮挡；远处背景墙不会被当成前景墙。 */
+export function foregroundWallCoverage(camera: UserCamera, obstacles: CameraObstacle[]): number {
+  const yaw = Math.atan2(camera.targetYMm - camera.eyeYMm, camera.targetXMm - camera.eyeXMm);
+  const pitch = userCameraPitchDeg(camera) * Math.PI / 180;
+  const tanH = Math.tan(camera.fovHorizontalDeg * Math.PI / 360);
+  const eye = { x: camera.eyeXMm, y: camera.eyeYMm };
+  const height = userCameraEyeHeightMm(camera);
+  let blocked = 0;
+  // 遮挡距离相对注视主体计算。固定 1.2 米会漏掉大空间里仍挡在主体前面的侧墙。
+  const foregroundDepthMm = Math.max(300, Math.hypot(
+    camera.targetXMm - camera.eyeXMm, camera.targetYMm - camera.eyeYMm,
+  ) * 0.85);
+  // 7×5 个取景格中心；每条射线走到相同的相机深度，边缘不能提前截断。
+  for (let row = 0; row < 5; row += 1) {
+    for (let col = 0; col < 7; col += 1) {
+      const x = ((col + 0.5) / 7 * 2 - 1) * tanH;
+      const y = ((row + 0.5) / 5 * 2 - 1) * tanH / CAMERA_VIEWPORT_ASPECT_RATIO;
+      const forward = Math.cos(pitch) - y * Math.sin(pitch);
+      const dx = Math.cos(yaw) * forward + Math.sin(yaw) * x;
+      const dy = Math.sin(yaw) * forward - Math.cos(yaw) * x;
+      const dz = Math.sin(pitch) + y * Math.cos(pitch);
+      const scale = foregroundDepthMm;
+      const target = { x: eye.x + dx * scale, y: eye.y + dy * scale };
+      if (obstacles.some((o) => segmentHitsVolume(eye, target, height, height + dz * scale, o))) {
+        blocked += 1;
+      }
+    }
+  }
+  return blocked / 35;
+}
+
+/** 前景遮挡包含墙和非拍摄主体的实体家具，不能把衣柜侧板当成可接受的空白背景。 */
+export function foregroundOcclusionCoverage(
+  camera: UserCamera, furniture: FurniturePoint[], obstacles: CameraObstacle[],
+): number {
+  const subjects = framingFurniture(furniture);
+  const secondaryVolumes = furniture
+    .filter((item) => !subjects.includes(item) && !furnitureAllowsSightline(item))
+    .map((item) => ({ points: furnitureFootprint(item), bottomMm: 0, topMm: item.heightMm ?? 900 }));
+  return foregroundWallCoverage(camera, [...obstacles, ...secondaryVolumes]);
+}
+
+/** 沿当前朝向移动唯一相机。逐段检测站位，遇到边界/实体平稳停止。 */
+export function moveUserCamera(
+  camera: UserCamera, direction: CameraMoveDirection, distanceMm: number,
+  polygon: Point2D[], furniture: FurniturePoint[] = [], obstacles: CameraObstacle[] = [],
+): { camera: UserCamera; movedMm: number; blocked: boolean } {
+  const distance = Number.isFinite(distanceMm) ? clampNumber(distanceMm, 0, 1000) : 0;
+  const length = Math.hypot(camera.targetXMm - camera.eyeXMm, camera.targetYMm - camera.eyeYMm);
+  if (length < 1 || distance === 0 || polygon.length < 3) {
+    return { camera, movedMm: 0, blocked: true };
+  }
+  const fx = (camera.targetXMm - camera.eyeXMm) / length;
+  const fy = (camera.targetYMm - camera.eyeYMm) / length;
+  const sign = direction === "backward" || direction === "left" ? -1 : 1;
+  const sideways = direction === "left" || direction === "right";
+  const dx = (sideways ? fy : fx) * sign;
+  const dy = (sideways ? -fx : fy) * sign;
+  const occupied = [
+    ...furniture.map(furnitureFootprint),
+    ...obstacles.filter((o) => o.bottomMm < userCameraEyeHeightMm(camera) && o.topMm > 0)
+      .map((o) => o.points),
+  ];
+  let result = camera;
+  let movedMm = 0;
+  const steps = Math.ceil(distance / 25);
+  for (let step = 1; step <= steps; step += 1) {
+    const traveled = step / steps * distance;
+    const eye = { x: camera.eyeXMm + dx * traveled, y: camera.eyeYMm + dy * traveled };
+    if (!pointInPolygon(eye, polygon)
+      || pointToPolygonBoundaryDistance(eye, polygon) < MIN_FURNITURE_CLEARANCE_MM
+      || occupied.some((p) => pointPolygonClearance(eye, p) < MIN_FURNITURE_CLEARANCE_MM)) break;
+    // 平移后目标可能越出房间；沿原视线缩短注视距离，保持朝向、俯角和 FOV。
+    let candidate: UserCamera | null = null;
+    for (let sight = length; sight >= 300; sight = sight > 300 ? Math.max(300, sight - 100) : 0) {
+      const next = {
+        ...camera, eyeXMm: eye.x, eyeYMm: eye.y,
+        targetXMm: eye.x + fx * sight, targetYMm: eye.y + fy * sight,
+        targetHeightMm: userCameraEyeHeightMm(camera)
+          + (userCameraTargetHeightMm(camera) - userCameraEyeHeightMm(camera)) * sight / length,
+      };
+      if (isUserCameraSafe(next, polygon, furniture, obstacles)) { candidate = next; break; }
+    }
+    if (!candidate) break;
+    result = candidate;
+    movedMm = traveled;
+  }
+  return { camera: result, movedMm, blocked: movedMm + 0.01 < distance };
+}
 
 export type BathroomFixtureKind = "basin" | "shower" | "toilet";
 
@@ -348,8 +474,9 @@ export function furnitureViewportProjection(
     y: horizontalY * cosPitch,
     z: sinPitch,
   };
-  const right = { x: -horizontalY, y: horizontalX, z: 0 };
-  // up = forward × right，保证世界竖直方向在平视时投影为画面向上。
+  // 世界平面 +Y 会映射为 Three -Z；必须与实际相机和左右移动使用同一个右向量。
+  const right = { x: horizontalY, y: -horizontalX, z: 0 };
+  // 平视时世界高度投影为画面向上。
   const up = {
     x: -sinPitch * horizontalX,
     y: -sinPitch * horizontalY,
@@ -939,6 +1066,10 @@ function visibleFurnitureCount(
 
 /** 默认渲染构图：主要家具权重（床/沙发/餐桌/电视优先于小件）。 */
 export function furnitureRenderWeight(item: FurniturePoint): number {
+  // 厨房的拍摄主体是操作区域，避免冰箱/高柜仅凭体积主导构图。
+  if (/橱柜|地柜|操作台|料理台|灶台|水槽|洗菜盆|kitchen.*cabinet|worktop|sink/i.test(item.name ?? "")) {
+    return 100;
+  }
   const raw = (item.name ?? "").trim();
   const lower = raw.toLowerCase().replace(/\s+/g, " ");
   // 先排除易被子串误伤的小件，再做精确/词边界匹配。
@@ -1048,7 +1179,9 @@ function cameraTieBreak(camera: UserCamera): number {
 
 function compositionFurniture(furniture: FurniturePoint[]): FurniturePoint[] {
   const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
-  return primary.length > 0 ? primary : furniture;
+  if (primary.length === 0) return furniture;
+  const dominant = Math.max(...primary.map(furnitureRenderWeight));
+  return primary.filter((item) => furnitureRenderWeight(item) === dominant);
 }
 
 /** 主家具及其附近配套件共同组成默认镜头需要强调的生活区。 */
@@ -1063,10 +1196,12 @@ function framingFurniture(furniture: FurniturePoint[]): FurniturePoint[] {
   );
   return furniture.filter((item) =>
     anchors.includes(item)
-    || anchors.some((anchor) =>
+    // 高柜属于环境或遮挡物；距离床近，并不表示必须与床同时完整入镜。
+    // 没有床/沙发等主家具的空间仍由上面的回退把柜体本身作为主体。
+    || ((item.heightMm ?? 0) < MIN_USER_CAMERA_EYE_HEIGHT_MM && anchors.some((anchor) =>
       Math.hypot(item.xMm - anchor.xMm, item.yMm - anchor.yMm)
         <= DEFAULT_RENDER_CLUSTER_RADIUS_MM,
-    ),
+    )),
   );
 }
 
@@ -1142,14 +1277,15 @@ function enumerateSafeCameraCandidates(
   obstacles: CameraObstacle[],
   minSeparationMm: number,
   extraTargets: Point2D[] = [],
+  visibleFurniture: FurniturePoint[] = furniture,
 ): UserCamera[] {
   const points = navigationGrid(polygon);
-  const bathroomFixtures = furniture.filter((item) =>
+  const bathroomFixtures = visibleFurniture.filter((item) =>
     bathroomFixtureKind(item) !== null,
   );
   const focusFurniture = bathroomFixtures.length > 0
     ? bathroomFixtures
-    : furniture;
+    : visibleFurniture;
   const furnitureFocus = furnitureFocusPoint(focusFurniture, polygon);
   const targets = [
     ...(furnitureFocus ? [furnitureFocus] : []),
@@ -1164,7 +1300,7 @@ function enumerateSafeCameraCandidates(
     );
     for (const eye of eyes) {
       const distance = Math.hypot(eye.x - target.x, eye.y - target.y);
-      const heights = preferredCameraHeights(furniture, distance);
+      const heights = preferredCameraHeights(visibleFurniture, distance);
       for (const fovHorizontalDeg of [
         DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
         DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG,
@@ -1190,7 +1326,7 @@ function enumerateSafeCameraCandidates(
     for (const target of fallbackTargets) {
       for (const eye of fallbackEyes) {
         const distance = Math.hypot(eye.x - target.x, eye.y - target.y);
-        const heights = preferredCameraHeights(furniture, distance);
+        const heights = preferredCameraHeights(visibleFurniture, distance);
         for (const fovHorizontalDeg of [
           DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG, DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG,
         ]) {
@@ -1220,8 +1356,9 @@ function expandDefaultRenderCameraCandidates(
   furniture: FurniturePoint[],
   obstacles: CameraObstacle[],
   minSeparationMm: number,
+  visibleFurniture: FurniturePoint[] = furniture,
 ): UserCamera[] {
-  const subjects = framingFurniture(furniture);
+  const subjects = framingFurniture(visibleFurniture);
   if (subjects.length === 0) {
     return candidates;
   }
@@ -1249,6 +1386,33 @@ function expandDefaultRenderCameraCandidates(
     }
   };
 
+  // 凹形大房间的轴对齐网格可能完全错过家具正前方的通道。按主体朝向直接补站位，
+  // 再做同一套完整碰撞校验，不能只沿“网格点到主体”的斜线推近。
+  const focus = furnitureBoundsFocusPoint(subjects, polygon);
+  if (focus) {
+    for (const anchor of compositionFurniture(visibleFurniture)) {
+      for (const offsetDeg of [-35, -20, 0, 20, 35]) {
+        const angle = ((anchor.frontDeg ?? 0) + offsetDeg) * Math.PI / 180;
+        for (const distance of distances) {
+          for (const fovHorizontalDeg of [DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
+            DEFAULT_RENDER_WIDE_FOV_HORIZONTAL_DEG]) {
+            const candidate = {
+              eyeXMm: focus.x + Math.cos(angle) * distance,
+              eyeYMm: focus.y + Math.sin(angle) * distance,
+              targetXMm: focus.x,
+              targetYMm: focus.y,
+              ...preferredCameraHeights(visibleFurniture, distance),
+              fovHorizontalDeg,
+            };
+            if (isUserCameraSafe(candidate, polygon, furniture, obstacles, minSeparationMm)) {
+              append(candidate);
+            }
+          }
+        }
+      }
+    }
+  }
+
   for (const camera of candidates) {
     append(camera);
     const deltaX = camera.eyeXMm - camera.targetXMm;
@@ -1258,7 +1422,7 @@ function expandDefaultRenderCameraCandidates(
       continue;
     }
     for (const distance of distances) {
-      const heights = preferredCameraHeights(furniture, distance);
+      const heights = preferredCameraHeights(visibleFurniture, distance);
       const candidate = {
         ...camera,
         eyeXMm: camera.targetXMm + (deltaX / baseDistance) * distance,
@@ -1371,8 +1535,9 @@ function scoreDefaultRenderCamera(
     // 家具落到相机背后时投影为空；其优先级必须低于任何可比较的正向构图。
     score -= 4_000_000;
   }
-  // 主家具用高权重定调，小件仍参与边缘/留白评分，避免床头柜或茶几被默认裁掉。
-  for (const item of furniture) {
+  // 围绕主生活区构图；远处餐区、杂物不再迫使镜头后退以框住整间房。
+  // 完整家具集合仍传给遮挡校验，不能因忽略远处构图而忽略实体遮挡。
+  for (const item of framingSubjects) {
     const weight = furnitureRenderWeight(item);
     const projection = furnitureViewportProjection(camera, item);
     if (!projection) {
@@ -1430,18 +1595,101 @@ function scoreDefaultRenderCamera(
     );
     score += Math.max(0, 1 - Math.abs(distance - 2800) / 2000) * 90_000;
   }
-  const boundaryDistance = pointToPolygonBoundaryDistance(
-    { x: camera.eyeXMm, y: camera.eyeYMm },
-    polygon,
-  );
-  if (boundaryDistance >= 280 && boundaryDistance <= 900) {
-    score += 70_000;
-  } else if (boundaryDistance > 1400) {
-    score -= Math.min(boundaryDistance - 1400, 1600) * 35;
-  }
+  // 不再仅因靠近房间边界加分；由前景墙遮挡和主体构图决定站位。
   score -= Math.abs(userCameraPitchDeg(camera)) * 2_000;
   score += cameraTieBreak(camera);
   return score;
+}
+
+/** 主体表面可见比例。包围框进入画面不足以证明没有被墙或高柜遮挡。 */
+export function subjectVisibilityRatio(
+  camera: UserCamera, furniture: FurniturePoint[], obstacles: CameraObstacle[],
+): number {
+  const subjects = compositionFurniture(furniture);
+  let total = 0;
+  let visible = 0;
+  const eye = { x: camera.eyeXMm, y: camera.eyeYMm };
+  const yaw = Math.atan2(camera.targetYMm - eye.y, camera.targetXMm - eye.x);
+  const pitch = userCameraPitchDeg(camera) * Math.PI / 180;
+  const tanH = Math.tan(camera.fovHorizontalDeg * Math.PI / 360);
+  for (const item of subjects) {
+    const weight = Math.max(1, furnitureRenderWeight(item));
+    const footprint = furnitureFootprint(item);
+    const targets = [{ x: item.xMm, y: item.yMm }, ...footprint.map((p) => ({
+      x: item.xMm + (p.x - item.xMm) * 0.8,
+      y: item.yMm + (p.y - item.yMm) * 0.8,
+    }))];
+    const blockers = [...obstacles, ...furniture.filter((f) => f !== item && !furnitureAllowsSightline(f))
+      .map((f) => ({ points: furnitureFootprint(f), bottomMm: 0, topMm: f.heightMm ?? 900 }))];
+    for (const target of targets) {
+      for (const ratio of [0.4, 0.85]) {
+        total += weight;
+        const height = Math.max(100, item.heightMm ?? 900) * ratio;
+        const along = (target.x - eye.x) * Math.cos(yaw) + (target.y - eye.y) * Math.sin(yaw);
+        const side = -(target.x - eye.x) * Math.sin(yaw) + (target.y - eye.y) * Math.cos(yaw);
+        const dz = height - userCameraEyeHeightMm(camera);
+        const depth = along * Math.cos(pitch) + dz * Math.sin(pitch);
+        const up = -along * Math.sin(pitch) + dz * Math.cos(pitch);
+        const inFrame = depth > 1 && Math.abs(side) <= depth * tanH
+          && Math.abs(up) <= depth * tanH / CAMERA_VIEWPORT_ASPECT_RATIO;
+        if (inFrame && !blockers.some((o) =>
+          segmentHitsVolume(eye, target, userCameraEyeHeightMm(camera), height, o))) visible += weight;
+      }
+    }
+  }
+  return total > 0 ? visible / total : 1;
+}
+
+function chooseUnobstructedDefault(
+  candidates: UserCamera[], score: (camera: UserCamera) => number,
+  furniture: FurniturePoint[], obstacles: CameraObstacle[],
+): UserCamera | null {
+  const ranked = candidates.map((camera) => ({ camera, score: score(camera) }))
+    .sort((a, b) => b.score - a.score);
+  // 保留各站位的最好构图，避免前几十名全是同一墙角的微小变体；精评有界。
+  const positions = new Set<string>();
+  const shortlist = ranked.filter(({ camera }, index) => {
+    const key = `${camera.eyeXMm}:${camera.eyeYMm}`;
+    const first = !positions.has(key);
+    positions.add(key);
+    return index < 48 || first;
+  }).slice(0, 128);
+  const evaluated = shortlist.map((entry) => {
+    const occlusion = foregroundOcclusionCoverage(entry.camera, furniture, obstacles);
+    const visible = subjectVisibilityRatio(entry.camera, furniture, obstacles);
+    const cropped = framingFurniture(furniture).some((f) =>
+      !furnitureViewportProjection(entry.camera, f)?.fullyVisible);
+    const framing = defaultCameraFraming(entry.camera, furniture);
+    return { ...entry, occlusion, visible, cropped, framing,
+      acceptable: occlusion <= 0.08 && visible >= 0.85 && !cropped && framing.acceptable };
+  });
+  evaluated.sort((a, b) => Number(b.acceptable) - Number(a.acceptable)
+    || (a.acceptable && b.acceptable ? b.score - a.score
+      : (a.occlusion * 3 + (1 - a.visible) + Number(a.cropped) * 0.3 + a.framing.penalty)
+        - (b.occlusion * 3 + (1 - b.visible) + Number(b.cropped) * 0.3 + b.framing.penalty))
+    || b.score - a.score);
+  return evaluated[0]?.camera ?? null;
+}
+
+/** 判断主体是否足够突出；仅“未裁切”不能把远景和偏在边缘的家具算作好构图。 */
+export function defaultCameraFraming(camera: UserCamera, furniture: FurniturePoint[]): {
+  acceptable: boolean; penalty: number; subjectWidthRatio: number; centerOffset: number;
+} {
+  // 主体及其配套家具共同取景，不能为了放大沙发把一旁单椅挤到画面边缘。
+  const subjects = framingFurniture(furniture);
+  if (subjects.length === 0) return { acceptable: true, penalty: 0, subjectWidthRatio: 0, centerOffset: 0 };
+  const projection = furnitureGroupViewportProjection(camera, subjects);
+  if (!projection) return { acceptable: false, penalty: 3, subjectWidthRatio: 0, centerOffset: 1 };
+  const subjectWidthRatio = projection.width / 2;
+  const centerOffset = Math.abs(projection.centerX);
+  const penalty = Math.max(0, 0.6 - subjectWidthRatio) * 2
+    + Math.max(0, centerOffset - 0.2)
+    + Math.max(0, Math.abs(projection.centerY) - 0.45)
+    + Math.max(0, 0.08 - projection.safeMargin) * 3
+    + (projection.fullyVisible ? 0 : 0.5);
+  return { acceptable: subjectWidthRatio >= 0.6 && centerOffset <= 0.2
+    && Math.abs(projection.centerY) <= 0.45 && projection.safeMargin >= 0.08 && projection.fullyVisible,
+  penalty, subjectWidthRatio, centerOffset };
 }
 
 function pickBestCamera(
@@ -1506,36 +1754,37 @@ export function roomDefaultRenderCamera(
   polygon: Point2D[],
   furniture: FurniturePoint[] = [],
   obstacles: CameraObstacle[] = [],
+  visibleFurniture: FurniturePoint[] = furniture,
 ): UserCamera | null {
   if (polygon.length < 3) {
     return null;
   }
-  const primaryTargets = furniture
+  // 构图只使用最终加载成功的模型；站位与移动仍遵守完整布局的碰撞约束。
+  const primaryTargets = visibleFurniture
     .filter((item) => furnitureRenderWeight(item) >= 70)
     .map((item) => ({ x: item.xMm, y: item.yMm }))
     .filter((point) => pointInPolygon(point, polygon));
-  const groupFocus = furnitureBoundsFocusPoint(framingFurniture(furniture), polygon);
+  const groupFocus = furnitureBoundsFocusPoint(framingFurniture(visibleFurniture), polygon);
   const baseCandidates = enumerateSafeCameraCandidates(
     polygon,
     furniture,
     obstacles,
     1000,
     [...(groupFocus ? [groupFocus] : []), ...primaryTargets],
+    visibleFurniture,
   );
-  if (baseCandidates.length === 0) {
-    return null;
-  }
   const candidates = expandDefaultRenderCameraCandidates(
     baseCandidates,
     polygon,
     furniture,
     obstacles,
     1000,
+    visibleFurniture,
   );
-  const bathroomFixtures = furniture.filter((item) =>
+  const bathroomFixtures = visibleFurniture.filter((item) =>
     bathroomFixtureKind(item) !== null,
   );
-  const primary = furniture.filter((item) => furnitureRenderWeight(item) >= 70);
+  const primary = compositionFurniture(visibleFurniture);
   const frontFacingCandidates = candidates.filter((camera) =>
     primary.every((item) => frontFacingBonus(camera, item) > 0),
   );
@@ -1543,19 +1792,21 @@ export function roomDefaultRenderCamera(
     ? frontFacingCandidates
     : candidates;
   const best = bathroomFixtures.length > 0
-    ? pickBestCamera(
+    ? chooseUnobstructedDefault(
         scoredPool,
         (camera) => scoreBathroomRenderCamera(
           camera,
           polygon,
-          furniture,
+          visibleFurniture,
           obstacles,
           bathroomFixtures,
         ),
+        visibleFurniture, obstacles,
       )
-    : pickBestCamera(
+    : chooseUnobstructedDefault(
         scoredPool,
-        (camera) => scoreDefaultRenderCamera(camera, polygon, furniture, obstacles),
+        (camera) => scoreDefaultRenderCamera(camera, polygon, visibleFurniture, obstacles),
+        visibleFurniture, obstacles,
       );
   return best ?? roomNavigationStartCamera(polygon, furniture, obstacles);
 }

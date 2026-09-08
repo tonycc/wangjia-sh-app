@@ -13,7 +13,7 @@ function deferred<T>() {
 async function capturePage(modulePath: "layout" | "render"): Promise<PageDefinition> {
   let definition: PageDefinition | undefined;
   vi.stubGlobal("Page", (page: PageDefinition) => {
-    definition = page;
+    definition = { ...page, selectComponent: vi.fn(() => null) };
   });
   vi.stubGlobal("wx", {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: "develop" } }),
@@ -294,66 +294,7 @@ describe("渲染主链路并发保护", () => {
     expect(context.data.renderButtonText).toBe("请先校验最新布局");
   });
 
-  it("后台补截结束后先恢复当前房间，再清除冻结帧", async () => {
-    const page = await capturePage("render");
-    const reconciled = deferred<void>();
-    const camera = {
-      eyeXMm: 1,
-      eyeYMm: 2,
-      fovHorizontalDeg: 65,
-      targetXMm: 3,
-      targetYMm: 4,
-    };
-    const context: PageDefinition = {
-      ...page,
-      data: {
-        ...page.data,
-        activeRoomId: "room-a",
-        restoringRenderStates: false,
-        showViewer: true,
-        spaces: [
-          {
-            roomId: "room-a",
-            initialCamera: camera,
-            defaultThumbnailUrl: "freeze.jpg",
-            imageUrl: "",
-          },
-          {
-            roomId: "room-b",
-            initialCamera: camera,
-            defaultThumbnailUrl: "",
-            imageUrl: "",
-          },
-        ],
-        thumbnailFreezeUrl: "",
-        thumbnailWarmupActive: false,
-      },
-      pageAlive: true,
-      thumbnailGeneration: 4,
-      setData(patch: Record<string, unknown>) {
-        Object.assign(this.data, patch);
-      },
-      syncStage: vi.fn(),
-      captureWarmupThumbnail: vi.fn(async () => undefined),
-      reconcileActiveRoomViewer: vi.fn(() => reconciled.promise),
-    };
-
-    const warmup = page.runThumbnailWarmup.call(context, "room-a", 4) as Promise<void>;
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(context.reconcileActiveRoomViewer).toHaveBeenCalledWith(true);
-    // 恢复期间 Viewer 继续留在离屏位置，原生 Canvas 不会压过冻结帧。
-    expect(context.data.thumbnailWarmupActive).toBe(true);
-    expect(context.data.thumbnailFreezeUrl).toBe("freeze.jpg");
-
-    reconciled.resolve();
-    await warmup;
-    expect(context.data.thumbnailWarmupActive).toBe(false);
-    expect(context.data.thumbnailFreezeUrl).toBe("");
-  });
-
-  it("后台补截被恢复流程接管后不得由旧任务提前清除冻结帧", async () => {
+  it("后台补截使用独立 Viewer，不冻结或恢复当前房间", async () => {
     const page = await capturePage("render");
     const captured = deferred<void>();
     const camera = {
@@ -388,6 +329,67 @@ describe("渲染主链路并发保护", () => {
         thumbnailWarmupActive: false,
       },
       pageAlive: true,
+      structure: {},
+      thumbnailGeneration: 4,
+      setData(patch: Record<string, unknown>) {
+        Object.assign(this.data, patch);
+      },
+      syncStage: vi.fn(),
+      captureWarmupThumbnail: vi.fn(() => captured.promise),
+      reconcileActiveRoomViewer: vi.fn(),
+    };
+
+    const warmup = page.runThumbnailWarmup.call(context, "room-a", 4) as Promise<void>;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(context.captureWarmupThumbnail).toHaveBeenCalledWith("room-b", 4);
+    expect(context.reconcileActiveRoomViewer).not.toHaveBeenCalled();
+    expect(context.data.thumbnailWarmupActive).toBe(true);
+    expect(context.data.thumbnailFreezeUrl).toBe("");
+
+    captured.resolve();
+    await warmup;
+    expect(context.data.thumbnailWarmupActive).toBe(false);
+    expect(context.data.thumbnailFreezeUrl).toBe("");
+  });
+
+  it("后台补截代次失效后旧任务不得清理新任务状态", async () => {
+    const page = await capturePage("render");
+    const captured = deferred<void>();
+    const camera = {
+      eyeXMm: 1,
+      eyeYMm: 2,
+      fovHorizontalDeg: 65,
+      targetXMm: 3,
+      targetYMm: 4,
+    };
+    const context: PageDefinition = {
+      ...page,
+      data: {
+        ...page.data,
+        activeRoomId: "room-a",
+        restoringRenderStates: false,
+        showViewer: true,
+        spaces: [
+          {
+            roomId: "room-a",
+            initialCamera: camera,
+            defaultThumbnailUrl: "freeze.jpg",
+            imageUrl: "",
+          },
+          {
+            roomId: "room-b",
+            initialCamera: camera,
+            defaultThumbnailUrl: "",
+            imageUrl: "",
+          },
+        ],
+        thumbnailFreezeUrl: "",
+        thumbnailWarmupActive: false,
+      },
+      pageAlive: true,
+      structure: {},
       thumbnailGeneration: 4,
       setData(patch: Record<string, unknown>) {
         Object.assign(this.data, patch);
@@ -408,7 +410,7 @@ describe("渲染主链路并发保护", () => {
 
     expect(context.reconcileActiveRoomViewer).not.toHaveBeenCalled();
     expect(context.data.thumbnailWarmupActive).toBe(true);
-    expect(context.data.thumbnailFreezeUrl).toBe("freeze.jpg");
+    expect(context.data.thumbnailFreezeUrl).toBe("");
   });
 
   it("3D 家具进度只接受当前加载批次，旧 Canvas 事件不得提前揭开", async () => {

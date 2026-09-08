@@ -60,4 +60,17 @@
       >重新加载</cover-view>
     </cover-view>
   </cover-view>
+  <cover-view
+    wx:if="{{resourceError && !showFurnitureLoading}}"
+    class="structure-resource-error"
+    aria-live="polite"
+  >
+    <cover-view class="structure-resource-error-text">{{resourceError}}</cover-view>
+    <cover-view
+      class="structure-resource-retry"
+      role="button"
+      aria-label="重新加载家具"
+      catchtap="handleResourceRetry"
+    >重新加载家具</cover-view>
+  </cover-view>
 </view>

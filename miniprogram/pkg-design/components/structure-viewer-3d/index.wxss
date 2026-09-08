@@ -105,3 +105,40 @@
   background-color: #d06e44;
   border-radius: 999rpx;
 }
+
+.structure-resource-error {
+  position: absolute;
+  right: 24rpx;
+  bottom: 24rpx;
+  left: 24rpx;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 18rpx 20rpx;
+  color: #7c402f;
+  font-size: 23rpx;
+  line-height: 32rpx;
+  background-color: rgba(255, 248, 240, 0.96);
+  border: 1rpx solid rgba(184, 90, 60, 0.28);
+  border-radius: 16rpx;
+}
+
+.structure-resource-error-text {
+  flex: 1;
+  padding-right: 20rpx;
+}
+
+.structure-resource-retry {
+  flex: none;
+  min-width: 176rpx;
+  box-sizing: border-box;
+  padding: 0 18rpx;
+  color: #b85a3c;
+  font-size: 23rpx;
+  line-height: 56rpx;
+  text-align: center;
+  border: 1rpx solid rgba(184, 90, 60, 0.42);
+  border-radius: 999rpx;
+}

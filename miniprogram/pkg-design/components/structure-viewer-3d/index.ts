@@ -44,6 +44,7 @@ import {
   placeFurnitureModel,
   splitFurnitureByModel,
 } from "../../lib/gltf/furniture-models";
+import type { FurnitureModelMeasurement } from "../../lib/gltf/furniture-models";
 import { FurnitureModelCache, makeWxLoadTexture } from "../../lib/gltf/wx-model-loader";
 
 const CANVAS_MIN_MEASURED_PX = 50;
@@ -87,6 +88,7 @@ type ThreeRuntime = {
 };
 
 type StructureViewerState = {
+  attached: boolean;
   gesture: ViewportGestureController | null;
   // 首次建画布时布局未稳定的重试次数(量到 0 尺寸不建 1px 画布,延迟重试)
   canvasInitRetries: number;
@@ -103,13 +105,19 @@ type StructureViewerState = {
   furnitureRevealForPaint: boolean;
   // 当代家具模型加载全部 settle 的 Promise;缩略图截图前等待,避免截到空场景
   furnitureSettled: Promise<void> | null;
+  furnitureMeasurements: FurnitureModelMeasurement[];
   // sceneData/furniture 变化后置脏；下次激活或立即（激活中）重建模型组，renderer 与场景复用。
   modelDirty: boolean;
+  /** 已完成模型加载并提交首帧的 roomId+furnitureLoadKey。 */
+  sceneReadyIdentity: string;
   rotationBaseX: number;
   rotationBaseY: number;
   rotationX: number;
   rotationY: number;
   runtime: ThreeRuntime | null;
+  /** 场景变化、下一次截图或卸载都会抬升，旧回调只能自行退出。 */
+  snapshotGeneration: number;
+  gestureSceneIdentity: string;
 };
 
 // 组件实例私有状态（WebGL runtime 等不可序列化对象不放入 data）。
@@ -120,27 +128,39 @@ function getState(component: object): StructureViewerState {
 
   if (!state) {
     state = {
+      attached: false,
       canvasInitRetries: 0,
       gesture: null,
       furnitureGen: 0,
       furnitureRevealForPaint: false,
       furnitureSettled: null,
+      furnitureMeasurements: [],
       interiorGestureFovDeg: null,
       interiorPitchBase: 0,
       interiorPitchDeg: 0,
       interiorYawBase: 0,
       interiorYawDeg: 0,
       modelDirty: false,
+      sceneReadyIdentity: "",
       rotationBaseX: 0,
       rotationBaseY: 0,
       rotationX: 0,
       rotationY: 0,
       runtime: null,
+      snapshotGeneration: 0,
+      gestureSceneIdentity: "",
     };
     stateMap.set(component, state);
   }
 
   return state;
+}
+
+function sceneIdentity(component: { properties: Record<string, unknown> }): string {
+  const sceneData = component.properties.sceneData as ThreeSceneData | null | undefined;
+  const roomId = sceneData?.focusRoomId ?? "";
+  const loadKey = Number(component.properties.furnitureLoadKey) || 0;
+  return `${roomId}:${loadKey}`;
 }
 
 function toRadians(degrees: number): number {
@@ -158,6 +178,10 @@ Component({
     cameraMode: {
       type: String,
       value: "overview",
+    },
+    interactionEnabled: {
+      type: Boolean,
+      value: true,
     },
     // 俯视机位预设(仅 overview 模式生效):default=户型确认页;dollhouse=布局页鸟瞰(更陡)
     overviewPreset: {
@@ -230,6 +254,11 @@ Component({
       type: Number,
       value: 0,
     },
+    // 资源接口失败后仍显示结构预览；错误操作使用 cover-view，保证真机上位于 WebGL 之上。
+    resourceError: {
+      type: String,
+      value: "",
+    },
     // type: null 表示不限类型；sceneData 可能为 null（结构未加载/加载失败）。
     sceneData: {
       type: null,
@@ -256,6 +285,14 @@ Component({
   },
 
   observers: {
+    interactionEnabled(next: boolean) {
+      const state = getState(this);
+      if (!next && state.gestureSceneIdentity) {
+        state.gesture?.handleTouchEnd();
+        state.gestureSceneIdentity = "";
+        this.triggerEvent("cameracancel");
+      }
+    },
     active(next: boolean) {
       if (next) {
         if (this.properties.showFurnitureLoading) {
@@ -271,7 +308,10 @@ Component({
     },
 
     "furniture, furnitureLoadKey"() {
-      getState(this).modelDirty = true;
+      const state = getState(this);
+      state.modelDirty = true;
+      state.sceneReadyIdentity = "";
+      state.snapshotGeneration += 1;
 
       if (this.properties.active) {
         this.renderThreeStructure();
@@ -297,7 +337,10 @@ Component({
     },
 
     sceneData() {
-      getState(this).modelDirty = true;
+      const state = getState(this);
+      state.modelDirty = true;
+      state.sceneReadyIdentity = "";
+      state.snapshotGeneration += 1;
 
       if (this.properties.active) {
         this.renderThreeStructure();
@@ -330,6 +373,7 @@ Component({
   lifetimes: {
     attached() {
       const state = getState(this);
+      state.attached = true;
       state.gesture = new ViewportGestureController({
         getScale: () => {
           if (this.properties.cameraMode === "interior") {
@@ -382,7 +426,11 @@ Component({
     },
 
     detached() {
-      getState(this).gesture?.dispose();
+      const state = getState(this);
+      state.attached = false;
+      state.snapshotGeneration += 1;
+      state.sceneReadyIdentity = "";
+      state.gesture?.dispose();
       this.disposeRuntime();
       stateMap.delete(this);
     },
@@ -403,24 +451,32 @@ Component({
     },
 
     handleViewportTouchStart(event: WechatMiniprogram.TouchEvent) {
-      if (this.properties.coverActive) {
+      if (this.properties.coverActive || !this.properties.interactionEnabled
+        || this.properties.showFurnitureLoading || this.properties.resourceError) {
         return;
       }
+      if (this.properties.cameraMode === "interior") this.triggerEvent("camerastart");
+      getState(this).gestureSceneIdentity = sceneIdentity(this);
       getState(this).gesture?.handleTouchStart(event.touches);
     },
 
     handleViewportTouchMove(event: WechatMiniprogram.TouchEvent) {
-      if (this.properties.coverActive) {
+      if (this.properties.coverActive || !this.properties.interactionEnabled
+        || this.properties.showFurnitureLoading || this.properties.resourceError) {
         return;
       }
       getState(this).gesture?.handleTouchMove(event.touches);
     },
 
     handleViewportTouchEnd() {
-      if (this.properties.coverActive) {
+      if (this.properties.coverActive || !this.properties.interactionEnabled
+        || this.properties.showFurnitureLoading || this.properties.resourceError) {
         return;
       }
       getState(this).gesture?.handleTouchEnd();
+      const gestureIdentity = getState(this).gestureSceneIdentity;
+      getState(this).gestureSceneIdentity = "";
+      if (!gestureIdentity || gestureIdentity !== sceneIdentity(this)) return;
 
       // 室内视角:松手后回传当前机位(含视线偏转),页面以此提交渲染
       if (this.properties.cameraMode === "interior") {
@@ -438,6 +494,10 @@ Component({
 
     handleFurnitureRetry(): void {
       this.triggerEvent("furnitureretry");
+    },
+
+    handleResourceRetry(): void {
+      this.triggerEvent("resourceretry");
     },
 
     updateThreeRotation(rotationX: number, rotationY: number) {
@@ -508,7 +568,8 @@ Component({
           makeWxLoadTexture(three)(new Uint8Array(res.data as ArrayBuffer), "image/jpeg")
             .then((texture) => {
               const state = getState(this);
-              if (!state.runtime) {
+              if (!state.attached || state.runtime !== runtime) {
+                texture.dispose();
                 return;
               }
               texture.wrapS = three.RepeatWrapping;
@@ -548,6 +609,8 @@ Component({
             return;
           }
 
+          // 截图取景框绑定启动时的 Canvas 尺寸；调整缓冲前先作废旧导出。
+          state.snapshotGeneration += 1;
           const pixelRatio = wx.getWindowInfo().pixelRatio;
           const canvas = rt.canvas as { width: number; height: number };
           canvas.width = Math.round(width * pixelRatio);
@@ -601,6 +664,9 @@ Component({
       }
 
       wx.nextTick(() => {
+        if (!state.attached || !this.properties.active) {
+          return;
+        }
         if (state.runtime) {
           // 已激活过:先按当前布局重新适配画布尺寸,再重绘
           this.fitCanvasSize(state.runtime);
@@ -623,7 +689,7 @@ Component({
               | undefined;
             const canvas = canvasResult?.node;
 
-            if (!canvas || state.runtime) {
+            if (!state.attached || !this.properties.active || !canvas || state.runtime) {
               return;
             }
 
@@ -636,7 +702,11 @@ Component({
             if (measuredWidth < CANVAS_MIN_MEASURED_PX || measuredHeight < CANVAS_MIN_MEASURED_PX) {
               if (state.canvasInitRetries < 10) {
                 state.canvasInitRetries += 1;
-                setTimeout(() => this.renderThreeStructure(), 80);
+                setTimeout(() => {
+                  if (state.attached) {
+                    this.renderThreeStructure();
+                  }
+                }, 80);
               }
               return;
             }
@@ -738,7 +808,7 @@ Component({
             // 首量化取时布局可能未稳定,延迟复核一次画布尺寸
             setTimeout(() => {
               const current = getState(this).runtime;
-              if (current) {
+              if (state.attached && current) {
                 this.fitCanvasSize(current);
               }
             }, 80);
@@ -760,6 +830,8 @@ Component({
       }
       this.disposeModelResources();
       state.furnitureGen += 1; // 作废上一次未回来的家具模型异步加载
+      state.furnitureMeasurements = [];
+      state.sceneReadyIdentity = "";
       if (this.properties.showFurnitureLoading) {
         // 同一个加载遮罩可跨 preview-artifact 与 GLB 两个批次保持显示；重建场景时
         // 必须主动撤销上一批最后一帧的放行，避免新场景尚未装完就被画出来。
@@ -777,25 +849,32 @@ Component({
         root.add(structure.modelGroup);
         runtime.geometries = [...structure.geometries];
         runtime.materials = [...structure.materials];
+        runtime.modelGroup = root;
+        runtime.scene.add(root);
 
         const furniture = this.properties.furniture as ThreeFurnitureItem[] | null;
+        const identity = sceneIdentity(this);
 
         if (furniture && furniture.length > 0) {
           // 仅加载带签名 URL 的真实 glTF；无 modelUrl / 加载失败的家具不渲染。
           const { mapped } = splitFurnitureByModel(furniture);
-          state.furnitureSettled = this.loadFurnitureModels(
-            mapped,
-            sceneData,
-            root,
-            state.furnitureGen,
-            Number(this.properties.furnitureLoadKey) || 0,
-          );
+          if (mapped.length > 0) {
+            state.furnitureSettled = this.loadFurnitureModels(
+              mapped,
+              sceneData,
+              root,
+              state.furnitureGen,
+              Number(this.properties.furnitureLoadKey) || 0,
+              identity,
+            );
+          } else {
+            state.furnitureSettled = null;
+            this.markSceneReady(runtime, state.furnitureGen, identity);
+          }
         } else {
           state.furnitureSettled = null;
+          this.markSceneReady(runtime, state.furnitureGen, identity);
         }
-
-        runtime.modelGroup = root;
-        runtime.scene.add(root);
       }
 
       state.modelDirty = false;
@@ -810,6 +889,7 @@ Component({
       root: ThreeObject,
       gen: number,
       loadKey: number,
+      identity: string,
     ): Promise<void> {
       const runtime = getState(this).runtime;
       if (!runtime) {
@@ -829,6 +909,9 @@ Component({
         if (!this.commitFurniturePaintedFrame(runtime, gen, allSettled)) {
           return Promise.resolve();
         }
+        if (state.attached && sceneIdentity(this) === identity) {
+          state.sceneReadyIdentity = identity;
+        }
         this.emitFurnitureSettled(loaded, failed, total, loadKey);
         return Promise.resolve();
       };
@@ -846,8 +929,10 @@ Component({
             if (!hasRenderableFurnitureMesh(state.runtime.three, model)) {
               throw new Error("模型没有可渲染网格");
             }
-            root.add(
-              placeFurnitureModel(state.runtime.three, model, item, sceneData, def.offsetDeg),
+            const placed = placeFurnitureModel(state.runtime.three, model, item, sceneData, def.offsetDeg);
+            root.add(placed);
+            state.furnitureMeasurements.push(
+              placed.userData.furnitureMeasurement as FurnitureModelMeasurement,
             );
             this.renderFrame();
             loaded += 1;
@@ -863,6 +948,22 @@ Component({
           }),
       );
       return Promise.all(pending).then(() => finish());
+    },
+
+    /** 无真实模型的场景也提交结构首帧后，才允许页面截图。 */
+    markSceneReady(runtime: ThreeRuntime, gen: number, identity: string): void {
+      const state = getState(this);
+      if (
+        !state.attached
+        || state.runtime !== runtime
+        || state.furnitureGen !== gen
+        || sceneIdentity(this) !== identity
+      ) {
+        return;
+      }
+      if (this.commitFurniturePaintedFrame(runtime, gen, true)) {
+        state.sceneReadyIdentity = identity;
+      }
     },
 
     // Canvas 在加载期通过 hidden 与原生合成层隔离。最后一件模型加入后先把完整场景
@@ -929,19 +1030,43 @@ Component({
       this.triggerEvent("furnituresettled", { failed, loaded, loadKey, total });
     },
 
-    // 等待当代真实家具模型加载完成(带超时兜底):机位缩略图截图前调用。
-    // 超时仍正常返回,不阻塞截图流程。
-    waitFurnitureSettled(timeoutMs = 8000): Promise<void> {
-      const pending = getState(this).furnitureSettled;
-      if (!pending) {
-        return Promise.resolve();
+    /** 只提供当前批次完整场景的测量，旧房间或未完成加载不能参与相机校准。 */
+    getFurnitureMeasurements(roomId: string, loadKey: number): FurnitureModelMeasurement[] | null {
+      const state = getState(this);
+      if (!state.attached || state.modelDirty
+        || sceneIdentity(this) !== `${roomId}:${loadKey}`
+        || state.sceneReadyIdentity !== `${roomId}:${loadKey}`) return null;
+      return state.furnitureMeasurements.map((item) => ({ ...item }))
+        .sort((a, b) => a.slotId.localeCompare(b.slotId));
+    },
+
+    /**
+     * 等待指定空间和家具批次完成首帧提交。返回 false 表示场景已变化、组件卸载或超时，
+     * 调用方必须保留待重试状态，不能把当前 Canvas 当成有效缩略图。
+     */
+    async waitSceneReady(
+      roomId: string,
+      furnitureLoadKey: number,
+      timeoutMs = 15000,
+    ): Promise<boolean> {
+      const expectedIdentity = `${roomId}:${furnitureLoadKey}`;
+      const deadline = Date.now() + Math.max(0, timeoutMs);
+      while (Date.now() <= deadline) {
+        const state = getState(this);
+        if (!state.attached) {
+          return false;
+        }
+        if (
+          sceneIdentity(this) === expectedIdentity
+          && state.sceneReadyIdentity === expectedIdentity
+          && !state.modelDirty
+          && !this.properties.showFurnitureLoading
+        ) {
+          return true;
+        }
+        await new Promise<void>((resolve) => setTimeout(resolve, 40));
       }
-      return Promise.race([
-        pending,
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, timeoutMs);
-        }),
-      ]);
+      return false;
     },
 
     /**
@@ -1209,12 +1334,36 @@ Component({
 
     // 画面截图(机位缩略图用):传 camera 时按该机位渲染一帧后导出临时图片，
     // 不改组件属性；可见画布调用方如需恢复当前画面，可在截图后自行 renderFrame。
-    snapshotView(camera?: UserCamera): Promise<string> {
-      const runtime = getState(this).runtime;
+    snapshotView(
+      camera?: UserCamera,
+      expectedRoomId?: string,
+      expectedFurnitureLoadKey?: number,
+    ): Promise<string> {
+      const state = getState(this);
+      const runtime = state.runtime;
 
-      if (!runtime) {
+      const expectedIdentity = expectedRoomId === undefined
+        ? sceneIdentity(this)
+        : `${expectedRoomId}:${Number(expectedFurnitureLoadKey) || 0}`;
+      if (
+        !state.attached
+        || !runtime
+        || state.sceneReadyIdentity !== expectedIdentity
+        || sceneIdentity(this) !== expectedIdentity
+        || this.properties.showFurnitureLoading
+      ) {
         return Promise.reject(new Error("3D 场景未就绪"));
       }
+      state.snapshotGeneration += 1;
+      const snapshotGeneration = state.snapshotGeneration;
+      const stillCurrent = (): boolean => {
+        const current = getState(this);
+        return current.attached
+          && current.runtime === runtime
+          && current.snapshotGeneration === snapshotGeneration
+          && current.sceneReadyIdentity === expectedIdentity
+          && sceneIdentity(this) === expectedIdentity;
+      };
 
       // 截图期间换不透明暖色底:jpg 无透明通道,透明底会导出成黑色。
       // 只导出画布内的 3:4 逻辑取景框，避免响应式舞台比例造成拉伸。
@@ -1227,18 +1376,37 @@ Component({
         ? cameraViewportRect(canvasW, canvasH)
         : { height: canvasH, width: canvasW, x: 0, y: 0 };
       return new Promise((resolve, reject) => {
+        let settled = false;
+        const cancel = () => {
+          if (!settled) {
+            settled = true;
+            reject(new Error("3D 场景已切换，取消旧缩略图截图"));
+          }
+        };
+        const succeed = (filePath: string) => {
+          if (!settled) {
+            settled = true;
+            resolve(filePath);
+          }
+        };
         const restore = () => {
+          if (!stillCurrent()) {
+            return;
+          }
           runtime.renderer.setClearColor(0xf7f8fa, 0);
           this.renderFrame();
         };
         const exportSnapshot = () => {
-          if (getState(this).runtime !== runtime) {
-            restore();
-            reject(new Error("3D 场景已切换，取消旧缩略图截图"));
+          if (!stillCurrent()) {
+            cancel();
             return;
           }
           const canvas = runtime.canvas as WechatMiniprogram.Canvas;
           const resolveFromCanvasDataUrl = (primaryError: unknown) => {
+            if (!stillCurrent()) {
+              cancel();
+              return;
+            }
             try {
               // 部分真机基础库对 WebGL canvasToTempFilePath 仍可能失败；直接读取
               // Canvas 数据并落到小程序本地文件，保证缩略图仍可交给 <image> 展示。
@@ -1258,7 +1426,7 @@ Component({
                 "base64",
               );
               restore();
-              resolve(filePath);
+              succeed(filePath);
             } catch (fallbackError) {
               restore();
               const primaryMessage = primaryError instanceof Error
@@ -1267,9 +1435,12 @@ Component({
               const fallbackMessage = fallbackError instanceof Error
                 ? fallbackError.message
                 : String(fallbackError);
-              reject(new Error(
-                `Canvas 导出失败: ${primaryMessage}; dataURL 降级失败: ${fallbackMessage}`,
-              ));
+              if (!settled) {
+                settled = true;
+                reject(new Error(
+                  `Canvas 导出失败: ${primaryMessage}; dataURL 降级失败: ${fallbackMessage}`,
+                ));
+              }
             }
           };
           wx.canvasToTempFilePath({
@@ -1283,8 +1454,12 @@ Component({
             fileType: "jpg",
             quality: 0.9,
             success: (result) => {
+              if (!stillCurrent()) {
+                cancel();
+                return;
+              }
               restore();
-              resolve(result.tempFilePath);
+              succeed(result.tempFilePath);
             },
             fail: (error) => {
               resolveFromCanvasDataUrl(new Error(error.errMsg));
@@ -1295,8 +1470,8 @@ Component({
           requestAnimationFrame?: (callback: () => void) => number;
         };
         const renderSettledFrame = () => {
-          if (getState(this).runtime !== runtime) {
-            exportSnapshot();
+          if (!stillCurrent()) {
+            cancel();
             return;
           }
           this.renderFrame(camera);
@@ -1306,12 +1481,27 @@ Component({
         // 开发者工具可见、体验版却截到空缓冲或 canvasToTempFilePath 失败。
         if (typeof canvas.requestAnimationFrame === "function") {
           canvas.requestAnimationFrame(() => {
+            if (!stillCurrent()) {
+              cancel();
+              return;
+            }
             canvas.requestAnimationFrame(renderSettledFrame);
           });
         } else {
           setTimeout(renderSettledFrame, 34);
         }
       });
+    },
+
+    /** 页面超时或换场景时显式终止底层截图回调，并恢复当前场景的透明背景。 */
+    cancelSnapshot(): void {
+      const state = getState(this);
+      state.snapshotGeneration += 1;
+      const runtime = state.runtime;
+      if (state.attached && runtime) {
+        runtime.renderer.setClearColor(0xf7f8fa, 0);
+        this.renderFrame();
+      }
     },
 
     disposeModelResources() {
@@ -1334,6 +1524,8 @@ Component({
     disposeRuntime() {
       const state = getState(this);
       const runtime = state.runtime;
+      state.snapshotGeneration += 1;
+      state.sceneReadyIdentity = "";
 
       if (!runtime) {
         return;

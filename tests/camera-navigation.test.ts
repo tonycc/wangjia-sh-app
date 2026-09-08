@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   cameraAtRelativePitch,
+  foregroundWallCoverage,
+  moveUserCamera,
+  subjectVisibilityRatio,
+  furnitureRenderWeight,
   cameraAtRelativeYaw,
   cameraViewportRect,
   DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
@@ -453,5 +457,91 @@ describe("用户相机安全校验", () => {
     expect(projection?.fullyVisible).toBe(true);
     expect(projection!.safeMargin).toBeGreaterThan(0.08);
     expect(projection!.centerY).toBeGreaterThan(-0.5);
+  });
+});
+
+
+describe("单视角取景与安全移动", () => {
+  const camera = { eyeXMm: 2500, eyeYMm: 1000, targetXMm: 2500, targetYMm: 2500,
+    eyeHeightMm: 1500, targetHeightMm: 1200, fovHorizontalDeg: 60 };
+  const wall = (x: number, y: number, width: number, depth: number) => ({
+    bottomMm: 0, topMm: 2800, points: [{ x, y }, { x: x + width, y },
+      { x: x + width, y: y + depth }, { x, y: y + depth }],
+  });
+
+  it("左右移动相对于当前朝向，保留朝向、俯角和视野", () => {
+    const moved = moveUserCamera(camera, "right", 200, room);
+    expect(moved.camera.eyeXMm).toBe(2700);
+    expect(moved.camera.eyeYMm).toBe(1000);
+    expect(moved.camera.targetXMm).toBe(2700);
+    expect(userCameraPitchDeg(moved.camera)).toBeCloseTo(userCameraPitchDeg(camera));
+    expect(moved.camera.fovHorizontalDeg).toBe(60);
+    expect(moved.blocked).toBe(false);
+    expect(moveUserCamera(moved.camera, "left", 200, room).camera).toEqual(camera);
+  });
+
+  it("长距离移动不能跨过薄墙，接近墙时只移动到最后安全位置", () => {
+    const obstacle = wall(2700, 0, 10, 4000);
+    const moved = moveUserCamera(camera, "right", 900, room, [], [obstacle]);
+    expect(moved.blocked).toBe(true);
+    expect(moved.camera.eyeXMm).toBeLessThanOrEqual(2520);
+    expect(isUserCameraSafe(moved.camera, room, [], [obstacle])).toBe(true);
+  });
+
+  it("无墙模型时仍保持房间边界净距，并防止走入低家具", () => {
+    const edge = { ...camera, eyeXMm: 190, targetXMm: 190 };
+    expect(moveUserCamera(edge, "left", 200, room).movedMm).toBe(0);
+    const stool = { xMm: 2900, yMm: 1000, widthMm: 200, depthMm: 200,
+      areaMm2: 40000, heightMm: 300 };
+    expect(moveUserCamera(camera, "right", 800, room, [stool]).camera.eyeXMm).toBeLessThanOrEqual(2620);
+  });
+
+  it("前进接近远端时缩短注视距离，而不是把注视点推到房间外", () => {
+    const near = { ...camera, targetYMm: 3900, targetHeightMm: 1500 };
+    const moved = moveUserCamera(near, "forward", 800, room);
+    expect(moved.movedMm).toBe(800);
+    expect(moved.camera.targetYMm).toBeLessThan(4000);
+    expect(isUserCameraSafe(moved.camera, room)).toBe(true);
+  });
+
+  it("中心通畅时仍能识别侧面近墙，背景墙不计入前景遮挡", () => {
+    const nearWall = wall(2650, 1000, 100, 900);
+    expect(foregroundWallCoverage(camera, [nearWall])).toBeGreaterThan(0.2);
+    expect(foregroundWallCoverage(camera, [wall(0, 3500, 5000, 100)])).toBe(0);
+    expect(foregroundWallCoverage(camera, [{ ...nearWall, bottomMm: 2600, topMm: 2800 }]))
+      .toBeLessThan(foregroundWallCoverage(camera, [nearWall]));
+  });
+
+  it("家具包围框在画面内但被薄墙遮挡时，主体可见比例下降", () => {
+    const subject = { name: "沙发", xMm: 2500, yMm: 2900, widthMm: 1200, depthMm: 400,
+      heightMm: 900, areaMm2: 480000 };
+    const clear = subjectVisibilityRatio(camera, [subject], []);
+    expect(clear).toBeGreaterThan(0.75);
+    expect(subjectVisibilityRatio(camera, [subject], [wall(2100, 2100, 800, 10)]))
+      .toBeLessThan(clear / 2);
+  });
+
+  it("厨房操作区域优先于大体积高柜", () => {
+    expect(furnitureRenderWeight({ name: "操作台", xMm: 0, yMm: 0, areaMm2: 1000000 }))
+      .toBeGreaterThan(furnitureRenderWeight({ name: "冰箱", xMm: 0, yMm: 0, areaMm2: 2000000 }));
+  });
+});
+
+describe("默认取景的结构遮挡回归", () => {
+  it("客厅选择清楚展示沙发的唯一机位，并减少近侧墙占画面", () => {
+    const furniture = [{ name: "沙发", xMm: 2500, yMm: 3400, widthMm: 2400,
+      depthMm: 700, heightMm: 900, frontDeg: 270, areaMm2: 1680000 }];
+    const walls = [
+      { bottomMm: 0, topMm: 2800, points: [{ x: -100, y: 0 }, { x: 100, y: 0 },
+        { x: 100, y: 4000 }, { x: -100, y: 4000 }] },
+      { bottomMm: 0, topMm: 2800, points: [{ x: 4900, y: 0 }, { x: 5100, y: 0 },
+        { x: 5100, y: 4000 }, { x: 4900, y: 4000 }] },
+    ];
+    const selected = roomDefaultRenderCamera(room, furniture, walls)!;
+    expect(selected).not.toBeNull();
+    expect(isUserCameraSafe(selected, room, furniture, walls)).toBe(true);
+    expect(foregroundWallCoverage(selected, walls)).toBeLessThanOrEqual(0.2);
+    expect(subjectVisibilityRatio(selected, furniture, walls)).toBeGreaterThanOrEqual(0.75);
+    expect(furnitureViewportProjection(selected, furniture[0])?.fullyVisible).toBe(true);
   });
 });

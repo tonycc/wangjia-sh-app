@@ -41,7 +41,8 @@ import type {
 
 export const MIN_ROOM_AREA_SQM = 2; // 碎片房间(<2㎡)不进可渲染列表
 // 缓存 scope 同时绑定结构快照/hash/布局版本；家具移动或结构更新后不复用旧相机。
-export const CAMERA_STORAGE_PREFIX = "render-space-cameras:v14:";
+// 构图策略升级时隔离旧默认相机，避免旧缓存覆盖新版取景；新版用户调整仍持续记忆。
+export const CAMERA_STORAGE_PREFIX = "render-space-cameras:v16:";
 // 与后端覆盖机位校验同口径:eye/target 均在房内且间距 ≥300mm
 export const MIN_CAMERA_SEPARATION_MM = 300;
 
@@ -848,7 +849,7 @@ export function readStoredCameras(
     if (!camera) {
       continue;
     }
-    // v14 缓存必须显式携带竖向相机；同时避开布局规则 v4 前的旧家具机位。
+    // 当前缓存必须显式携带竖向相机，旧构图版本使用独立命名空间。
     if (
       !Number.isFinite(camera.eyeHeightMm)
       || !Number.isFinite(camera.targetHeightMm)

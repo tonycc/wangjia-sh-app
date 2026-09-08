@@ -7,6 +7,8 @@ import type { Point2D } from "./geometry";
 import { DEFAULT_WALL_THICKNESS_MM } from "./wall-thickness";
 
 export interface EditableFurniture {
+  /** 保留服务端合同，编辑仅覆盖坐标/尺寸，不丢失安装、空间或桌椅关系。 */
+  sourceItem?: FurnitureItemView;
   slotId: string;
   name: string;
   role: string;
@@ -43,6 +45,7 @@ export function furnitureRequiresWallAttachment(item: EditableFurniture): boolea
 
 export function toEditable(item: FurnitureItemView): EditableFurniture {
   return {
+    sourceItem: { ...item },
     slotId: item.slot_id,
     name: item.name,
     role: item.role,
@@ -57,6 +60,7 @@ export function toEditable(item: FurnitureItemView): EditableFurniture {
 
 export function toOverrideItem(item: EditableFurniture): FurnitureItemView {
   return {
+    ...item.sourceItem,
     slot_id: item.slotId,
     name: item.name,
     role: item.role,

@@ -40,6 +40,7 @@ type GltfMaterial = {
 };
 type GltfPrimitive = { attributes: Record<string, number>; indices?: number; material?: number };
 type GltfNode = {
+  name?: string;
   children?: number[];
   matrix?: number[];
   mesh?: number;
@@ -207,6 +208,9 @@ export function parseGlb(
     g.scenes[g.scene || 0].nodes.forEach((r) => walk(r, new THREE.Matrix4()));
 
     const group = new THREE.Group();
+    // 保留资产自身标签供尺寸排查；标签只作诊断数据，不据此裁剪或改动模型。
+    group.userData.sourceLabel = [...new Set(g.nodes.map((node) => node.name).filter(Boolean))]
+      .join(" / ").slice(0, 200);
     instances.forEach((inst) => {
       g.meshes[inst.mesh].primitives.forEach((prim) => {
         const geom = new THREE.BufferGeometry();

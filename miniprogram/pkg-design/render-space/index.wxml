@@ -85,11 +85,12 @@
       </view>
 
       <view class="stage">
-        <view class="{{thumbnailWarmupActive ? 'thumb-offscreen' : 'stage-viewer'}}" wx:if="{{showViewer}}">
+        <view class="stage-viewer" wx:if="{{showViewer}}">
           <structure-viewer-3d
             id="space-viewer"
             active="{{!!sceneData}}"
             camera-mode="{{threeDViewMode}}"
+            interaction-enabled="{{cameraInteractionEnabled}}"
             interior-camera="{{viewerCamera}}"
             interior-eye-height-mm="{{viewerEyeHeightMm}}"
             interior-target-height-mm="{{viewerTargetHeightMm}}"
@@ -104,10 +105,14 @@
             furniture-loading-progress="{{furnitureProgress}}"
             furniture-loading-loaded="{{furnitureLoaded}}"
             furniture-loading-total="{{furnitureTotal}}"
+            resource-error="{{furnitureErrorText}}"
             scene-data="{{sceneData}}"
             bind:camerachange="handleCameraChange"
+            bind:camerastart="handleCameraGestureStart"
+            bind:cameracancel="handleCameraGestureCancel"
             bind:furnitureprogress="handleFurnitureProgress"
             bind:furnituresettled="handleFurnitureSettled"
+            bind:resourceretry="handleRetryFurniture"
             bind:scalechange="handleOverviewScaleChange"
           />
         </view>
@@ -166,6 +171,17 @@
       </view>
     </view>
 
+    <view wx:if="{{showViewer && threeDViewMode === 'interior'}}" class="camera-navigation">
+      <view class="camera-navigation-caption" aria-live="polite">{{navigationNotice || '拖动画面转向，按住方向键移动位置'}}</view>
+      <view class="camera-controls">
+        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="left" aria-label="向左移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">左移</button>
+        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="forward" aria-label="向前移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">前进</button>
+        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="backward" aria-label="向后移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">后退</button>
+        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="right" aria-label="向右移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">右移</button>
+        <button class="camera-key camera-reset" disabled="{{!cameraInteractionEnabled}}" bindtap="handleResetCamera">恢复默认</button>
+      </view>
+    </view>
+
     <view class="room-strip">
       <scroll-view class="strip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
         <view class="strip-track">
@@ -181,7 +197,11 @@
                 wx:if="{{item.defaultThumbnailUrl || item.imageUrl}}"
                 class="strip-img"
                 src="{{item.defaultThumbnailUrl || item.imageUrl}}"
-                mode="aspectFill"
+                data-room-id="{{item.roomId}}"
+                data-image-url="{{item.defaultThumbnailUrl || item.imageUrl}}"
+                mode="aspectFit"
+                bindload="handleThumbnailImageLoad"
+                binderror="handleThumbnailImageError"
               ></image>
               <view wx:else class="strip-ph"></view>
               <view wx:if="{{item.previewLoading}}" class="strip-preview-loading">
@@ -224,5 +244,19 @@
       </view>
     </view>
   </block>
+
+  <!-- 后台补图使用独立 Canvas，不切换、不冻结用户正在操作的主 Viewer。 -->
+  <view wx:if="{{thumbnailWarmupActive && thumbnailSceneData}}" class="thumbnail-worker-offscreen">
+    <structure-viewer-3d
+      id="thumbnail-viewer"
+      active="{{true}}"
+      camera-mode="interior"
+      interior-camera="{{thumbnailCamera}}"
+      furniture="{{thumbnailFurniture}}"
+      furniture-load-key="{{thumbnailFurnitureLoadKey}}"
+      show-furniture-loading="{{false}}"
+      scene-data="{{thumbnailSceneData}}"
+    />
+  </view>
 
 </view>

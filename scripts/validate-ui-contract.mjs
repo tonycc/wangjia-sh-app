@@ -935,6 +935,9 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   const renderSpaceStyles = readText("miniprogram/pkg-design/render-space/index.wxss");
   const renderSpaceConfig = readText("miniprogram/pkg-design/render-space/index.json");
   const renderSpaceLib = readText("miniprogram/pkg-design/lib/render-space/index.ts");
+  const structureViewerScript = readText(
+    "miniprogram/pkg-design/components/structure-viewer-3d/index.ts",
+  );
   // 用户当前完整相机必须随 room_cameras 提交渲染。
   for (const snippet of [
     "buildSpaceCores",
@@ -960,12 +963,14 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "abortThumbnailWorkOnRoomChange",
     "cancelThumbnailWarmupAndRestore",
     "reconcileActiveRoomViewer",
+    "scheduleThumbnailWork",
     "runThumbnailWarmup",
-    "roomsNeedingStripThumbnail",
+    "captureWarmupThumbnail",
     "canApplyPreviewFurniture",
     "canMutateWarmupViewer",
     "snapshotView",
-    "waitFurnitureSettled",
+    "waitSceneReady",
+    "cancelSnapshot",
     "toThreeFurnitureItems",
     "furnitureLoading",
     "handleFurnitureSettled",
@@ -999,7 +1004,7 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
       failures.push(`逐空间效果页缺少机位选择渲染链路: ${snippet}`);
     }
   }
-  // 逐空间页复用一个 Viewer，在平视出图机位与只浏览、不提交的单空间俯瞰之间切换。
+  // 主 Viewer 在平视出图机位与只浏览、不提交的单空间俯瞰之间切换；后台补图由独立 Viewer 承担。
   for (const snippet of [
     'camera-mode="{{threeDViewMode}}"',
     'interior-camera="{{viewerCamera}}"',
@@ -1018,6 +1023,9 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     'furniture-loading-loaded="{{furnitureLoaded}}"',
     'furniture-loading-total="{{furnitureTotal}}"',
     'bind:furnituresettled="handleFurnitureSettled"',
+    'id="thumbnail-viewer"',
+    'scene-data="{{thumbnailSceneData}}"',
+    'furniture-load-key="{{thumbnailFurnitureLoadKey}}"',
     'bindload="handleStageImageLoad"',
     'data-room-id="{{active.roomId}}"',
     "stage-image-loading",
@@ -1030,6 +1038,10 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     "stage-bootstrap",
     "strip-preview-loading",
     "正在校验最新布局",
+    'resource-error="{{furnitureErrorText}}"',
+    'bind:resourceretry="handleRetryFurniture"',
+    "handleRetryFurniture",
+    "handleThumbnailImageError",
   ]) {
     if (!renderSpaceMarkup.includes(snippet)) {
       failures.push(`逐空间效果页缺少 3D 机位预览 UI: ${snippet}`);
@@ -1060,12 +1072,13 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     failures.push("逐空间效果页底部空间条须优先默认 3D 缩略图，否则动态回退效果图");
   }
   if (
-    renderSpaceMarkup.includes('id="thumbnail-viewer"')
-    || renderSpaceStyles.includes(".thumbnail-renderer-host")
-    || renderSpaceScript.includes("thumbnailViewerActive")
-    || renderSpaceScript.includes("thumbnailSceneData")
+    !renderSpaceMarkup.includes('id="thumbnail-viewer"')
+    || !renderSpaceMarkup.includes('wx:if="{{thumbnailWarmupActive && thumbnailSceneData}}"')
+    || !renderSpaceStyles.includes(".thumbnail-worker-offscreen")
+    || !renderSpaceScript.includes("thumbnailSceneData")
+    || !renderSpaceScript.includes('"#thumbnail-viewer"')
   ) {
-    failures.push("默认视角缩略图必须复用主预览 Canvas，不得创建第二个真机 WebGL 上下文");
+    failures.push("默认视角缩略图须使用按需挂载的独立 Viewer，避免切换或冻结主预览 Canvas");
   }
   if (
     renderSpaceMarkup.includes("item.thumbnailUrl")
@@ -1078,27 +1091,36 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
   if (!renderSpaceLib.includes("spaceStripDisplayUrl")) {
     failures.push("render-space 库须提供 spaceStripDisplayUrl（defaultThumbnailUrl || imageUrl）");
   }
-  if (!renderSpaceLib.includes("roomsNeedingStripThumbnail")) {
-    failures.push("render-space 库须提供 roomsNeedingStripThumbnail 供后台补截");
-  }
   if (!renderSpaceMarkup.includes("thumbnailFreezeUrl")) {
-    failures.push("后台补截须用主舞台冻结帧遮罩，避免切景闪烁");
+    failures.push("切换空间或返回 3D 时须用主舞台冻结帧遮罩，避免切景闪烁");
   }
   const stageFreezeStyle = Array.from(renderSpaceStyles.matchAll(
     /\n\.stage-freeze\s*\{[\s\S]*?\n\}/g,
   )).at(-1)?.[0] ?? "";
   if (!stageFreezeStyle.includes("z-index: 10;")) {
-    failures.push("后台补截冻结帧必须覆盖模型加载层，避免自动恢复时再次露出进度条");
+    failures.push("切换空间冻结帧必须覆盖模型加载层，避免恢复时再次露出进度条");
   }
   const thumbnailWarmupBlock = renderSpaceScript.match(
-    /async runThumbnailWarmup\([\s\S]*?\n  \},\n\n  \/\*\* 仅切换离屏 Viewer/,
+    /async runThumbnailWarmup\([\s\S]*?\n  \},\n\n  async captureWarmupThumbnail/,
   )?.[0] ?? "";
   if (
-    !thumbnailWarmupBlock.includes("await this.reconcileActiveRoomViewer(true)")
-    || thumbnailWarmupBlock.indexOf("await this.reconcileActiveRoomViewer(true)")
-      > thumbnailWarmupBlock.lastIndexOf('thumbnailFreezeUrl: ""')
+    !thumbnailWarmupBlock.includes("thumbnailWarmupActive: true")
+    || thumbnailWarmupBlock.indexOf("thumbnailWarmupActive: true")
+      > thumbnailWarmupBlock.indexOf("await this.captureWarmupThumbnail")
+    || thumbnailWarmupBlock.includes("reconcileActiveRoomViewer")
+    || thumbnailWarmupBlock.includes("thumbnailFreezeUrl")
   ) {
-    failures.push("后台补截必须先恢复并稳定当前房间 Viewer，再清除冻结帧");
+    failures.push("后台补截须在首次等待前加锁，并且不得切换、冻结或恢复主 Viewer");
+  }
+  for (const snippet of [
+    "sceneReadyIdentity",
+    "snapshotGeneration",
+    "waitSceneReady(",
+    "cancelSnapshot(",
+  ]) {
+    if (!structureViewerScript.includes(snippet)) {
+      failures.push(`3D Viewer 缺少场景就绪或异步取消保护: ${snippet}`);
+    }
   }
   if (
     renderSpaceScript.includes("layoutWarning")
@@ -1197,16 +1219,14 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
       failures.push(`逐空间效果页缺少按空间计费闭环: ${snippet}`);
     }
   }
-  for (const forbidden of [
-    "availableStageHeight",
-    "handleMoveCamera",
-    "camera-controls",
-    "camera-key-forward",
-    "camera-key-backward",
-  ]) {
-    if (renderSpaceScript.includes(forbidden) || renderSpaceMarkup.includes(forbidden)) {
-      failures.push(`逐空间效果页不应保留前后左右方向按钮: ${forbidden}`);
+  // 单空间保留唯一相机，方向控制用于移动该相机；不增加预设列表。
+  for (const required of ["handleCameraMoveStart", "stopCameraMove", "handleResetCamera"]) {
+    if (!renderSpaceScript.includes(required) || !renderSpaceMarkup.includes(required)) {
+      failures.push(`逐空间效果页缺少安全移动或复位入口: ${required}`);
     }
+  }
+  if (!renderSpaceMarkup.includes('interaction-enabled="{{cameraInteractionEnabled}}"')) {
+    failures.push("场景加载与渲染提交期间须关闭相机手势");
   }
   if (
     renderSpaceScript.includes("viewerFovHorizontalDeg")

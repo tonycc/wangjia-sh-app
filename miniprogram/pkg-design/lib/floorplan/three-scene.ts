@@ -81,6 +81,8 @@ export type ThreeSceneData = {
   contentBounds: GeometryBounds;
   elements: ThreeElement[];
   floors: ThreeFloor[];
+  /** 聚焦空间标识；整屋场景为空，用于异步绘制与截图绑定目标场景。 */
+  focusRoomId?: string;
   walls: ThreeWall[];
 };
 
@@ -645,6 +647,7 @@ export function toThreeSceneData(
     contentBounds: bounds,
     elements,
     floors,
+    focusRoomId: focusRoomId ?? "",
     walls,
   };
 }

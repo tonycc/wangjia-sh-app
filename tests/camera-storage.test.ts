@@ -6,6 +6,7 @@ import {
   cameraStorageScope,
   readStoredCameras,
   selectedCameraForSpace,
+  writeStoredCameras,
   type SpaceCore,
   type StructureLayoutResult,
 } from "../miniprogram/pkg-design/lib/render-space";
@@ -79,8 +80,8 @@ describe("render-space camera persistence", () => {
     ).not.toBe(cameraStorageScope("plan-1", layout));
   });
 
-  it("高度与光学 FOV 纳入相机后使用新的缓存命名空间", () => {
-    expect(CAMERA_STORAGE_PREFIX).toBe("render-space-cameras:v14:");
+  it("默认构图升级后使用新的缓存命名空间", () => {
+    expect(CAMERA_STORAGE_PREFIX).toBe("render-space-cameras:v16:");
   });
 
   it("uses the navigation start when no user camera was restored", () => {
@@ -124,5 +125,24 @@ describe("render-space camera persistence", () => {
     });
 
     expect(readStoredCameras("scope-1", [space])).toEqual({});
+  });
+});
+
+
+describe("默认取景升级", () => {
+  it("自动跳过上一版缓存，避免旧默认机位覆盖新构图", () => {
+    const stored = new Map<string, unknown>([["render-space-cameras:v14:scope", { bedroom: preset }]]);
+    vi.stubGlobal("wx", { getStorageSync: (key: string) => stored.get(key) });
+    expect(readStoredCameras("scope", [{ ...space, furniturePoints: [] }])).toEqual({});
+  });
+
+  it("新版仍记忆用户唯一相机，不在每次进入时强制复位", () => {
+    const stored = new Map<string, unknown>();
+    vi.stubGlobal("wx", {
+      getStorageSync: (key: string) => stored.get(key),
+      setStorageSync: (key: string, value: unknown) => stored.set(key, value),
+    });
+    writeStoredCameras("scope", { bedroom: preset });
+    expect(readStoredCameras("scope", [{ ...space, furniturePoints: [] }])).toEqual({ bedroom: preset });
   });
 });

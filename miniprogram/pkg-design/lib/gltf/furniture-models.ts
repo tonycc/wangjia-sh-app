@@ -2,6 +2,17 @@
 import type { ThreeBox3, ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import type { ThreeFurnitureItem, ThreeSceneData } from "../floorplan/three-scene";
 import { getThreeWorldScale, toThreePoint } from "../floorplan/three-scene";
+import type { FurniturePoint } from "../floorplan/camera-navigation";
+
+/** 实际可见模型的尺寸与来源；不包含签名 URL，供默认构图和本地诊断使用。 */
+export type FurnitureModelMeasurement = FurniturePoint & {
+  slotId: string;
+  modelLabel: string;
+  sourceWidthMm: number;
+  sourceDepthMm: number;
+  sourceHeightMm: number;
+  layoutFitRatio: number;
+};
 
 /** 实际下载用的模型描述：URL + 缓存键 + 朝向偏移 */
 export type FurnitureLoadDef = {
@@ -202,6 +213,7 @@ export function placeFurnitureModel(
   // 在校正后的 canonical 朝向下量尺寸，再等比内接服务端求解的三维包围盒。
   const rawSize = visibleFurnitureBounds(THREE, inner).getSize(new THREE.Vector3());
   const fit = furnitureFitScale(rawSize, item, worldScale);
+  const actualScale = fit.x / worldScale;
   inner.scale.set(fit.x, fit.y, fit.z);
   inner.updateMatrixWorld(true);
 
@@ -210,6 +222,24 @@ export function placeFurnitureModel(
   inner.position.set(-center.x, -fittedBox.min.y, -center.z);
 
   const outer = new THREE.Group();
+  const measurement: FurnitureModelMeasurement = {
+    name: item.name,
+    slotId: item.slotId ?? "",
+    modelLabel: String(modelGroup.userData.sourceLabel ?? ""),
+    xMm: item.worldX,
+    yMm: item.worldY,
+    frontDeg: item.orientationDeg,
+    widthMm: rawSize.x * actualScale,
+    depthMm: rawSize.z * actualScale,
+    heightMm: rawSize.y * actualScale,
+    areaMm2: rawSize.x * rawSize.z * actualScale * actualScale,
+    // glTF 长度单位为米。该倍率只用于排查资产与布局差异，不据此擅自放大家具。
+    sourceWidthMm: rawSize.x * 1000,
+    sourceDepthMm: rawSize.z * 1000,
+    sourceHeightMm: rawSize.y * 1000,
+    layoutFitRatio: actualScale / 1000,
+  };
+  outer.userData.furnitureMeasurement = measurement;
   outer.add(inner);
   outer.rotation.set(0, (furnitureModelYawDeg(item.orientationDeg) * Math.PI) / 180, 0);
   const point = toThreePoint({ x: item.worldX, y: item.worldY }, sceneData.bounds, worldScale);

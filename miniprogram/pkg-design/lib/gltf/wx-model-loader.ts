@@ -26,15 +26,37 @@ export function makeWxLoadTexture(three: ThreeNamespace) {
     new Promise((resolve, reject) => {
       const ext = mime.indexOf("png") >= 0 ? "png" : "jpg";
       const filePath = `${wx.env.USER_DATA_PATH}/fmodel_${Date.now()}_${texSeq++}.${ext}`;
+      let tempFileCreated = false;
+      let tempFileRemoved = false;
+      const removeTempFile = (): void => {
+        if (!tempFileCreated || tempFileRemoved) {
+          return;
+        }
+        tempFileRemoved = true;
+        try {
+          wx.getFileSystemManager().unlink({
+            filePath,
+            fail: () => {},
+          });
+        } catch {
+          // 文件清理不能覆盖已经完成的贴图加载结果。
+        }
+      };
       // 兜底:开发者工具的 __usr__ 静态服务对刚写入的临时文件可能 500(真机无此问题),
       // 退而用 data URL 直载(内存换可用;真机若不支持也不会比直接失败更差)
       const loadAsDataUrl = (): void => {
         const base64 = wx.arrayBufferToBase64(bytes.slice().buffer as ArrayBuffer);
         new three.TextureLoader().load(
           `data:${mime};base64,${base64}`,
-          (tex) => resolve(tex),
+          (tex) => {
+            removeTempFile();
+            resolve(tex);
+          },
           undefined,
-          () => reject(new Error(`贴图加载失败(临时文件与 data URL 均不可用)`)),
+          () => {
+            removeTempFile();
+            reject(new Error("贴图加载失败(临时文件与 data URL 均不可用)"));
+          },
         );
       };
       if (isDevtools) {
@@ -45,11 +67,19 @@ export function makeWxLoadTexture(three: ThreeNamespace) {
         data: bytes.slice().buffer as ArrayBuffer,
         filePath,
         success: () => {
+          tempFileCreated = true;
           new three.TextureLoader().load(
             filePath,
-            (tex) => resolve(tex),
+            (tex) => {
+              // TextureLoader 回调时图片字节已进入内存，临时文件无需长期保留。
+              removeTempFile();
+              resolve(tex);
+            },
             undefined,
-            () => loadAsDataUrl(),
+            () => {
+              removeTempFile();
+              loadAsDataUrl();
+            },
           );
         },
         fail: () => loadAsDataUrl(),

@@ -550,6 +550,7 @@ export function renderPollDelayMs(
 
 // 房内家具平面位置(世界坐标)，只用于移动安全校验。
 export interface SpaceFurniturePoint {
+  baseElevationMm?: number;
   areaMm2: number;
   depthMm: number;
   heightMm: number;
@@ -795,6 +796,7 @@ export function buildSpaceCores(
       areaMm2: item.width_mm * item.depth_mm,
       depthMm: item.depth_mm,
       heightMm: item.height_mm,
+      baseElevationMm: item.base_elevation_mm ?? 0,
       xMm: room.origin_world_x + item.x_mm,
       yMm: room.origin_world_y + item.y_mm,
       name: item.name as string | undefined,

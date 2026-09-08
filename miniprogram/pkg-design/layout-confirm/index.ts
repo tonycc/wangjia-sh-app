@@ -1325,12 +1325,15 @@ Page({
 
   // 422(家具出房间)提示后保留本地摆位待用户继续调整;409 拉最新布局刷新。
   async saveLayoutOnce(snapshotId: string): Promise<boolean> {
+    if (!this.layoutData) return false;
     this.savingLayout = true;
     const saveGeneration = this.layoutEditGeneration;
     this.layoutDirty = false;
     try {
       const updated = await saveLayoutOverride(snapshotId, {
         expected_revision: this.layoutRevision,
+        expected_ruleset_version: this.layoutData.ruleset_version,
+        expected_structure_hash: this.layoutData.structure_hash,
         rooms: this.editRoomsState.map((room) => ({
           items: room.items.map(toOverrideItem),
           room_id: room.roomId,
@@ -1364,7 +1367,7 @@ Page({
       if (error instanceof ApiError && error.statusCode === 409) {
         // 版本冲突(其它端已保存新布局):拉取最新覆盖本地,避免反复冲突
         if (this.pageAlive) {
-          wx.showToast({ icon: "none", title: "布局已在其它设备更新,已同步最新" });
+          wx.showToast({ icon: "none", title: "布局或规则已更新，正在刷新" });
           void this.loadGeometricPreview(snapshotId);
         }
         return false;

@@ -42,7 +42,7 @@ describe("真实房间的模型构图校准", () => {
       .toBeCloseTo(projected.width / 2, 6);
   });
 
-  it("构图的三维外框与项目真实 Three.js 相机投影一致，包括画面左右方向", () => {
+  it.each([0, 1800])("底高 %i 的三维外框与真实 Three.js 投影一致，包括画面左右方向", (bottom) => {
     vi.stubGlobal("wx", { getSystemInfoSync: () => ({ pixelRatio: 1 }) });
     try {
       // 使用项目实际 Three r108，而非复制投影公式的 mock。
@@ -53,7 +53,7 @@ describe("真实房间的模型构图校准", () => {
         walls: [], floors: [], elements: [],
       };
       const item = { worldX: 700, worldY: 800, orientationDeg: 37, widthMm: 1853,
-        depthMm: 1350, heightMm: 506, name: "沙发", slotId: "sofa" };
+        depthMm: 1350, heightMm: 506, baseElevationMm: bottom, name: "沙发", slotId: "sofa" };
       const model = new three.Group();
       const mesh = new three.Mesh(new three.BoxGeometry(3.51537, 0.96264, 2.56616),
         new three.MeshBasicMaterial());

@@ -15,6 +15,7 @@ export type UserCamera = {
 };
 
 export type FurniturePoint = {
+  baseElevationMm?: number;
   areaMm2: number;
   depthMm?: number;
   heightMm?: number;
@@ -30,6 +31,18 @@ export type CameraObstacle = {
   points: Point2D[];
   topMm: number;
 };
+
+function furnitureBottom(item: FurniturePoint): number {
+  return item.baseElevationMm ?? 0;
+}
+
+function furnitureTop(item: FurniturePoint): number {
+  return furnitureBottom(item) + (item.heightMm ?? 900);
+}
+
+function furnitureVolume(item: FurniturePoint): CameraObstacle {
+  return { points: furnitureFootprint(item), bottomMm: furnitureBottom(item), topMm: furnitureTop(item) };
+}
 
 export type CameraMoveDirection = "forward" | "backward" | "left" | "right";
 
@@ -106,7 +119,7 @@ export function foregroundOcclusionCoverage(
   const subjects = framingFurniture(furniture);
   const secondaryVolumes = furniture
     .filter((item) => !subjects.includes(item) && !furnitureAllowsSightline(item))
-    .map((item) => ({ points: furnitureFootprint(item), bottomMm: 0, topMm: item.heightMm ?? 900 }));
+    .map(furnitureVolume);
   return foregroundWallCoverage(camera, [...obstacles, ...secondaryVolumes]);
 }
 
@@ -127,7 +140,8 @@ export function moveUserCamera(
   const dx = (sideways ? fy : fx) * sign;
   const dy = (sideways ? -fx : fy) * sign;
   const occupied = [
-    ...furniture.map(furnitureFootprint),
+    ...furniture.filter((item) => furnitureBottom(item) < userCameraEyeHeightMm(camera)
+      && furnitureTop(item) > 0).map(furnitureFootprint),
     ...obstacles.filter((o) => o.bottomMm < userCameraEyeHeightMm(camera) && o.topMm > 0)
       .map((o) => o.points),
   ];
@@ -487,11 +501,12 @@ export function furnitureViewportProjection(
   );
   const tanHalfVertical = tanHalfHorizontal / CAMERA_VIEWPORT_ASPECT_RATIO;
   const eyeHeightMm = userCameraEyeHeightMm(camera);
-  const topMm = Math.max(100, item.heightMm ?? 0);
+  const bottomMm = furnitureBottom(item);
+  const topMm = bottomMm + Math.max(100, item.heightMm ?? 0);
   const projected: Array<{ x: number; y: number }> = [];
 
   for (const corner of furnitureFootprint(item)) {
-    for (const heightMm of [0, topMm]) {
+    for (const heightMm of [bottomMm, topMm]) {
       const dx = corner.x - camera.eyeXMm;
       const dy = corner.y - camera.eyeYMm;
       const dz = heightMm - eyeHeightMm;
@@ -650,7 +665,8 @@ export function isFurnitureVisibleFromCamera(
     if (
       blocker === item
       || furnitureAllowsSightline(blocker)
-      || (blocker.heightMm ?? 0) < targetHeightMm
+      || furnitureTop(blocker) < Math.min(eyeHeightMm, targetHeightMm)
+      || furnitureBottom(blocker) > Math.max(eyeHeightMm, targetHeightMm)
     ) {
       continue;
     }
@@ -659,6 +675,7 @@ export function isFurnitureVisibleFromCamera(
       target,
       furnitureFootprint(blocker),
       false,
+      { eyeHeightMm, targetHeightMm, bottomMm: furnitureBottom(blocker), topMm: furnitureTop(blocker) },
     )) {
       return false;
     }
@@ -787,7 +804,8 @@ export function isUserCameraSafe(
     return false;
   }
   const occupied = [
-    ...furniture.map(furnitureFootprint),
+    ...furniture.filter((item) => furnitureBottom(item) < eyeHeightMm
+      && furnitureTop(item) > 0).map(furnitureFootprint),
     ...obstacles
       .filter(
         (item) => item.points.length >= 3
@@ -805,9 +823,11 @@ export function isUserCameraSafe(
   }
   for (const item of furniture) {
     if (
-      (item.heightMm ?? 0) >= targetHeightMm
+      furnitureTop(item) >= Math.min(eyeHeightMm, targetHeightMm)
+      && furnitureBottom(item) <= Math.max(eyeHeightMm, targetHeightMm)
       && !furnitureAllowsSightline(item)
-      && !sightlineAvoidsPolygon(eye, target, furnitureFootprint(item), true)
+      && !sightlineAvoidsPolygon(eye, target, furnitureFootprint(item), true,
+        { eyeHeightMm, targetHeightMm, bottomMm: furnitureBottom(item), topMm: furnitureTop(item) })
     ) {
       return false;
     }
@@ -852,7 +872,8 @@ function fallbackNavigationPoints(
   obstacles: CameraObstacle[],
 ): Point2D[] {
   const occupied = [
-    ...furniture.map(furnitureFootprint),
+    ...furniture.filter((item) => furnitureBottom(item) < MIN_USER_CAMERA_EYE_HEIGHT_MM
+      && furnitureTop(item) > 0).map(furnitureFootprint),
     ...obstacles.filter((item) =>
       item.bottomMm < MIN_USER_CAMERA_EYE_HEIGHT_MM && item.topMm > 0,
     ).map((item) => item.points),
@@ -1006,7 +1027,7 @@ export function roomOverviewCamera(
     minimumVerticalDistanceMm ** 2,
   ));
   const tallestFurnitureMm = furniture.reduce(
-    (height, item) => Math.max(height, Number(item.heightMm) || 0),
+    (height, item) => Math.max(height, furnitureTop(item)),
     0,
   );
   const targetHeightMm = Math.round(
@@ -1198,7 +1219,7 @@ function framingFurniture(furniture: FurniturePoint[]): FurniturePoint[] {
     anchors.includes(item)
     // 高柜属于环境或遮挡物；距离床近，并不表示必须与床同时完整入镜。
     // 没有床/沙发等主家具的空间仍由上面的回退把柜体本身作为主体。
-    || ((item.heightMm ?? 0) < MIN_USER_CAMERA_EYE_HEIGHT_MM && anchors.some((anchor) =>
+    || (furnitureTop(item) < MIN_USER_CAMERA_EYE_HEIGHT_MM && anchors.some((anchor) =>
       Math.hypot(item.xMm - anchor.xMm, item.yMm - anchor.yMm)
         <= DEFAULT_RENDER_CLUSTER_RADIUS_MM,
     )),
@@ -1247,7 +1268,7 @@ function preferredCameraHeights(
   for (const item of subjects) {
     const weight = Math.max(1, furnitureRenderWeight(item));
     weightTotal += weight;
-    weightedTopMm += Math.max(100, item.heightMm ?? 900) * weight;
+    weightedTopMm += Math.max(100, furnitureTop(item)) * weight;
   }
   const subjectTopMm = weightTotal > 0 ? weightedTopMm / weightTotal : 1000;
   const preferredTargetMm = clampNumber(450 + subjectTopMm * 0.55, 700, 1250);
@@ -1620,11 +1641,11 @@ export function subjectVisibilityRatio(
       y: item.yMm + (p.y - item.yMm) * 0.8,
     }))];
     const blockers = [...obstacles, ...furniture.filter((f) => f !== item && !furnitureAllowsSightline(f))
-      .map((f) => ({ points: furnitureFootprint(f), bottomMm: 0, topMm: f.heightMm ?? 900 }))];
+      .map(furnitureVolume)];
     for (const target of targets) {
       for (const ratio of [0.4, 0.85]) {
         total += weight;
-        const height = Math.max(100, item.heightMm ?? 900) * ratio;
+        const height = furnitureBottom(item) + Math.max(100, item.heightMm ?? 900) * ratio;
         const along = (target.x - eye.x) * Math.cos(yaw) + (target.y - eye.y) * Math.sin(yaw);
         const side = -(target.x - eye.x) * Math.sin(yaw) + (target.y - eye.y) * Math.cos(yaw);
         const dz = height - userCameraEyeHeightMm(camera);

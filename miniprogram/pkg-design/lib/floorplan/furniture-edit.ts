@@ -40,6 +40,9 @@ export interface FurnitureWallSegment {
 const WALL_ATTACHED_ROLES = new Set(["primary", "desk", "storage", "fixture"]);
 
 export function furnitureRequiresWallAttachment(item: EditableFurniture): boolean {
+  const mode = item.sourceItem?.mounting_mode;
+  if (mode === "wall") return true;
+  if (mode === "ceiling" || mode === "tabletop") return false;
   return WALL_ATTACHED_ROLES.has(item.role);
 }
 

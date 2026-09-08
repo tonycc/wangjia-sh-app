@@ -232,6 +232,7 @@ export function placeFurnitureModel(
     widthMm: rawSize.x * actualScale,
     depthMm: rawSize.z * actualScale,
     heightMm: rawSize.y * actualScale,
+    baseElevationMm: item.baseElevationMm ?? 0,
     areaMm2: rawSize.x * rawSize.z * actualScale * actualScale,
     // glTF 长度单位为米。该倍率只用于排查资产与布局差异，不据此擅自放大家具。
     sourceWidthMm: rawSize.x * 1000,
@@ -243,7 +244,7 @@ export function placeFurnitureModel(
   outer.add(inner);
   outer.rotation.set(0, (furnitureModelYawDeg(item.orientationDeg) * Math.PI) / 180, 0);
   const point = toThreePoint({ x: item.worldX, y: item.worldY }, sceneData.bounds, worldScale);
-  outer.position.set(point.x, 0, point.z);
+  outer.position.set(point.x, (item.baseElevationMm ?? 0) * worldScale, point.z);
 
   outer.traverse((node) => {
     node.castShadow = true;

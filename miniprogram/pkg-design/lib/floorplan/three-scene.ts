@@ -1097,6 +1097,7 @@ export function buildStructureModelGroup(
 // ---------- 家具 3D 输入(仅真实 glTF；无 modelUrl 不渲染) ----------
 
 export type ThreeFurnitureItem = {
+  baseElevationMm?: number;
   depthMm: number;
   heightMm: number;
   name: string;
@@ -1132,6 +1133,7 @@ export function toThreeFurnitureItems(
       items.push({
         depthMm: item.depth_mm,
         heightMm: item.height_mm,
+        baseElevationMm: item.base_elevation_mm ?? 0,
         name: item.name,
         orientationDeg: item.orientation_deg,
         slotId: item.slot_id,

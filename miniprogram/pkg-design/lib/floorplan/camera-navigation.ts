@@ -3,6 +3,7 @@
 // 每空间只保留一个相机；默认取景优先避开前景墙，用户可安全移动、环视与缩放。
 import type { Point2D } from "./geometry";
 import { pointInPolygon } from "./geometry";
+import { sofaFootprint, type SofaGeometry } from "./sofa-geometry";
 
 export type UserCamera = {
   eyeXMm: number;
@@ -15,6 +16,8 @@ export type UserCamera = {
 };
 
 export type FurniturePoint = {
+  sofaGeometry?: SofaGeometry | null;
+  requiredCategory?: string | null;
   baseElevationMm?: number;
   areaMm2: number;
   depthMm?: number;
@@ -37,6 +40,8 @@ function furnitureBottom(item: FurniturePoint): number {
 }
 
 function furnitureTop(item: FurniturePoint): number {
+  if (item.requiredCategory === "rug" && (item.heightMm ?? 0) <= 30
+    && furnitureBottom(item) === 0) return 0;
   return furnitureBottom(item) + (item.heightMm ?? 900);
 }
 
@@ -422,6 +427,7 @@ export function pointToPolygonBoundaryDistance(
 }
 
 function furnitureFootprint(item: FurniturePoint): Point2D[] {
+  if (item.sofaGeometry) return sofaFootprint(item.sofaGeometry, item.xMm, item.yMm, item.frontDeg ?? 0);
   const width = item.widthMm ?? Math.sqrt(Math.max(item.areaMm2, 0));
   const depth = item.depthMm ?? Math.sqrt(Math.max(item.areaMm2, 0));
   const theta = ((item.frontDeg ?? 0) * Math.PI) / 180;

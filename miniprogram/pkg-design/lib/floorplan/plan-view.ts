@@ -1881,7 +1881,9 @@ function buildFurnitureOverlayItem(
     },
     mapper,
   );
-  const planSize = furniturePlanSizeMm(item.name, item.width_mm, item.depth_mm);
+  const planSize = item.sofa_geometry
+    ? { widthMm: item.width_mm, depthMm: item.depth_mm }
+    : furniturePlanSizeMm(item.name, item.width_mm, item.depth_mm);
   const width = planSize.widthMm * mapper.scale;
   const depth = planSize.depthMm * mapper.scale;
 
@@ -1890,7 +1892,13 @@ function buildFurnitureOverlayItem(
   }
 
   const id = `${roomId}-${item.slot_id}`;
-  const icon = furnitureIconForName(item.name);
+  const icon = item.sofa_geometry ? "" : furnitureIconForName(item.name);
+  const shape = item.sofa_geometry;
+  const bodyDepth = shape ? shape.main_depth_mm / shape.depth_mm * 100 : 100;
+  const chaiseWidth = shape ? shape.chaise_width_mm / shape.width_mm * 100 : 100;
+  const footprintClip = !shape ? "" : shape.chaise_side === "left"
+    ? `clip-path: polygon(0 0,100% 0,100% 100%,${100 - chaiseWidth}% 100%,${100 - chaiseWidth}% ${bodyDepth}%,0 ${bodyDepth}%)`
+    : `clip-path: polygon(0 0,100% 0,100% ${bodyDepth}%,${chaiseWidth}% ${bodyDepth}%,${chaiseWidth}% 100%,0 100%)`;
   const iconStyleText = icon
     ? furnitureIconStyleText(
       item.name,
@@ -1916,6 +1924,7 @@ function buildFurnitureOverlayItem(
       `height: ${toRpx(depth)}`,
       `transform: rotate(${(-item.orientation_deg - 90).toFixed(1)}deg)`,
       icon ? "" : `background: ${blockColor}`,
+      footprintClip,
     ]
       .filter(Boolean)
       .join("; "),

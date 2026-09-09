@@ -550,6 +550,8 @@ export function renderPollDelayMs(
 
 // 房内家具平面位置(世界坐标)，只用于移动安全校验。
 export interface SpaceFurniturePoint {
+  sofaGeometry?: import("../floorplan/sofa-geometry").SofaGeometry | null;
+  requiredCategory?: string | null;
   baseElevationMm?: number;
   areaMm2: number;
   depthMm: number;
@@ -797,6 +799,8 @@ export function buildSpaceCores(
       depthMm: item.depth_mm,
       heightMm: item.height_mm,
       baseElevationMm: item.base_elevation_mm ?? 0,
+      sofaGeometry: item.sofa_geometry,
+      requiredCategory: item.required_category,
       xMm: room.origin_world_x + item.x_mm,
       yMm: room.origin_world_y + item.y_mm,
       name: item.name as string | undefined,

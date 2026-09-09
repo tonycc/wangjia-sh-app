@@ -4,6 +4,7 @@
 // 渲染与坐标映射统一在 plan-view.toFurnitureOverlay(与结构层同一 mapper)。
 import type { FurnitureItemView } from "../../../services/api";
 import type { Point2D } from "./geometry";
+import { sofaFootprint, type SofaGeometry } from "./sofa-geometry";
 import { DEFAULT_WALL_THICKNESS_MM } from "./wall-thickness";
 
 export interface EditableFurniture {
@@ -83,7 +84,9 @@ export function furnitureCorners(
   widthMm: number,
   depthMm: number,
   orientationDeg: number,
+  sofaGeometry?: SofaGeometry | null,
 ): Point2D[] {
+  if (sofaGeometry) return sofaFootprint(sofaGeometry, cx, cy, orientationDeg);
   const theta = (orientationDeg * Math.PI) / 180;
   const nx = Math.cos(theta);
   const ny = Math.sin(theta);
@@ -214,6 +217,7 @@ export function validateFurniture(
       item.widthMm,
       item.depthMm,
       item.orientationDeg,
+      item.sourceItem?.sofa_geometry,
     );
     if (!polygonContainsFurniture(corners, polygonLocal)) {
       violations.push({ slotId: item.slotId, kind: "out_of_bounds" });
@@ -558,6 +562,7 @@ export function snapFurnitureAgainstWall(
       item.widthMm,
       item.depthMm,
       pose.orientationDeg,
+      item.sourceItem?.sofa_geometry,
     );
     if (!polygonContainsFurniture(corners, polygonLocal)) {
       continue;

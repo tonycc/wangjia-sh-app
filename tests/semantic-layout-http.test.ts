@@ -86,18 +86,21 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
         target_x_mm: -14500, target_y_mm: 500, eye_height_mm: 1800, target_height_mm: 1800, fov_horizontal_deg: 65 }],
     },
   };
-  for (const invalidation of ["expire", "save"]) {
+  const invalidations = fixture.scenario.startsWith("sofa-") ? ["expire", "save", "shape"] : ["expire", "save"];
+  for (const invalidation of invalidations) {
     const start = requests.length;
     await expect(createRenderJobWithPreparedBindings(input, {
       prepare: prepareRenderBindings, getErrorCode: getApiErrorCode, nextIdempotencyKey: () => `http-${invalidation}`,
       create: async (body, options) => {
         if (invalidation === "expire") await fetch(`${origin.origin}/__acceptance/expire`, { method: "POST" });
+        else if (invalidation === "shape") await fetch(`${origin.origin}/__acceptance/sofa-change`, { method: "POST" });
         else layout = await saveLayoutOverride(fixture.snapshot, bodyFor(layout));
         return createRenderJob(body, options);
       },
     })).rejects.toBeInstanceOf(RenderLayoutReconfirmationRequired);
     expect(requests.slice(start).filter(r => r.endsWith("/prepare"))).toHaveLength(1);
     expect(requests.slice(start).filter(r => r.endsWith("/render-jobs"))).toHaveLength(1);
+    if (invalidation === "shape") await fetch(`${origin.origin}/__acceptance/sofa-change`, { method: "POST" });
   }
   const frozen = () => fetch(`${origin.origin}/__acceptance/frozen`).then(r => r.json());
   expect((await frozen()).specs).toHaveLength(0);
@@ -116,7 +119,7 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
     const saved = instances.find(i => i.slot_id === item.slot_id)!;
     expect(saved).toBeTruthy();
     for (const key of ["required_category", "mounting_mode", "base_elevation_mm", "support_slot_id",
-      "group_id", "parent_slot_id", "seat_index", "dining_rule_version"] as const) {
+      "group_id", "parent_slot_id", "seat_index", "dining_rule_version", "sofa_geometry"] as const) {
       expect(saved[key] ?? null).toEqual(item[key] ?? null);
     }
     expect(saved.asset_id).toBe(layout.asset_bindings?.find(b => b.slot_id === item.slot_id)?.design_asset_id);
@@ -133,12 +136,19 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
     expect(chairs.some(i => i.seat_index === 0)).toBe(true);
     expect(items.some(i => i.required_category === "dining_set")).toBe(false);
   }
-  if (fixture.scenario === "wall") {
-    const lamp = items.find(i => i.required_category === "wall_lamp")!;
+  if (fixture.scenario === "wall" || fixture.scenario === "kitchen_wall_cabinet") {
+    const lamp = items.find(i => i.required_category === (fixture.scenario === "wall" ? "wall_lamp" : fixture.scenario))!;
     expect(lamp.mounting_mode).toBe("wall");
     expect(lamp.base_elevation_mm).toBe(1200);
     expect(toThreeFurnitureItems(layout, fixture.room).find(i => i.slotId === lamp.slot_id)?.baseElevationMm).toBe(1200);
   }
+  if (fixture.scenario.startsWith("sofa-")) {
+    const sofa = items.find(i => i.required_category === "sofa")!;
+    expect(sofa.sofa_geometry?.chaise_side).toBe(fixture.scenario.split("-")[1]);
+    expect(sofa.width_mm).toBe(2800);
+    expect(sofa.depth_mm).toBe(1700);
+  }
+  if (fixture.scenario === "rug") expect(items.some(i => i.required_category === "rug")).toBe(true);
   await saveLayoutOverride(fixture.snapshot, bodyFor(layout));
   expect(await frozen()).toEqual(before);
 }, 120000);

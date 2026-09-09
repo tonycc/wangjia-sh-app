@@ -36,6 +36,58 @@ afterEach(() => {
 });
 
 describe("渲染主链路并发保护", () => {
+  it("保存冲突后3D展示完整草稿，但不修改已保存布局", async () => {
+    const page = await capturePage("layout");
+    const { toEditable } = await import("../miniprogram/pkg-design/lib/floorplan/furniture-edit");
+    vi.stubGlobal("wx", { showToast: vi.fn() });
+    const items = ["sofa", "floor_lamp"].map(category => ({
+      slot_id: category, name: category, role: "primary", required_category: category,
+      x_mm: 1000, y_mm: 1000, width_mm: 600, depth_mm: 600, height_mm: 800, orientation_deg: 0,
+    }));
+    const context: PageDefinition = {
+      ...page, pageAlive: true, layoutDirty: true, savingLayout: false,
+      layoutData: { rooms: [{ room_id: "r", items }] },
+      editRoomsState: [{ roomId: "r", items: items.map(toEditable) }],
+      data: { ...page.data, viewMode: "2d", focusRoomId: "r" },
+      autoSaveLayout: vi.fn(async () => false), loadThreePreviewFurniture: vi.fn(),
+    };
+    context.editRoomsState[0].items[0].xMm = 1500;
+    context.setData = (patch: Record<string, unknown>) => Object.assign(context.data, patch);
+    await page.handleSwitchLayoutMode.call(context, { currentTarget: { dataset: { mode: "3d" } } });
+    const draft = context.loadThreePreviewFurniture.mock.calls[0][1];
+    expect(draft.rooms[0].items).toHaveLength(2);
+    expect(draft.rooms[0].items[0].x_mm).toBe(1500);
+    expect(context.layoutData.rooms[0].items[0].x_mm).toBe(1000);
+    expect(context.layoutDirty).toBe(true);
+  });
+  it("实际保存入口提交完整编辑集合，不把二维隐藏物品当作删除", async () => {
+    const page = await capturePage("layout");
+    const api = await import("../miniprogram/services/api");
+    const { toEditable } = await import("../miniprogram/pkg-design/lib/floorplan/furniture-edit");
+    const items = ["sofa", "rug", "pendant_lamp"].map((category, index) => ({
+      slot_id: category, name: category, required_category: category, role: "primary",
+      x_mm: 1000 + index * 1000, y_mm: 2000, width_mm: 600, depth_mm: 600,
+      height_mm: category === "rug" ? 10 : 800, orientation_deg: 0,
+      mounting_mode: category === "pendant_lamp" ? "ceiling" : "floor",
+      base_elevation_mm: category === "pendant_lamp" ? 2300 : 0,
+    }));
+    const layout = { layout_revision: 0, ruleset_version: 41, structure_hash: "h", rooms: [],
+      structure_snapshot_id: "snapshot", schema_version: 1, solver_type: "cp-sat",
+      catalog_version: 16, override_stale: false };
+    const context: PageDefinition = {
+      ...page, pageAlive: false, layoutData: layout, layoutRevision: 0,
+      layoutEditGeneration: 0, editRoomsState: [{ roomId: "r", items: items.map(toEditable) }],
+      data: { ...page.data, previewFurniture: [{ slotId: "sofa" }] },
+    };
+    const save = vi.spyOn(api, "saveLayoutOverride").mockImplementation(async () => {
+      // 避免本测试进入几何归一化；实际测试目标是提交集合与身份保留。
+      context.layoutEditGeneration += 1;
+      return { ...layout, layout_revision: 1 };
+    });
+    expect(await page.saveLayoutOnce.call(context, "snapshot")).toBe(true);
+    expect(save.mock.calls[0][1].rooms?.[0].items).toEqual(items);
+    vi.restoreAllMocks();
+  });
   it("绑定失效后实际页面阻止再次渲染，要求先重新校验布局", async () => {
     const page = await capturePage("render");
     const helper = await import("../miniprogram/pkg-design/lib/render-space/prepare-create");

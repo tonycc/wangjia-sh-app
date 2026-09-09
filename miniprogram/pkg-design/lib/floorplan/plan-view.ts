@@ -1,6 +1,5 @@
 import type { StructureLayout, StructureSnapshot } from "../../../services/api";
 import {
-  furnitureIconForName,
   furnitureIconStyleText,
   furniturePlanSizeMm,
 } from "./furniture-icons";
@@ -8,7 +7,8 @@ import type {
   FurnitureWallOpening,
   FurnitureWallSegment,
 } from "./furniture-edit";
-import { furnitureBlockColor } from "./layout-asset-bindings";
+import { isBasicPlanItem } from "./basic-plan-policy";
+import { basicPlanIcon } from "./basic-plan-icons";
 import type { GeometryBounds, Point2D, Segment2D } from "./geometry";
 import {
   buildGeometryBounds,
@@ -1839,12 +1839,11 @@ export function toConfirmStructure(
 // 家具叠加层(布局预览/编辑):x/y 为房间局部中心(相对 origin_world),
 // orientation 为世界系正面法向(0=+x);屏幕 y 翻转后世界角 θ 对应屏幕角 -θ,
 // 俯视图正面朝屏幕 +y(下),故 rotate(-θ-90)。
-// C 端平面图用品类 CAD 矢量符号,不绘制派生 plan_2d;缺图回退无字色块。拖拽仍用 layout 坐标。
+// 二维仅表达基础家具，完整布局仍供保存/三维使用；不提供通用色块兜底。
 export type PlanFurniture = {
-  assetClass: "furniture-cad" | "furniture-block";
-  blockColor: string;
+  assetClass: "furniture-cad";
   id: string;
-  icon: string; // 品类 CAD SVG 路径；空则色块
+  icon: string; // 类别 CAD SVG 路径或按审核尺寸生成的 SVG
   iconStyleText: string; // 在真实占地容器内等比缩放；靠墙件后沿对齐
   invalid: boolean;
   name: string;
@@ -1859,6 +1858,7 @@ type FurnitureOverlayItemInput = {
   originX: number;
   originY: number;
   roomId: string;
+  roomLabel?: string;
 };
 
 // 舞台比例(rpx/mm):家具拖拽时把舞台位移换算回世界毫米
@@ -1874,6 +1874,9 @@ function buildFurnitureOverlayItem(
   mapper: StageMapper,
 ): PlanFurniture | null {
   const { item, originX, originY, roomId } = input;
+  if (!isBasicPlanItem(item, input.roomLabel ?? "")) return null;
+  const { icon, name: iconName } = basicPlanIcon(item);
+  if (!icon) return null;
   const center = toStagePoint(
     {
       x: originX + item.x_mm,
@@ -1892,25 +1895,18 @@ function buildFurnitureOverlayItem(
   }
 
   const id = `${roomId}-${item.slot_id}`;
-  const icon = item.sofa_geometry ? "" : furnitureIconForName(item.name);
-  const shape = item.sofa_geometry;
-  const bodyDepth = shape ? shape.main_depth_mm / shape.depth_mm * 100 : 100;
-  const chaiseWidth = shape ? shape.chaise_width_mm / shape.width_mm * 100 : 100;
-  const footprintClip = !shape ? "" : shape.chaise_side === "left"
-    ? `clip-path: polygon(0 0,100% 0,100% 100%,${100 - chaiseWidth}% 100%,${100 - chaiseWidth}% ${bodyDepth}%,0 ${bodyDepth}%)`
-    : `clip-path: polygon(0 0,100% 0,100% ${bodyDepth}%,${chaiseWidth}% ${bodyDepth}%,${chaiseWidth}% 100%,0 100%)`;
-  const iconStyleText = icon
+  const iconStyleText = item.sofa_geometry
+    ? "left: 0%; top: 0%; width: 100%; height: 100%"
+    : icon
     ? furnitureIconStyleText(
-      item.name,
+      iconName,
       planSize.widthMm,
       planSize.depthMm,
       ["primary", "desk", "storage", "fixture"].includes(item.role),
     )
     : "";
-  const blockColor = furnitureBlockColor(item.name);
   return {
-    assetClass: icon ? "furniture-cad" : "furniture-block",
-    blockColor,
+    assetClass: "furniture-cad",
     icon,
     iconStyleText,
     id,
@@ -1923,8 +1919,6 @@ function buildFurnitureOverlayItem(
       `width: ${toRpx(width)}`,
       `height: ${toRpx(depth)}`,
       `transform: rotate(${(-item.orientation_deg - 90).toFixed(1)}deg)`,
-      icon ? "" : `background: ${blockColor}`,
-      footprintClip,
     ]
       .filter(Boolean)
       .join("; "),
@@ -1940,7 +1934,12 @@ export function toFurnitureOverlayItem(
     return null;
   }
   const mapper = buildSnapshotMapper(structureSnapshot, input.focusRoomId);
-  return mapper ? buildFurnitureOverlayItem(input, mapper) : null;
+  const sourceRoom = getRecordList(structureSnapshot.rooms).find(
+    room => (getString(room.roomId) || getString(room.id)) === input.roomId,
+  );
+  return mapper ? buildFurnitureOverlayItem({
+    ...input, roomLabel: input.roomLabel ?? getString(sourceRoom?.name),
+  }, mapper) : null;
 }
 
 export function toFurnitureOverlay(
@@ -1974,6 +1973,7 @@ export function toFurnitureOverlay(
           originX: room.origin_world_x,
           originY: room.origin_world_y,
           roomId: room.room_id,
+          roomLabel: room.room_label,
         },
         mapper,
       );

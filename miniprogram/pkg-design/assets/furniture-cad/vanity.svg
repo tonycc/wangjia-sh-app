@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid meet">
+<title>浴室柜 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:6.25;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="4" y="2.5" width="392" height="245" rx="5"/><rect class="soft" x="32" y="20" width="336" height="175" rx="7.5"/><ellipse class="outline" cx="200" cy="107.5" rx="116" ry="62.5"/><line class="detail" x1="4" y1="207.5" x2="396" y2="207.5"/><line class="detail" x1="200" y1="207.5" x2="200" y2="247.5"/><line class="detail" x1="136" y1="227.5" x2="172" y2="227.5"/><line class="detail" x1="228" y1="227.5" x2="264" y2="227.5"/>
+</svg>

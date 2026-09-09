@@ -119,5 +119,5 @@
     </view>
   </view>
 
-  <button class="forest-button next-button" disabled="{{!selectedPlanKey}}" bindtap="handleNext">下一步</button>
+  <button class="forest-button next-button" disabled="{{!selectedPlanKey || navigating}}" loading="{{navigating}}" bindtap="handleNext">{{navigating ? '' : '下一步'}}</button>
   </view>

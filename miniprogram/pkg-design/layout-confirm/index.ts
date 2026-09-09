@@ -781,9 +781,9 @@ Page({
   },
 
   /** 鸟瞰 3D：artifact 保留为 3D 真源，相同资产版本/家具语义只请求一个代表房间。 */
-  async loadThreePreviewFurniture(focusRoomId: string): Promise<void> {
+  async loadThreePreviewFurniture(focusRoomId: string, draftLayout?: StructureLayout): Promise<void> {
     const snapshotId = this.data.structureSnapshotId;
-    const layout = this.layoutData;
+    const layout = draftLayout ?? this.layoutData;
     if (!snapshotId || !layout) {
       return;
     }
@@ -1131,6 +1131,7 @@ Page({
       originX: target.room.originX,
       originY: target.room.originY,
       roomId: target.room.roomId,
+      roomLabel: target.room.label,
     });
     if (!overlayItem) {
       this.furnitureDragRenderQueued = false;
@@ -1386,7 +1387,7 @@ Page({
         if (this.pageAlive) {
           wx.showToast({
             icon: "none",
-            title: "家具越界或进入墙体,请调整红框家具",
+            title: "布局存在冲突，请在3D中检查位置、支撑和净空",
             duration: 2200,
           });
         }
@@ -1499,10 +1500,26 @@ Page({
   },
 
   // 2D 布局图 / 鸟瞰 3D 切换。3D 为整屋浏览(拖拽旋转 + 捏合缩放),家具编辑仍在 2D
-  handleSwitchLayoutMode(event: WechatMiniprogram.TouchEvent) {
+  async handleSwitchLayoutMode(event: WechatMiniprogram.TouchEvent) {
     const mode = String(event.currentTarget.dataset.mode ?? "2d") === "3d" ? "3d" : "2d";
     if (mode !== this.data.viewMode) {
       this.setData({ viewMode: mode });
+    }
+    if (mode === "3d" && (this.layoutDirty || this.savingLayout)) {
+      const saved = await this.autoSaveLayout();
+      if (!saved && this.pageAlive && this.data.viewMode === "3d" && this.layoutData) {
+        // 保存校验失败仍允许查看完整草稿，便于检查二维隐藏物品；绝不替换已保存数据。
+        const draft = {
+          ...this.layoutData,
+          rooms: this.layoutData.rooms.map(room => ({
+            ...room,
+            items: this.editRoomsState.find(edit => edit.roomId === room.room_id)
+              ?.items.map(toOverrideItem) ?? room.items,
+          })),
+        };
+        wx.showToast({ icon: "none", title: "3D展示未保存调整，请检查冲突后返回2D调整" });
+        void this.loadThreePreviewFurniture(this.data.focusRoomId, draft);
+      }
     }
   },
 

@@ -302,6 +302,7 @@ Component({
 
       if (fid && !this.data.iconFailed[fid]) {
         this.setData({ [`iconFailed.${fid}`]: true });
+        wx.showToast({ icon: "none", title: "平面素材加载失败，请重新进入或切换3D查看" });
       }
     },
 

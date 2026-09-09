@@ -326,6 +326,11 @@ const iconSpecs = [
   ["sink.svg", "水槽", 400, 300, sink],
   ["toilet.svg", "马桶", 229, 400, toilet],
   ["washbasin.svg", "洗手台", 400, 250, washbasin],
+  ["vanity.svg", "浴室柜", 400, 250, (g) => [
+    g.rect(1, 1, 98, 98, 2), g.rect(8, 8, 84, 70, 3, "soft"),
+    g.ellipse(50, 43, 29, 25), g.line(1, 83, 99, 83),
+    g.line(50, 83, 50, 99), g.line(34, 91, 43, 91), g.line(57, 91, 66, 91),
+  ].join("")],
   ["shower.svg", "淋浴", 360, 360, shower],
   ["lounge-chair.svg", "休闲椅", 280, 280, loungeChair],
   ["washing-machine.svg", "洗衣机", 300, 300, washingMachine],

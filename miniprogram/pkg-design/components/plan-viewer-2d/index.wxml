@@ -41,11 +41,6 @@
       data-fid="{{item.id}}"
       binderror="handleFurnitureIconError"
     ></image>
-    <view
-      wx:else
-      class="plan-furniture-block"
-      style="background: {{item.blockColor}}"
-    ></view>
   </view>
   <!-- 彩平布局不显示空间名称和面积；户型确认蓝图仍保留完整标注与命名能力。 -->
   <block wx:if="{{theme !== 'decor'}}">

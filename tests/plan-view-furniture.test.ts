@@ -124,8 +124,7 @@ describe("品类俯视图与房间标注", () => {
 
     expect(bed?.icon).toBe("/pkg-design/assets/furniture-cad/bed.svg");
     expect(bed?.assetClass).toBe("furniture-cad");
-    expect(unknown?.icon).toBe("");
-    expect(unknown?.assetClass).toBe("furniture-block");
+    expect(unknown).toBeUndefined();
 
     expect(toFurnitureOverlayItem(snapshot, {
       invalid: false,

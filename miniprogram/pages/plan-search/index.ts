@@ -103,13 +103,17 @@ Page({
     errorMessage: "",
     areasLoading: true,
     locating: false,
+    navigating: false,
     locationStatus: "",
   },
 
   hasAttemptedAutoLocation: false,
   planSearchRequestId: 0,
+  navigationPending: false,
+  pageAlive: false,
 
   onLoad() {
+    this.pageAlive = true;
     const historyPlans = toPlanViews(getSelectedPlanHistory());
     this.setData({
       historyPlans,
@@ -117,6 +121,16 @@ Page({
       selectedPlanKey: historyPlans[0]?.plan_id ?? "",
     });
     void this.loadAreas();
+  },
+
+  onShow() {
+    this.pageAlive = true;
+    this.navigationPending = false;
+    this.setData({ navigating: false });
+  },
+
+  onUnload() {
+    this.pageAlive = false;
   },
 
   async onPullDownRefresh() {
@@ -501,6 +515,9 @@ Page({
   },
 
   handleNext() {
+    if (this.navigationPending || !this.pageAlive) {
+      return;
+    }
     const plan = this.data.displayPlans.find((item) => item.plan_id === this.data.selectedPlanKey);
 
     if (!plan) {
@@ -508,9 +525,23 @@ Page({
       return;
     }
 
-    saveSelectedPlan(plan);
-    wx.navigateTo({
-      url: "/pkg-design/floorplan-confirm/index",
-    });
+    this.navigationPending = true;
+    this.setData({ navigating: true, errorMessage: "" });
+    const handleFailure = () => {
+      this.navigationPending = false;
+      if (this.pageAlive) {
+        this.setData({ navigating: false, errorMessage: "确认户型图页面打开失败，请重试" });
+      }
+    };
+    try {
+      saveSelectedPlan(plan);
+      // 成功后保持锁定，返回本页时由 onShow 解锁。
+      wx.navigateTo({
+        url: "/pkg-design/floorplan-confirm/index",
+        fail: handleFailure,
+      });
+    } catch {
+      handleFailure();
+    }
   },
 });

@@ -27,7 +27,7 @@ import {
   reverseRenderJobQuota,
   retryRenderScene,
 } from "../../services/api";
-import { createRenderJobWithPreparedBindings } from "../lib/render-space/prepare-create";
+import { createRenderJobWithPreparedBindings, RenderLayoutReconfirmationRequired } from "../lib/render-space/prepare-create";
 import { env } from "../../config/env";
 import {
   isRenderJobFailed,
@@ -2857,17 +2857,6 @@ Page({
             create: createRenderJob,
             getErrorCode: getApiErrorCode,
             nextIdempotencyKey: () => createIdempotencyKey(`render-space-${roomId}`),
-            onRetry: (reason) => {
-              if (!this.pageAlive) {
-                return;
-              }
-              wx.showToast({
-                title: reason === "prepare_context_changed"
-                  ? "布局有更新，正在重新准备"
-                  : "绑定已失效，正在重新准备",
-                icon: "none",
-              });
-            },
           },
         );
         if (!this.pageAlive) {
@@ -2886,6 +2875,9 @@ Page({
         this.stopProgress(roomId);
         if (!this.pageAlive) {
           return;
+        }
+        if (error instanceof RenderLayoutReconfirmationRequired) {
+          this.setData({ layoutFreshnessErrorText: error.message });
         }
         this.updateSpace(roomId, {
           state: "failed",

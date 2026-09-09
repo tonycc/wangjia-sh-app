@@ -1,188 +1,70 @@
 import { describe, expect, it, vi } from "vitest";
-
 import { ApiError } from "../miniprogram/services/api";
-import { createRenderJobWithPreparedBindings } from "../miniprogram/pkg-design/lib/render-space/prepare-create";
-import type {
-  CreateRenderJobRequest,
-  PrepareRenderResponse,
-  RenderJob,
-} from "../miniprogram/services/api";
+import { createRenderJobWithPreparedBindings, RenderLayoutReconfirmationRequired } from "../miniprogram/pkg-design/lib/render-space/prepare-create";
+import type { PrepareRenderResponse, RenderJob } from "../miniprogram/services/api";
 
-function prepared(token = "bnd2.prep.hmac"): PrepareRenderResponse {
+const prepared: PrepareRenderResponse = {
+  binding_preparation_token: "token-original",
+  expires_at: "2026-09-08T12:00:00Z", structure_snapshot_id: "snapshot",
+  layout_revision: 1, style_template_id: "style", slot_bindings: [],
+};
+const input = {
+  snapshotId: "snapshot", styleTemplateId: "style", structureRoomIds: ["room"],
+  createBody: {
+    plan_id: "plan", style_template_id: "style", structure_snapshot_id: "snapshot",
+    structure_room_ids: ["room"],
+  },
+};
+function dependencies() {
   return {
-    binding_preparation_token: token,
-    expires_at: "2026-08-25T12:00:00+00:00",
-    structure_snapshot_id: "snap-1",
-    layout_revision: 1,
-    style_template_id: "style-1",
-    slot_bindings: [],
+    prepare: vi.fn().mockResolvedValue(prepared),
+    create: vi.fn().mockResolvedValue({ id: "job" } as RenderJob),
+    nextIdempotencyKey: vi.fn(() => "key-original"),
+    getErrorCode: (error: unknown) => error instanceof ApiError
+      ? (error.detail as { code?: string } | undefined)?.code ?? null : null,
   };
 }
-
-function job(id = "job-1"): RenderJob {
-  return {
-    id,
-    user_id: "u1",
-    status: "QUEUED",
-    completed_scene_count: 0,
-    failed_scene_count: 0,
-  } as unknown as RenderJob;
-}
-
-describe("createRenderJobWithPreparedBindings", () => {
-  const createBody = {
-    plan_id: "plan-1",
-    style_template_id: "style-1",
-    structure_snapshot_id: "snap-1",
-    structure_room_ids: ["room-1"],
-  } satisfies Omit<CreateRenderJobRequest, "binding_preparation_token">;
-
-  it("prepare 后带 token 建单", async () => {
-    const prepare = vi.fn().mockResolvedValue(prepared("tok-a"));
-    const create = vi.fn().mockResolvedValue(job());
-    const keys: string[] = [];
-
-    const result = await createRenderJobWithPreparedBindings(
-      {
-        snapshotId: "snap-1",
-        styleTemplateId: "style-1",
-        structureRoomIds: ["room-1"],
-        createBody,
-      },
-      {
-        prepare,
-        create,
-        getErrorCode: () => null,
-        nextIdempotencyKey: () => {
-          const key = `key-${keys.length + 1}`;
-          keys.push(key);
-          return key;
-        },
-      },
-    );
-
-    expect(result.id).toBe("job-1");
-    expect(prepare).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ binding_preparation_token: "tok-a" }),
-      { idempotencyKey: "key-1" },
-    );
+describe("已确认布局只建单一次", () => {
+  it("成功路径只 prepare/create 一次并保留原始请求", async () => {
+    const deps = dependencies();
+    expect(await createRenderJobWithPreparedBindings(input, deps)).toEqual({ id: "job" });
+    expect(deps.prepare).toHaveBeenCalledExactlyOnceWith("snapshot", {
+      style_template_id: "style", structure_room_ids: ["room"],
+    });
+    expect(deps.create).toHaveBeenCalledExactlyOnceWith({
+      ...input.createBody, binding_preparation_token: "token-original",
+    }, { idempotencyKey: "key-original" });
   });
-
-  it("prepare 409 context_changed 时自动重试一次", async () => {
-    const prepare = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new ApiError("布局已变化", 409, { code: "binding_prepare_context_changed" }),
-      )
-      .mockResolvedValueOnce(prepared("tok-retry"));
-    const create = vi.fn().mockResolvedValue(job());
-    const onRetry = vi.fn();
-
-    await createRenderJobWithPreparedBindings(
-      {
-        snapshotId: "snap-1",
-        styleTemplateId: "style-1",
-        structureRoomIds: ["room-1"],
-        createBody,
-      },
-      {
-        prepare,
-        create,
-        getErrorCode: (error) =>
-          error instanceof ApiError
-            ? ((error.detail as { code?: string }).code ?? null)
-            : null,
-        onRetry,
-        nextIdempotencyKey: () => "key-1",
-      },
-    );
-
-    expect(prepare).toHaveBeenCalledTimes(2);
-    expect(onRetry).toHaveBeenCalledWith("prepare_context_changed");
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ binding_preparation_token: "tok-retry" }),
-      expect.anything(),
-    );
+  it("prepare 上下文变化后不重试或建单", async () => {
+    const deps = dependencies();
+    deps.prepare.mockRejectedValueOnce(new ApiError("changed", 409, { code: "binding_prepare_context_changed" }));
+    await expect(createRenderJobWithPreparedBindings(input, deps)).rejects.toBeInstanceOf(RenderLayoutReconfirmationRequired);
+    expect(deps.prepare).toHaveBeenCalledTimes(1);
+    expect(deps.create).not.toHaveBeenCalled();
+    expect(deps.nextIdempotencyKey).not.toHaveBeenCalled();
   });
-
-  it("create 绑定失效 422 时重新 prepare 再建单", async () => {
-    const prepare = vi
-      .fn()
-      .mockResolvedValueOnce(prepared("tok-old"))
-      .mockResolvedValueOnce(prepared("tok-new"));
-    const create = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new ApiError("prepare 快照已过期", 422, { code: "binding_preparation_expired" }),
-      )
-      .mockResolvedValueOnce(job("job-2"));
-    const onRetry = vi.fn();
-    const keys: string[] = [];
-
-    const result = await createRenderJobWithPreparedBindings(
-      {
-        snapshotId: "snap-1",
-        styleTemplateId: "style-1",
-        structureRoomIds: ["room-1"],
-        createBody,
-      },
-      {
-        prepare,
-        create,
-        getErrorCode: (error) =>
-          error instanceof ApiError
-            ? ((error.detail as { code?: string }).code ?? null)
-            : null,
-        onRetry,
-        nextIdempotencyKey: () => {
-          const key = `key-${keys.length + 1}`;
-          keys.push(key);
-          return key;
-        },
-      },
-    );
-
-    expect(result.id).toBe("job-2");
-    expect(prepare).toHaveBeenCalledTimes(2);
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(onRetry).toHaveBeenCalledWith("create_stale");
-    expect(create.mock.calls[1]?.[0]).toEqual(
-      expect.objectContaining({ binding_preparation_token: "tok-new" }),
-    );
-    expect(create.mock.calls[1]?.[1]).toEqual({ idempotencyKey: "key-2" });
+  it.each([
+    "binding_preparation_token_invalid", "binding_preparation_snapshot_corrupt",
+    "binding_preparation_scope_mismatch", "binding_preparation_structure_mismatch",
+    "binding_preparation_stale", "binding_preparation_expired",
+    "binding_preparation_consumed", "asset_binding_stale",
+  ])("%s 不静默获取替代 token 建单", async (code) => {
+    const deps = dependencies();
+    deps.create.mockRejectedValueOnce(new ApiError("changed", 422, { code }));
+    await expect(createRenderJobWithPreparedBindings(input, deps)).rejects.toBeInstanceOf(RenderLayoutReconfirmationRequired);
+    expect(deps.prepare).toHaveBeenCalledTimes(1);
+    expect(deps.create).toHaveBeenCalledTimes(1);
+    expect(deps.nextIdempotencyKey).toHaveBeenCalledTimes(1);
   });
-
-  it("普通 422（相机等语义校验）不重试", async () => {
-    const prepare = vi.fn().mockResolvedValue(prepared("tok-a"));
-    const create = vi.fn().mockRejectedValue(
-      new ApiError("相机参数无效", 422, { code: "input_camera_invalid" }),
-    );
-    const onRetry = vi.fn();
-
-    await expect(
-      createRenderJobWithPreparedBindings(
-        {
-          snapshotId: "snap-1",
-          styleTemplateId: "style-1",
-          structureRoomIds: ["room-1"],
-          createBody,
-        },
-        {
-          prepare,
-          create,
-          getErrorCode: (error) =>
-            error instanceof ApiError
-              ? ((error.detail as { code?: string }).code ?? null)
-              : null,
-          onRetry,
-          nextIdempotencyKey: () => "key-1",
-        },
-      ),
-    ).rejects.toMatchObject({ statusCode: 422, message: "相机参数无效" });
-
-    expect(prepare).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(onRetry).not.toHaveBeenCalled();
+  it.each([
+    new ApiError("相机不合法", 422, { code: "input_camera_invalid" }),
+    new Error("网络中断"),
+    new ApiError("服务暂不可用", 503),
+  ])("其他错误原样传递，不自动产生第二次建单", async (error) => {
+    const deps = dependencies();
+    deps.create.mockRejectedValueOnce(error);
+    await expect(createRenderJobWithPreparedBindings(input, deps)).rejects.toBe(error);
+    expect(deps.create).toHaveBeenCalledTimes(1);
+    expect(deps.prepare).toHaveBeenCalledTimes(1);
   });
 });

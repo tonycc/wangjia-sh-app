@@ -36,6 +36,39 @@ afterEach(() => {
 });
 
 describe("渲染主链路并发保护", () => {
+  it("绑定失效后实际页面阻止再次渲染，要求先重新校验布局", async () => {
+    const page = await capturePage("render");
+    const helper = await import("../miniprogram/pkg-design/lib/render-space/prepare-create");
+    const api = await import("../miniprogram/services/api");
+    vi.spyOn(api, "getSelectedRoomNameOverrides").mockReturnValue([]);
+    const create = vi.spyOn(helper, "createRenderJobWithPreparedBindings")
+      .mockRejectedValue(new helper.RenderLayoutReconfirmationRequired());
+    vi.stubGlobal("wx", { showToast: vi.fn() });
+    const space = {
+      roomId: "room", state: "idle", label: "客厅", furniturePoints: [], cameraObstacles: [],
+      worldPolygon: [{ x: 0, y: 0 }, { x: 6000, y: 0 }, { x: 6000, y: 5000 }, { x: 0, y: 5000 }],
+      initialCamera: { eyeXMm: 1000, eyeYMm: 2500, targetXMm: 5000, targetYMm: 2500,
+        eyeHeightMm: 1400, targetHeightMm: 1000, fovHorizontalDeg: 60 },
+    };
+    const context: PageDefinition = {
+      ...page, pageAlive: true, renderOperationActive: false,
+      plan: { plan_id: "plan" }, style: { id: "style" }, cameraByRoom: {}, imageDownloadGenerations: {},
+      data: { ...page.data, snapshotId: "snapshot", activeRoomId: "room",
+        currentViewCameraSafe: true, spaces: [space] },
+      startProgress: vi.fn(), stopProgress: vi.fn(), updateSpace: vi.fn(),
+      refreshQuota: vi.fn(), syncStage: vi.fn(), pollSpace: vi.fn(),
+    };
+    context.setData = (patch: Record<string, unknown>) => Object.assign(context.data, patch);
+    await page.renderSpace.call(context, "room");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(context.data.layoutFreshnessErrorText).toContain("重新校验并确认");
+    expect(context.renderOperationActive).toBe(false);
+    expect(context.pollSpace).not.toHaveBeenCalled();
+    await page.renderSpace.call(context, "room");
+    expect(create).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
   it("布局保存期间的新编辑与跳转调用共享同一串行保存队列", async () => {
     const page = await capturePage("layout");
     const firstSave = deferred<void>();

@@ -8,7 +8,7 @@ export const BASIC_ICON_NAMES: Record<string, string> = {
   bookshelf: "书架", dining_table: "餐桌", sideboard: "餐边柜", kitchen_cabinet: "橱柜",
   cooktop: "灶台", kitchen_sink: "水槽", toilet: "马桶", washbasin: "洗手台", vanity: "浴室柜",
   shower: "淋浴", washing_machine: "洗衣机", shoe_cabinet: "鞋柜", clothes_rack: "挂衣架",
-  storage_cabinet: "储物柜",
+  storage_cabinet: "储物柜", dining_set: "餐桌",
 };
 
 // 内容全为 ASCII；生成 data URI，不调用网络或写入临时文件。

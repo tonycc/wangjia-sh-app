@@ -3,10 +3,10 @@ import type { FurnitureItemView } from "../../../services/api";
 
 export const BASIC_PLAN_CATEGORIES: Record<string, readonly string[]> = {
   living: ["sofa", "coffee_table", "tv_stand"],
-  living_dining: ["sofa", "coffee_table", "tv_stand", "dining_table", "dining_chair", "chair", "sideboard"],
+  living_dining: ["sofa", "coffee_table", "tv_stand", "dining_set", "dining_table", "dining_chair", "chair", "sideboard"],
   bedroom: ["bed", "children_bed", "nightstand", "wardrobe"],
   study: ["desk", "chair", "bookshelf"],
-  dining: ["dining_table", "dining_chair", "chair", "sideboard"],
+  dining: ["dining_set", "dining_table", "dining_chair", "chair", "sideboard"],
   kitchen: ["kitchen_cabinet", "cooktop", "kitchen_sink"],
   bathroom: ["toilet", "washbasin", "vanity", "shower"],
   entrance: ["shoe_cabinet", "clothes_rack"],
@@ -17,6 +17,7 @@ export const BASIC_PLAN_CATEGORIES: Record<string, readonly string[]> = {
 };
 
 const LEGACY_CATEGORIES: Record<string, string> = {
+  餐桌椅组合: "dining_set",
   沙发: "sofa", 茶几: "coffee_table", 电视柜: "tv_stand", 床: "bed", 儿童床: "children_bed",
   床头柜: "nightstand", 衣柜: "wardrobe", 书桌: "desk", 书架: "bookshelf", 座椅: "chair",
   椅子: "chair", 餐椅: "dining_chair", 餐桌: "dining_table", 餐边柜: "sideboard",

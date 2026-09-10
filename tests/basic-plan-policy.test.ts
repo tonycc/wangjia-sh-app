@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FurnitureItemView, StructureLayout, StructureSnapshot } from "../miniprogram/services/api";
 import { BASIC_PLAN_CATEGORIES, isBasicPlanItem, planCategory } from "../miniprogram/pkg-design/lib/floorplan/basic-plan-policy";
 import { basicPlanIcon, lSofaSvg } from "../miniprogram/pkg-design/lib/floorplan/basic-plan-icons";
-import { toFurnitureOverlay } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
+import { toFurnitureOverlay, toFurnitureOverlayItem } from "../miniprogram/pkg-design/lib/floorplan/plan-view";
 import { toThreeFurnitureItems } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
 import { toEditable, toOverrideItem } from "../miniprogram/pkg-design/lib/floorplan/furniture-edit";
 
@@ -13,6 +13,28 @@ const item = (category: string): FurnitureItemView => ({
 });
 
 describe("基础平面与完整三维布局", () => {
+  it.each(["dining", "living_dining"])("%s 组合桌椅复用 SVG，拖动及保存保持单体", roomType => {
+    const value = { ...item("dining_set"), room_type_code: roomType, role: "central",
+      group_id: "dining:fixture", name: "餐桌椅组合" };
+    const points = [{ x: 0, y: 0 }, { x: 6000, y: 0 }, { x: 6000, y: 6000 }, { x: 0, y: 6000 }];
+    const snapshot = { rooms: [{ roomId: "r", name: "餐厅", roomContour: { curves:
+      points.map((p0, i) => ({ p0, p1: points[(i + 1) % 4] })),
+    } }], walls: [], openings: [], element_mesh_summary: [] } as unknown as StructureSnapshot;
+    const layout = { rooms: [{ room_id: "r", room_label: "餐厅", origin_world_x: 0,
+      origin_world_y: 0, items: [value] }] } as StructureLayout;
+    const overlay = toFurnitureOverlay(snapshot, layout);
+    expect(overlay).toHaveLength(1);
+    expect(overlay[0].icon).toBe("/pkg-design/assets/furniture-cad/dining-table.svg");
+    expect(toFurnitureOverlayItem(snapshot, { item: value, originX: 0, originY: 0,
+      roomId: "r", roomLabel: "餐厅" })).toEqual(overlay[0]);
+    const edit = toEditable(value);
+    edit.xMm += 100;
+    const saved = toOverrideItem(edit);
+    expect(saved).toEqual({ ...value, x_mm: 2600 });
+    expect(toThreeFurnitureItems(layout)).toHaveLength(1);
+    expect(planCategory({ ...value, required_category: null })).toBe("dining_set");
+    expect(isBasicPlanItem({ ...value, room_type_code: "bedroom" }, "卧室")).toBe(false);
+  });
   it("所有基础类别都有实际素材文件，不依赖展示名称", () => {
     for (const [roomType, categories] of Object.entries(BASIC_PLAN_CATEGORIES)) {
       for (const code of categories) {

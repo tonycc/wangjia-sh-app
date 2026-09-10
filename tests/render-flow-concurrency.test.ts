@@ -310,7 +310,7 @@ describe("渲染主链路并发保护", () => {
     expect(context.data.renderSubmitting).toBe(false);
   });
 
-  it("历史任务未判定前保持舞台准备遮罩，判定后直接切到最终状态", async () => {
+  it("历史任务未判定时，当前空间加载完成即可揭开舞台", async () => {
     const page = await capturePage("render");
     const restoration = deferred<boolean>();
     const context: PageDefinition = {
@@ -318,10 +318,12 @@ describe("渲染主链路并发保护", () => {
       data: {
         ...page.data,
         activeRoomId: "room-1",
+        spaces: [{ roomId: "room-1" }],
         stageBootstrapping: true,
+        restoringRenderStates: true,
       },
       pageAlive: true,
-      furnitureLoadedRoomId: "",
+      furnitureLoadedRoomId: "room-1",
       setData(patch: Record<string, unknown>) {
         Object.assign(this.data, patch);
       },
@@ -344,6 +346,11 @@ describe("渲染主链路并发保护", () => {
     ) as Promise<void>;
 
     expect(context.data.stageBootstrapping).toBe(true);
+    Object.assign(wx, { nextTick: (callback: () => void) => callback() });
+    context.completeFurnitureLoad();
+    expect(context.data.stageBootstrapping).toBe(false);
+    expect(context.data.restoringRenderStates).toBe(true);
+    context.scheduleThumbnailWork = vi.fn();
     restoration.resolve(true);
     await bootstrap;
     expect(context.data.stageBootstrapping).toBe(false);

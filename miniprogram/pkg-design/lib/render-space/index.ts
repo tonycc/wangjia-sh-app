@@ -460,6 +460,7 @@ export function isRenderSpacePresentationCurrent(
   latestStructure: StructureSnapshotResult,
 ): boolean {
   return cachedLayout.structure_snapshot_id === latestLayout.structure_snapshot_id
+    && cachedLayout.dependency_hash === latestLayout.dependency_hash
     && cachedLayout.structure_hash === latestLayout.structure_hash
     && cachedLayout.layout_revision === latestLayout.layout_revision
     && cachedStructure.id === latestStructure.id
@@ -729,6 +730,7 @@ export function cameraStorageScope(
     layout.structure_snapshot_id,
     layout.structure_hash,
     layout.layout_revision,
+    layout.dependency_hash ?? "",
   ].join(":");
 }
 

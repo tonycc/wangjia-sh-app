@@ -1063,7 +1063,7 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
     failures.push("逐空间效果页任务轮询必须等待上一请求结束后再调度，不得使用可重叠的 setInterval");
   }
   const loadSpacesBlock = renderSpaceScript.match(
-    /async loadSpaces\(lifecycleGeneration: number\): Promise<void> \{[\s\S]*?\n  \},\n\n  \/\*\*\n   \* 交接数据/,
+    /async loadSpaces\(lifecycleGeneration: number\): Promise<void> \{[\s\S]*?\n  \},/,
   )?.[0] ?? "";
   if (!loadSpacesBlock || loadSpacesBlock.includes("getTodayQuota(")) {
     failures.push("逐空间效果页首屏不得等待额度接口，额度必须独立加载");

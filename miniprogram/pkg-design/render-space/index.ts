@@ -9,15 +9,18 @@ import type {
   StyleTemplate,
 } from "../../services/api";
 import {
+  ApiError,
   createIdempotencyKey,
   createRenderJob,
   getApiErrorCode,
   getErrorMessage,
   getRenderJob,
+  getRenderSpaceTaskSummary,
   getSelectedPlan,
   getSelectedRoomNameOverrides,
   getSelectedStyleTemplate,
   getStructureLayout,
+  getStructureLayoutVersion,
   getStructureSnapshot,
   getTodayQuota,
   listUserRenderJobs,
@@ -77,6 +80,7 @@ import {
   shouldScheduleThumbnailCapture,
   spaceStripDisplayUrl,
   ThumbnailCaptureQueue,
+  trackRenderSpaceEvent,
   withTimeout,
   writeStoredCameras,
   isRenderJobRestoreCompatible,
@@ -90,6 +94,7 @@ import {
 } from "../lib/gltf/preview-artifact-furniture";
 import type { FurnitureModelMeasurement } from "../lib/gltf/furniture-models";
 import { takeRenderSpaceHandoff } from "../lib/render-space/handoff";
+import { forgetLayoutPreviewSources, getLayoutPreviewSources, rememberLayoutPreviewSources } from "../lib/gltf/preview-source-cache";
 
 const THUMBNAIL_SNAPSHOT_TIMEOUT_MS = 5000;
 const MAX_THUMBNAIL_FAILURES = 3;
@@ -127,6 +132,7 @@ interface SnapshotViewerInstance {
 }
 
 type ThreeDViewMode = "interior" | "roomOverview";
+type RestoredRenderJob = Pick<RenderJobResult, "id" | "status" | "scenes">;
 
 Page({
   data: {
@@ -171,6 +177,7 @@ Page({
     stageBootstrapping: false,
     restoringRenderStates: false,
     restoreErrorText: "",
+    activeSummaryJobIds: [] as string[],
     layoutFreshnessChecking: false,
     layoutFreshnessErrorText: "",
     thumbnailWarmupActive: false,
@@ -206,6 +213,13 @@ Page({
   layoutFreshnessRequestGeneration: 0,
   spacePresentationGeneration: 0,
   spaceBootstrapGeneration: 0,
+  prefetchPresentationGeneration: 0,
+  taskSummaryTimer: null as number | null,
+  taskSummaryRequestGeneration: 0,
+  taskSummarySupported: true,
+  previewStartedAt: 0,
+  furnitureModelsStartedAt: 0,
+  loadingDiagnostics: [] as Array<{ phase: string; durationMs: number; outcome: string }>,
   thumbnailGeneration: 0,
   // 已写入带 modelUrl 的家具，等待 3D 组件 furnituresettled
   previewModelsPending: false,
@@ -250,8 +264,7 @@ Page({
       && this.data.threeDViewMode === "interior" && !this.data.loading
       && !this.data.furnitureLoading && !this.previewModelsPending
       && !this.data.thumbnailFreezeUrl && !this.data.furnitureErrorText
-      && !this.data.stageBootstrapping && !this.data.restoringRenderStates
-      && !this.data.layoutFreshnessChecking && !this.data.layoutFreshnessErrorText
+      && !this.data.stageBootstrapping
       && !this.data.renderSubmitting && !this.renderOperationActive
       && this.data.active?.state !== "rendering";
   },
@@ -351,6 +364,8 @@ Page({
       if (camera) this.handleCameraChange({ detail: camera } as WechatMiniprogram.CustomEvent<UserCamera>);
     }
     this.pageVisible = false;
+    this.prefetchPresentationGeneration = 0;
+    this.clearTaskSummaryTimer();
     this.stopCameraMove();
     this.clearCameraThumbnailTimer();
     this.abortThumbnailWorkOnRoomChange();
@@ -365,11 +380,14 @@ Page({
       if (space && camera) this.setData({ viewerCamera: { ...camera }, currentViewCameraSafe: isSpaceCameraSafe(space, camera) });
       this.syncStage();
       this.scheduleCurrentCameraThumbnail();
+      if (this.data.activeSummaryJobIds.length > 0) this.scheduleTaskSummaryRefresh();
     }
   },
 
 
   onLoad(query: Record<string, string | undefined>): void {
+    this.previewStartedAt = Date.now();
+    this.loadingDiagnostics = [];
     this.pageAlive = true;
     this.pageVisible = true;
     const lifecycleGeneration = this.lifecycleGeneration + 1;
@@ -399,8 +417,7 @@ Page({
       sourcePlanId: plan.plan_id,
       styleId: style.id,
     });
-    // 正常入口先用上一页数据构建页面骨架，但付费入口必须等服务端布局版本复核。
-    // 这样既不回到整页空白，也不会把停留已久的布局页缓存直接用于新任务。
+    // 交接预览立即启动；后台复核只控制付费入口，不能拖住当前空间的展示。
     if (handoff) {
       this.setData({
         layoutFreshnessChecking: true,
@@ -411,7 +428,6 @@ Page({
           handoff.layout,
           handoff.structure,
           lifecycleGeneration,
-          { deferBootstrap: true },
         )) {
           void this.revalidateHandoff(lifecycleGeneration);
           return;
@@ -428,6 +444,8 @@ Page({
   },
 
   onUnload(): void {
+    this.clearTaskSummaryTimer();
+    this.taskSummaryRequestGeneration += 1;
     this.stopCameraMove();
     this.clearCameraThumbnailTimer();
     this.pageAlive = false;
@@ -444,6 +462,19 @@ Page({
     this.furnitureRequestGenerations = {};
     this.thumbnailQueue.clear();
     this.roomFurnitureCache.clear();
+  },
+
+  /** 仅记录阶段耗时，不记录资源地址、用户身份或登录信息。 */
+  recordLoadingPhase(phase: string, startedAt: number, outcome = "ready"): void {
+    if (!startedAt) return;
+    const durationMs = Math.max(0, Date.now() - startedAt);
+    this.loadingDiagnostics.push({ phase, durationMs, outcome });
+    this.loadingDiagnostics = this.loadingDiagnostics.slice(-40);
+    trackRenderSpaceEvent("space_load_phase", { phase, duration_ms: durationMs, outcome });
+  },
+
+  getLoadingDiagnostics(): Array<{ phase: string; durationMs: number; outcome: string }> {
+    return this.loadingDiagnostics.map((entry) => ({ ...entry }));
   },
 
   isLifecycleActive(generation: number): boolean {
@@ -543,8 +574,8 @@ Page({
   },
 
   /**
-   * 交接数据只负责避免首屏空白；后台重新读取版本，成功后再启动任务恢复与家具加载。
-   * 校验失败时允许浏览交接预览，但付费按钮保持禁用，等待用户重试。
+   * 后台只校验依赖版本；变化或旧服务不支持轻量接口时才读完整布局。
+   * 校验失败仍可浏览已确认的交接预览，付费按钮保持禁用。
    */
   async revalidateHandoff(lifecycleGeneration: number): Promise<void> {
     const cachedLayout = this.layout;
@@ -564,7 +595,32 @@ Page({
       layoutFreshnessErrorText: "",
     });
     this.syncStage();
+    const startedAt = Date.now();
     try {
+      if (cachedLayout.dependency_hash) {
+        try {
+          const version = await getStructureLayoutVersion(this.data.snapshotId);
+          if (
+            requestGeneration !== this.layoutFreshnessRequestGeneration
+            || !this.isSpacePresentationActive(lifecycleGeneration, presentationGeneration)
+          ) return;
+          if (
+            version.structure_snapshot_id === cachedLayout.structure_snapshot_id
+            && version.structure_hash === cachedLayout.structure_hash
+            && version.layout_revision === cachedLayout.layout_revision
+            && version.edit_revision === cachedStructure.edit_revision
+            && version.dependency_hash === cachedLayout.dependency_hash
+          ) {
+            this.setData({ layoutFreshnessChecking: false, layoutFreshnessErrorText: "" });
+            this.recordLoadingPhase("layout_version", startedAt, "reused");
+            this.syncStage();
+            return;
+          }
+        } catch (error) {
+          // 兼容先发布小程序、后升级 API 的部署顺序，其他错误保留校验失败状态。
+          if (!(error instanceof ApiError) || error.statusCode !== 404) throw error;
+        }
+      }
       const [latestLayout, latestStructure] = await Promise.all([
         getStructureLayout(this.data.snapshotId),
         getStructureSnapshot(this.data.snapshotId),
@@ -580,6 +636,7 @@ Page({
         layoutFreshnessChecking: false,
         layoutFreshnessErrorText: "",
       });
+      this.recordLoadingPhase("layout_version", startedAt, "refreshed");
       if (isRenderSpacePresentationCurrent(
         cachedLayout,
         cachedStructure,
@@ -597,7 +654,7 @@ Page({
         this.syncStage();
         return;
       }
-      // 版本已变化：在揭开舞台前用最新布局重建空间，保留用户当前选房。
+      // 版本已变化：整体失效旧请求、家具与机位，保留用户当前选房。
       this.presentSpaces(latestLayout, latestStructure, lifecycleGeneration, {
         preferredRoomId: activeRoomId,
       });
@@ -612,6 +669,7 @@ Page({
         layoutFreshnessChecking: false,
         layoutFreshnessErrorText: "最新布局校验失败，请重试后再渲染",
       });
+      this.recordLoadingPhase("layout_version", startedAt, "failed");
       this.startSpaceBootstrap(
         this.data.activeRoomId || this.entryRoomId,
         lifecycleGeneration,
@@ -629,6 +687,8 @@ Page({
   },
 
   resetSpacePresentationWork(): number {
+    this.clearTaskSummaryTimer();
+    this.taskSummaryRequestGeneration += 1;
     this.stopCameraMove();
     this.clearCameraThumbnailTimer();
     this.thumbnailDirtyRooms = {};
@@ -654,8 +714,10 @@ Page({
     this.thumbnailDisplayFailures = {};
     this.restoreUncertainRoomIds = {};
     this.imageDownloadGenerations = {};
+    this.setData({ activeSummaryJobIds: [] });
     this.spacePresentationGeneration += 1;
     this.spaceBootstrapGeneration = 0;
+    this.prefetchPresentationGeneration = 0;
     return this.spacePresentationGeneration;
   },
 
@@ -670,6 +732,7 @@ Page({
     if (!plan || !this.isLifecycleActive(lifecycleGeneration)) {
       return false;
     }
+    const startedAt = Date.now();
     const spaces: SpaceItem[] = buildSpaceCores(layout, structure).map((core) => ({
       ...core,
       state: "idle" as SpaceState,
@@ -684,6 +747,7 @@ Page({
       renderProgress: 0,
       previewLoading: false,
     }));
+    this.recordLoadingPhase("space_cameras", startedAt);
     if (spaces.length === 0) {
       this.setData({
         loading: false,
@@ -791,6 +855,14 @@ Page({
     lifecycleGeneration: number,
     presentationGeneration: number,
   ): Promise<void> {
+    // 当前空间资源与任务恢复独立结束；预取必须等当前空间模型首帧，不能抢占冷启动。
+    void furnitureLoadPromise.then((applied) => {
+      if (
+        applied
+        && this.isSpacePresentationActive(lifecycleGeneration, presentationGeneration)
+        && this.data.activeRoomId === preferredRoomId
+      ) this.scheduleThumbnailWork(preferredRoomId, captureGeneration);
+    });
     const restored = await this.restoreRenderStates(
       planId,
       lifecycleGeneration,
@@ -800,7 +872,6 @@ Page({
       return;
     }
     this.setData({
-      stageBootstrapping: false,
       restoringRenderStates: false,
       restoreErrorText: restored
         ? Object.keys(this.restoreUncertainRoomIds).length > 0
@@ -811,22 +882,7 @@ Page({
     this.syncStage();
 
     const activeRoomId = this.data.activeRoomId || preferredRoomId;
-    void this.prefetchRoomFurniture(
-      activeRoomId,
-      lifecycleGeneration,
-      presentationGeneration,
-    );
     this.flushPendingDefaultThumbnail(activeRoomId);
-    void furnitureLoadPromise.then((applied) => {
-      if (
-        !applied
-        || !this.isSpacePresentationActive(lifecycleGeneration, presentationGeneration)
-        || this.data.activeRoomId !== preferredRoomId
-      ) {
-        return;
-      }
-      this.scheduleThumbnailWork(preferredRoomId, captureGeneration);
-    });
     if (this.furnitureLoadedRoomId === activeRoomId) {
       this.scheduleThumbnailWork(activeRoomId, this.thumbnailGeneration);
     }
@@ -881,6 +937,125 @@ Page({
   // 页面重进状态恢复:仅恢复「当前 structure_snapshot」上的任务(与布局/出图绑定一致)。
   // 按 scene 状态映射:SUCCEEDED→done;FAILED→failed;进行中→续轮询。每空间只取最新一条。
   async restoreRenderStates(
+    planId: string,
+    lifecycleGeneration: number,
+    presentationGeneration: number,
+  ): Promise<boolean> {
+    const startedAt = Date.now();
+    const requestGeneration = ++this.taskSummaryRequestGeneration;
+    const isCurrent = () => requestGeneration === this.taskSummaryRequestGeneration
+      && this.isSpacePresentationActive(lifecycleGeneration, presentationGeneration);
+    if (!isCurrent()) return false;
+    if (!this.taskSummarySupported) {
+      return this.restoreLegacyRenderStates(planId, lifecycleGeneration, presentationGeneration);
+    }
+    try {
+      const summary = await getRenderSpaceTaskSummary(this.data.snapshotId, this.style?.id ?? "");
+      if (!isCurrent()) return false;
+      if (summary.structure_snapshot_id !== this.data.snapshotId
+        || summary.style_template_id !== this.style?.id) throw new Error("任务汇总版本不匹配");
+      const roomIds = new Set(this.data.spaces.map((space) => space.roomId));
+      const previousResourceKey = this.roomFurnitureKey(this.data.activeRoomId);
+      const previousActiveState = this.data.active?.state;
+      const previousImageUrl = this.data.active?.imageUrl;
+      this.setData({ activeSummaryJobIds: summary.active_job_ids });
+      this.restoreUncertainRoomIds = {};
+      for (const job of summary.jobs ?? []) {
+        for (const scene of job.scenes ?? []) {
+          const roomId = scene.structure_room_id ?? "";
+          if (!roomIds.has(roomId)) continue;
+          const space = this.data.spaces.find((item) => item.roomId === roomId)!;
+          if (scene.status === "SUCCEEDED") {
+            this.stopProgress(roomId);
+            // 同一个已展示结果不重复初始化图片和缩略图。
+            if (space.jobId !== job.id || space.state !== "done" || space.sceneId !== scene.id) {
+              this.applyRestoredDone(space, job, scene);
+            }
+          } else if (scene.status === "FAILED" || isRenderJobFailed(job.status)) {
+            this.stopProgress(roomId);
+            this.updateSpace(roomId, {
+              state: "failed", jobId: job.id, sceneId: scene.id,
+              cameraKey: cameraKeyOf(cameraFromSceneParams(scene.camera_params)),
+              imageLoading: false, renderNotice: "", renderProgress: 0,
+            });
+          } else {
+            this.updateSpace(roomId, {
+              state: "rendering", jobId: job.id, sceneId: scene.id,
+              cameraKey: cameraKeyOf(cameraFromSceneParams(scene.camera_params)),
+              imageLoading: false, renderNotice: "",
+              renderProgress: space.state === "rendering" ? space.renderProgress : 4,
+            });
+            if (!this.progressTimers[roomId]) this.startProgress(roomId);
+          }
+        }
+      }
+      if (previousResourceKey !== this.roomFurnitureKey(this.data.activeRoomId)
+        || previousActiveState !== this.data.active?.state
+        || previousImageUrl !== this.data.active?.imageUrl) {
+        this.refreshRestoredActiveSpace(previousResourceKey);
+      }
+      this.recordLoadingPhase("task_summary", startedAt);
+      this.scheduleTaskSummaryRefresh();
+      return true;
+    } catch (error) {
+      if (!isCurrent()) return false;
+      if (error instanceof ApiError && error.statusCode === 404) {
+        this.taskSummarySupported = false;
+        return this.restoreLegacyRenderStates(planId, lifecycleGeneration, presentationGeneration);
+      }
+      this.recordLoadingPhase("task_summary", startedAt, "failed");
+      this.restoreUncertainRoomIds = Object.fromEntries(
+        this.data.spaces.map((space) => [space.roomId, true]),
+      );
+      // 失败不能当作没有进行中任务；保留旧 gate，后续继续同步。
+      this.scheduleTaskSummaryRefresh();
+      return false;
+    }
+  },
+
+  clearTaskSummaryTimer(): void {
+    if (this.taskSummaryTimer !== null) clearTimeout(this.taskSummaryTimer);
+    this.taskSummaryTimer = null;
+  },
+
+  scheduleTaskSummaryRefresh(): void {
+    this.clearTaskSummaryTimer();
+    if (!this.pageAlive || !this.pageVisible || !this.taskSummarySupported
+      || this.data.activeSummaryJobIds.length === 0) return;
+    this.taskSummaryTimer = setTimeout(() => {
+      this.taskSummaryTimer = null;
+      if (!this.pageAlive || !this.pageVisible) return;
+      if (this.data.renderSubmitting || this.renderOperationActive) {
+        this.scheduleTaskSummaryRefresh();
+        return;
+      }
+      void this.handleRetryRestore();
+    }, 5000) as unknown as number;
+  },
+
+  /** 历史来源改变时重新核实家具；房间 ID 相同不代表仍是同一份资源。 */
+  refreshRestoredActiveSpace(previousResourceKey: string): void {
+    const roomId = this.data.activeRoomId;
+    if (!roomId) return;
+    const resourceChanged = previousResourceKey !== this.roomFurnitureKey(roomId);
+    if (resourceChanged) {
+      this.furnitureRequestGenerations[roomId] = (this.furnitureRequestGenerations[roomId] ?? 0) + 1;
+      this.furnitureLoadedRoomId = "";
+      this.previewModelsPending = false;
+      this.clearFurnitureLoadTimer();
+    }
+    const preserveThreeD = this.data.viewingThreeD && Boolean(this.userAdjustedCameraRooms[roomId]);
+    this.activateSpace(roomId);
+    if (preserveThreeD) this.setData({ viewingThreeD: true });
+    this.syncStage();
+    if (this.furnitureLoadedRoomId !== roomId
+      && !this.furnitureResourceFailures[roomId]
+      && this.data.active?.state !== "rendering" && !this.data.showImage) {
+      void this.loadPreviewFurniture(roomId);
+    }
+  },
+
+  async restoreLegacyRenderStates(
     planId: string,
     lifecycleGeneration: number,
     presentationGeneration: number,
@@ -1033,7 +1208,7 @@ Page({
   // 已完成任务恢复到空间：效果图只与当时提交的用户相机指纹绑定。
   applyRestoredDone(
     space: SpaceItem,
-    job: RenderJobResult,
+    job: RestoredRenderJob,
     scene: NonNullable<RenderJobResult["scenes"]>[number],
   ): void {
     const url = sceneImageUrl(scene);
@@ -1120,7 +1295,7 @@ Page({
     }
     if (resourceFailed) {
       this.stopFurnitureArtifactProgress();
-      furnitureProgress = this.resetFurnitureProgress(100);
+      furnitureProgress = this.resetFurnitureProgress(furnitureProgress);
     } else if (prepareFurnitureLoad && !continueVisibleFurnitureLoad) {
       this.stopFurnitureArtifactProgress();
       furnitureProgress = this.resetFurnitureProgress(
@@ -1252,19 +1427,34 @@ Page({
       return [];
     }
     const space = this.data.spaces.find((item) => item.roomId === roomId);
+    const sources = getLayoutPreviewSources(snapshotId, layout, roomId);
+    if (!space?.jobId && localFurniture.every((item) => item.slotId && sources.has(item.slotId))) {
+      return applyPreviewLodToFurniture(localFurniture, sources);
+    }
     let artifact;
     if (space?.jobId && space.sceneId) {
       try {
         artifact = await putScenePreviewArtifact(space.jobId, space.sceneId);
       } catch (sceneError) {
+        // 网络或编译超时仍可能在服务端执行，不能再发起另一笔昂贵编译。
+        if (!(sceneError instanceof ApiError) || ![404, 410].includes(sceneError.statusCode)) {
+          throw sceneError;
+        }
         console.warn(
           `[render-space] scene preview-artifact 失败，回退快照预览: ${roomId}`,
           sceneError,
         );
-        artifact = await postRoomPreviewArtifact(snapshotId, roomId);
+        artifact = await postRoomPreviewArtifact(snapshotId, roomId, layout.dependency_hash);
       }
     } else {
-      artifact = await postRoomPreviewArtifact(snapshotId, roomId);
+      artifact = await postRoomPreviewArtifact(snapshotId, roomId, layout.dependency_hash);
+    }
+    if (artifact.dependency_hash && layout.dependency_hash
+      && artifact.dependency_hash !== layout.dependency_hash) {
+      throw new ApiError("预览资源对应的布局已变化", 409, { code: "preview_dependency_changed" });
+    }
+    if (!space?.jobId) {
+      rememberLayoutPreviewSources(snapshotId, layout, previewLodSourcesBySlot(artifact));
     }
     return applyPreviewLodToFurniture(
       localFurniture,
@@ -1282,6 +1472,7 @@ Page({
     }
     if (options?.forceRefresh) {
       this.roomFurnitureCache.invalidate(cacheKey);
+      if (this.layout) forgetLayoutPreviewSources(this.data.snapshotId, this.layout);
     }
     return this.roomFurnitureCache.load(
       cacheKey,
@@ -1416,6 +1607,7 @@ Page({
       return false;
     }
     const requestPresentationGeneration = this.spacePresentationGeneration;
+    const startedAt = Date.now();
     const requestGeneration = (this.furnitureRequestGenerations[roomId] ?? 0) + 1;
     this.furnitureRequestGenerations[roomId] = requestGeneration;
     try {
@@ -1442,6 +1634,7 @@ Page({
         return false;
       }
       delete this.furnitureResourceFailures[roomId];
+      this.recordLoadingPhase("preview_resource", startedAt);
       if (this.data.activeRoomId === roomId) {
         this.setData({ furnitureErrorText: "" });
       }
@@ -1473,7 +1666,12 @@ Page({
         return false;
       }
       console.warn(`[render-space] preview-artifact 不可用，降级展示结构: ${roomId}`, error);
+      this.recordLoadingPhase("preview_resource", startedAt, "failed");
       this.handleFurnitureResourceFailure(roomId, error);
+      if (getApiErrorCode(error) === "preview_dependency_changed") {
+        this.setData({ layoutFreshnessErrorText: "布局已更新，正在重新校验" });
+        this.handleRetryLayoutFreshness();
+      }
       return false;
     }
   },
@@ -1502,9 +1700,10 @@ Page({
       furnitureLoaded: 0,
       furnitureTotal: 0,
       furnitureLoading: false,
-      furnitureProgress: this.resetFurnitureProgress(100),
+      furnitureProgress: this.resetFurnitureProgress(this.data.furnitureProgress),
       furnitureErrorText: getErrorMessage(error, "家具资源加载失败，请重试"),
       firstSpaceReady: true,
+      stageBootstrapping: false,
       thumbnailFreezeUrl: "",
     }, () => {
       wx.nextTick(() => {
@@ -1540,6 +1739,18 @@ Page({
   },
 
   /** 首屏恢复完成后按并发 2 预取其它空间 artifact，不改写当前 Viewer。 */
+  scheduleFurniturePrefetch(): void {
+    if (!this.pageAlive || !this.pageVisible || !this.data.firstSpaceReady
+      || this.data.furnitureLoading || this.data.furnitureErrorText
+      || this.data.restoringRenderStates || this.data.layoutFreshnessChecking
+      || this.data.layoutFreshnessErrorText
+      || this.prefetchPresentationGeneration === this.spacePresentationGeneration) return;
+    this.prefetchPresentationGeneration = this.spacePresentationGeneration;
+    void this.prefetchRoomFurniture(
+      this.data.activeRoomId, this.lifecycleGeneration, this.spacePresentationGeneration,
+    );
+  },
+
   async prefetchRoomFurniture(
     preferredRoomId: string,
     lifecycleGeneration: number,
@@ -1552,6 +1763,8 @@ Page({
     const worker = async (): Promise<void> => {
       while (
         cursor < roomIds.length
+        && this.pageVisible
+        && !this.data.furnitureLoading
         && this.isSpacePresentationActive(lifecycleGeneration, presentationGeneration)
       ) {
         const roomId = roomIds[cursor];
@@ -1598,6 +1811,7 @@ Page({
       return;
     }
     this.previewModelsPending = true;
+    this.furnitureModelsStartedAt = Date.now();
     if (isActiveRoom) {
       this.setData({
         furniture,
@@ -1640,7 +1854,7 @@ Page({
       ) {
         return;
       }
-      this.completeFurnitureLoad();
+      this.handleFurnitureResourceFailure(roomId, new Error("模型加载超时，请重试"));
     }, FURNITURE_LOAD_TIMEOUT_MS) as unknown as number;
   },
 
@@ -1677,9 +1891,13 @@ Page({
       this.spaceSwitchLoadingRoomId = "";
     }
     const completedProgress = this.resetFurnitureProgress(100);
+    this.recordLoadingPhase("models", this.furnitureModelsStartedAt);
+    this.furnitureModelsStartedAt = 0;
+    if (!this.data.firstSpaceReady) this.recordLoadingPhase("preview_first_frame", this.previewStartedAt);
     this.setData({
       active,
       firstSpaceReady: true,
+      stageBootstrapping: false,
       furnitureLoading: false,
       furnitureProgress: completedProgress,
       spaces,
@@ -1838,8 +2056,8 @@ Page({
     const roomId = this.data.activeRoomId;
     const cacheKey = this.roomFurnitureKey(roomId);
     if (e.detail.failed > 0 && cacheKey && !this.modelRefreshAttempted[cacheKey]) {
-      // 签名 URL 过期或短暂下载失败时刷新一次 artifact。第二次仍失败则保留已成功
-      // 模型并正常揭开场景，避免无上限重试。
+      // 签名 URL 过期或短暂下载失败时刷新一次 artifact。第二次仍失败则展示结构
+      // 和明确重试入口，避免把缺失家具当作加载成功。
       this.modelRefreshAttempted[cacheKey] = true;
       this.previewModelsPending = false;
       this.furnitureLoadedRoomId = "";
@@ -1848,6 +2066,10 @@ Page({
       this.resetFurnitureProgress(this.data.furnitureProgress);
       this.startFurnitureArtifactProgress(roomId);
       void this.loadPreviewFurniture(roomId, { forceRefresh: true });
+      return;
+    }
+    if (e.detail.failed > 0) {
+      this.handleFurnitureResourceFailure(roomId, new Error(`${e.detail.failed} 件家具模型加载失败，请重试`));
       return;
     }
     this.calibrateVisibleRoomCamera();
@@ -2064,6 +2286,10 @@ Page({
       || this.thumbnailGeneration !== generation
       || this.data.activeRoomId !== roomId
       || this.data.restoringRenderStates
+      || this.data.layoutFreshnessChecking
+      || this.data.furnitureLoading
+      || this.previewModelsPending
+      || Boolean(this.data.furnitureErrorText)
       || this.data.cameraGestureActive
       || this.data.cameraMoving
       || this.cameraThumbnailTimer !== null
@@ -3141,10 +3367,10 @@ Page({
       cameraInteractionEnabled: Boolean(showViewer && !this.data.loading
         && !this.data.furnitureLoading && !this.previewModelsPending
         && !this.data.thumbnailFreezeUrl && !this.data.furnitureErrorText
-        && !this.data.stageBootstrapping && !this.data.restoringRenderStates
-        && !this.data.layoutFreshnessChecking && !this.data.layoutFreshnessErrorText
+        && !this.data.stageBootstrapping
         && !this.data.renderSubmitting && !this.renderOperationActive),
       showImage,
+      ...((showImage || isRendering) ? { stageBootstrapping: false } : {}),
       showEmptyStage,
       canShowResult,
       viewerEyeHeightMm: selectedCamera
@@ -3167,6 +3393,7 @@ Page({
         || !hasSafeCamera
         || this.data.threeDViewMode === "roomOverview"
         || Boolean(renderingSpace)
+        || this.data.activeSummaryJobIds.length > 0
         || quotaBlocksNewJob
         || quotaUnavailableBlocksNewJob,
       renderButtonText:
@@ -3196,6 +3423,8 @@ Page({
           ? "渲染中…"
           : renderingSpace
           ? `「${renderingSpace.label}」渲染中…`
+          : this.data.activeSummaryJobIds.length > 0
+          ? "请等已有渲染任务完成"
           : quotaUnavailableBlocksNewJob
           ? this.data.quotaLoading
             ? "正在读取渲染额度…"
@@ -3212,6 +3441,7 @@ Page({
               : "渲染当前视角"
             : "渲染当前视角",
     });
+    this.scheduleFurniturePrefetch();
   },
 
   stopPolling(roomId: string): void {

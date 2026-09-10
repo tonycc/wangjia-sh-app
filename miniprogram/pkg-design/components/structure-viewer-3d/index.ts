@@ -294,6 +294,13 @@ Component({
       }
     },
     active(next: boolean) {
+      if (!next) {
+        const state = getState(this);
+        state.snapshotGeneration += 1;
+        state.gesture?.handleTouchEnd();
+        state.gestureSceneIdentity = "";
+        return;
+      }
       if (next) {
         if (this.properties.showFurnitureLoading) {
           getState(this).furnitureRevealForPaint = false;
@@ -817,6 +824,7 @@ Component({
     },
 
     rebuildStructureModel() {
+      if (!this.properties.active) return;
       const state = getState(this);
       const runtime = state.runtime;
 
@@ -920,11 +928,16 @@ Component({
       }
       const pending = mapped.map(({ def, item }) =>
         runtime.furnitureCache
-          .loadClone(def.url, def.cacheKey)
+          .loadClone(def.url, def.cacheKey, () => Boolean(this.properties.active)
+            && getState(this).furnitureGen === gen)
           .then((model) => {
             const state = getState(this);
             if (!state.runtime || state.furnitureGen !== gen) {
               return; // 房间已切,丢弃这次加载
+            }
+            if (!this.properties.active) {
+              state.modelDirty = true;
+              return;
             }
             if (!hasRenderableFurnitureMesh(state.runtime.three, model)) {
               throw new Error("模型没有可渲染网格");
@@ -940,6 +953,10 @@ Component({
           })
           .catch((error: unknown) => {
             if (getState(this).furnitureGen !== gen) {
+              return;
+            }
+            if (!this.properties.active) {
+              getState(this).modelDirty = true;
               return;
             }
             failed += 1;
@@ -1107,6 +1124,7 @@ Component({
     },
 
     renderFrame(overrideCamera?: UserCamera) {
+      if (!this.properties.active) return;
       const state = getState(this);
       const runtime = state.runtime;
 

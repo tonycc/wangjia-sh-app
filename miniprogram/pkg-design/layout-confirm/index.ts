@@ -67,6 +67,11 @@ import {
   selectPreviewArtifactRoomIds,
 } from "../lib/gltf/preview-artifact-furniture";
 import {
+  getLayoutPreviewSources,
+  layoutPreviewSourceScope,
+  rememberLayoutPreviewSources,
+} from "../lib/gltf/preview-source-cache";
+import {
   clearRenderSpaceHandoff,
   stageRenderSpaceHandoff,
 } from "../lib/render-space/handoff";
@@ -475,6 +480,7 @@ function toLayoutPreview(
 
 Page({
   data: {
+    pageVisible: true,
     creating: false,
     createJobIdempotencyKey: "",
     errorMessage: "",
@@ -547,6 +553,7 @@ Page({
   furnitureDragRenderQueued: false,
   navigationPending: false,
   pageAlive: false,
+  threePreviewResumeNeeded: false,
 
   onLoad() {
     this.pageAlive = true;
@@ -590,9 +597,23 @@ Page({
     this.threePreviewSourcesBySlot.clear();
   },
 
+  onHide() {
+    // navigateTo 后仍保留保存 worker，只暂停预览；不能用 pageAlive=false 丢掉布局保存。
+    this.setData({ pageVisible: false });
+    this.threePreviewResumeNeeded = Boolean(this.layoutData);
+    this.previewArtifactGeneration += 1;
+    this.threePreviewArtifactsPending = false;
+    this.threeFurnitureExpectedLoadKey = 0;
+    this.resetThreeFurnitureProgress(this.data.threeFurnitureProgress);
+    this.threePreviewSourceScope = "";
+    this.threePreviewSourcesByReuseKey.clear();
+    this.threePreviewSourcesBySlot.clear();
+  },
+
   onShow() {
     this.pageAlive = true;
     this.navigationPending = false;
+    this.setData({ pageVisible: true });
     // navigateTo 成功后本页仍在页面栈中；仅在重新显示时允许下一次跳转。
     if (this.data.navigating || this.data.creating) {
       this.setData({ creating: false, navigating: false });
@@ -610,6 +631,19 @@ Page({
         style,
       });
       this.setData({ previewStructure: this.buildStructureView() });
+    }
+    if (this.threePreviewResumeNeeded && this.layoutData) {
+      this.threePreviewResumeNeeded = false;
+      // 返回时继续展示本地未保存摆位，不以服务端旧坐标覆盖草稿。
+      const draft = this.layoutDirty ? {
+        ...this.layoutData,
+        rooms: this.layoutData.rooms.map((room) => ({
+          ...room,
+          items: this.editRoomsState.find((edit) => edit.roomId === room.room_id)
+            ?.items.map(toOverrideItem) ?? room.items,
+        })),
+      } : undefined;
+      void this.loadThreePreviewFurniture(this.data.focusRoomId, draft);
     }
   },
 
@@ -726,7 +760,7 @@ Page({
     }
     const tick = () => {
       this.threeFurnitureProgressTimer = null;
-      if (!this.pageAlive) {
+      if (!this.pageAlive || !this.data.pageVisible) {
         return;
       }
       const next = nextLayoutFurnitureDisplayProgress(
@@ -782,6 +816,10 @@ Page({
 
   /** 鸟瞰 3D：artifact 保留为 3D 真源，相同资产版本/家具语义只请求一个代表房间。 */
   async loadThreePreviewFurniture(focusRoomId: string, draftLayout?: StructureLayout): Promise<void> {
+    if (!this.pageAlive || !this.data.pageVisible) {
+      this.threePreviewResumeNeeded = true;
+      return;
+    }
     const snapshotId = this.data.structureSnapshotId;
     const layout = draftLayout ?? this.layoutData;
     if (!snapshotId || !layout) {
@@ -795,30 +833,11 @@ Page({
     );
     const roomIds = rooms.map((room) => room.room_id);
     const baseFurniture = toThreeFurnitureItems(layout, focusRoomId || undefined);
-    const bindingScope = (layout.asset_bindings ?? [])
-      .map((binding) => [
-        binding.slot_id,
-        binding.status,
-        binding.design_asset_id ?? "",
-        binding.derivation_job_id ?? "",
-        binding.content_version ?? "",
-        binding.preview_lod2?.content_hash ?? "",
-      ])
-      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
-    const furnitureScope = layout.rooms
-      .flatMap((room) => room.items.map((item) => [item.slot_id, item.name]))
-      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
-    const sourceScope = JSON.stringify([
-      snapshotId,
-      layout.structure_hash,
-      layout.layout_revision,
-      bindingScope,
-      furnitureScope,
-    ]);
+    const sourceScope = layoutPreviewSourceScope(snapshotId, layout);
     if (sourceScope !== this.threePreviewSourceScope) {
       this.threePreviewSourceScope = sourceScope;
       this.threePreviewSourcesByReuseKey.clear();
-      this.threePreviewSourcesBySlot.clear();
+      this.threePreviewSourcesBySlot = getLayoutPreviewSources(snapshotId, layout);
     }
 
     const hasBindingIndex = Array.isArray(layout.asset_bindings)
@@ -874,6 +893,7 @@ Page({
     const initialRoomIds = selectPreviewArtifactRoomIds(candidates);
 
     if (initialRoomIds.length === 0) {
+      rememberLayoutPreviewSources(snapshotId, layout, lodSources);
       this.commitThreePreviewFurniture(baseFurniture, lodSources);
       return;
     }
@@ -916,6 +936,7 @@ Page({
       )) {
         this.threePreviewSourcesByReuseKey.set(reuseKey, source);
       }
+      rememberLayoutPreviewSources(snapshotId, layout, lodSources);
     };
 
     const fetchArtifacts = async (
@@ -929,7 +950,7 @@ Page({
           return;
         }
         try {
-          const artifact = await postRoomPreviewArtifact(snapshotId, roomId);
+          const artifact = await postRoomPreviewArtifact(snapshotId, roomId, layout.dependency_hash);
           if (this.previewArtifactGeneration !== generation) {
             return;
           }
@@ -1007,6 +1028,7 @@ Page({
     // artifact 请求只更新进度，不把部分 LOD 提前注入 WebGL。否则某个房间先返回时，
     // 组件会把这一小批当作完整模型批次揭开，原生 Canvas 又会压住进度卡片。
     // 本轮代表/回退请求完成后统一生成唯一最终批次，加载计数与可见内容保持同一口径。
+    rememberLayoutPreviewSources(snapshotId, layout, lodSources);
     this.commitThreePreviewFurniture(baseFurniture, lodSources);
   },
 

@@ -70,7 +70,7 @@ describe("render-space camera persistence", () => {
     } as StructureLayoutResult;
 
     expect(cameraStorageScope("plan-1", layout)).toBe(
-      "plan-1:snapshot-1:hash-1:3",
+      "plan-1:snapshot-1:hash-1:3:",
     );
     expect(
       cameraStorageScope("plan-1", {
@@ -78,6 +78,8 @@ describe("render-space camera persistence", () => {
         layout_revision: 4,
       }),
     ).not.toBe(cameraStorageScope("plan-1", layout));
+    expect(cameraStorageScope("plan-1", { ...layout, dependency_hash: "new-assets" }))
+      .not.toBe(cameraStorageScope("plan-1", layout));
   });
 
   it("默认构图升级后使用新的缓存命名空间", () => {

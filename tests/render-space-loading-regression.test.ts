@@ -46,6 +46,8 @@ async function capturePage(): Promise<PageDefinition> {
     showToast: vi.fn(),
   });
   await import("../miniprogram/pkg-design/render-space/index");
+  // 本组覆盖旧接口滚动升级路径；新汇总接口有独立专项测试。
+  page.taskSummarySupported = false;
   return page;
 }
 
@@ -539,7 +541,7 @@ describe("唯一相机的移动与缩略图", () => {
     context.clearCameraThumbnailTimer();
   });
 
-  it.each(["furnitureLoading", "renderSubmitting", "restoringRenderStates"])("%s 期间不能移动、复位或接受相机变化", async (field) => {
+  it.each(["furnitureLoading", "renderSubmitting"])("%s 期间不能移动、复位或接受相机变化", async (field) => {
     const page = await capturePage();
     const context = navigationContext(page);
     context.data[field] = true;

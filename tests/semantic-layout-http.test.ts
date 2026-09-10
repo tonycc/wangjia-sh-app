@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { env } from "../miniprogram/config/env";
 import { saveSession, type AuthSession } from "../miniprogram/services/session";
-import { getStructureLayout, saveLayoutOverride, prepareRenderBindings, createRenderJob, getApiErrorCode, type StructureLayout } from "../miniprogram/services/api";
+import { getStructureLayout, getStructureLayoutVersion, getRenderSpaceTaskSummary, postRoomPreviewArtifact, saveLayoutOverride, prepareRenderBindings, createRenderJob, getApiErrorCode, type StructureLayout } from "../miniprogram/services/api";
 import { toEditable, toOverrideItem } from "../miniprogram/pkg-design/lib/floorplan/furniture-edit";
 import { toThreeFurnitureItems } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
 import { createRenderJobWithPreparedBindings, RenderLayoutReconfirmationRequired } from "../miniprogram/pkg-design/lib/render-space/prepare-create";
@@ -13,7 +13,7 @@ const endpoint = (globalThis as typeof globalThis & {
 const originalUrl = env.apiBaseUrl;
 afterEach(() => { env.apiBaseUrl = originalUrl; vi.unstubAllGlobals(); });
 
-it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认建单和历史冻结", async () => {
+it.skipIf(!endpoint)("真实 HTTP：预览缓存、版本复核、编辑保存、任务汇总和确认建单", async () => {
   const origin = new URL(endpoint!);
   expect(origin.protocol).toBe("http:");
   expect(origin.hostname).toBe("127.0.0.1");
@@ -46,7 +46,33 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
     snapshot: string; room: string; scenario: string; session: AuthSession;
   };
   saveSession(fixture.session);
+  // 直接从冷缓存进入设计效果页也必须可用，不能依赖先访问过完整布局。
+  const coldVersion = await getStructureLayoutVersion(fixture.snapshot);
+  const coldPreview = await postRoomPreviewArtifact(fixture.snapshot, fixture.room, coldVersion.dependency_hash);
+  expect(coldPreview.dependency_hash).toBe(coldVersion.dependency_hash);
   let layout = await getStructureLayout(fixture.snapshot);
+  const work = () => fetch(`${origin.origin}/__acceptance/preview-work`).then(r => r.json()) as Promise<{ solve: number; compile: number }>;
+  const verifyPreviewCache = async () => {
+    const before = await work();
+    const version = await getStructureLayoutVersion(fixture.snapshot);
+    expect(version.dependency_hash).toBe(layout.dependency_hash);
+    expect(version.layout_revision).toBe(layout.layout_revision);
+    expect(await work()).toEqual(before);
+    const first = await postRoomPreviewArtifact(fixture.snapshot, fixture.room, version.dependency_hash);
+    expect(first.dependency_hash).toBe(version.dependency_hash);
+    expect(first.manifest.target_room_id).toBe(fixture.room);
+    const compiled = await work();
+    expect(compiled.solve).toBe(before.solve);
+    const second = await postRoomPreviewArtifact(fixture.snapshot, fixture.room, version.dependency_hash);
+    expect(second.artifact_id).toBe(first.artifact_id);
+    expect(second.reused).toBe(true);
+    expect(await work()).toEqual(compiled);
+  };
+  await verifyPreviewCache();
+  const initialDependency = layout.dependency_hash;
+  const emptySummary = await getRenderSpaceTaskSummary(fixture.snapshot, "style-modern-minimal");
+  expect(emptySummary.jobs).toEqual([]);
+  expect(emptySummary.active_job_ids).toEqual([]);
   const bodyFor = (value: StructureLayout) => ({
     expected_revision: value.layout_revision,
     expected_structure_hash: value.structure_hash,
@@ -76,7 +102,12 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
   expect(concurrent.filter(r => r.status === "fulfilled")).toHaveLength(1);
   const rejected = concurrent.find(r => r.status === "rejected") as PromiseRejectedResult;
   expect(rejected.reason).toMatchObject({ statusCode: 409 });
+  const savedWork = await work();
   layout = await getStructureLayout(fixture.snapshot);
+  expect(await work()).toEqual(savedWork);
+  expect(layout.dependency_hash).not.toBe(initialDependency);
+  await expect(postRoomPreviewArtifact(fixture.snapshot, fixture.room, initialDependency!)).rejects.toMatchObject({ statusCode: 409 });
+  await verifyPreviewCache();
   const input = {
     snapshotId: fixture.snapshot, styleTemplateId: "style-modern-minimal", structureRoomIds: [fixture.room],
     createBody: {
@@ -109,6 +140,10 @@ it.skipIf(!endpoint)("真实 HTTP：编辑保存、过期/并发拒绝、确认�
     nextIdempotencyKey: () => "http-confirmed",
   });
   expect(job.id).toBeTruthy();
+  const summary = await getRenderSpaceTaskSummary(fixture.snapshot, "style-modern-minimal");
+  expect(summary.jobs?.map(item => item.id)).toEqual([job.id]);
+  expect(summary.active_job_ids).toEqual([job.id]);
+  expect(summary.jobs?.[0]?.scenes?.[0]?.structure_room_id).toBe(fixture.room);
   const before = await frozen();
   expect(before.specs).toHaveLength(1);
   expect(before.queued).toBe(1);

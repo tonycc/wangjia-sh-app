@@ -39,6 +39,8 @@ export type StyleTemplate = components["schemas"]["PublicStyleTemplate"];
 export type RenderJob = components["schemas"]["RenderJob"];
 export type RenderJobListItem = components["schemas"]["RenderJobListItem"];
 export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
+export type RenderSpaceTaskSummary = components["schemas"]["RenderSpaceTaskSummary"];
+export type StructureLayoutVersion = components["schemas"]["StructureLayoutVersion"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
 export type PrepareRenderRequest = components["schemas"]["PrepareRenderRequest"];
 export type PrepareRenderResponse = components["schemas"]["PrepareRenderResponse"];
@@ -120,10 +122,8 @@ interface ApiRequestOptions {
 // 服务端会在 105 秒主动终止整户型求解；客户端多留 10 秒接收结构化错误，
 // 但必须早于生产代理之外的长时间悬挂。
 const LAYOUT_SOLVER_REQUEST_TIMEOUT_MS = 115_000;
-// preview-artifact 冷启需执行多轮模型感知 CP-SAT、SceneSpec 编译和对象存储。
-// 客户端不对超时请求自动重试，避免旧请求仍在服务端运行时重复启动昂贵编译；
-// 这里与整户型求解同样在代理 120 秒上限前留出响应传输余量。
-const PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS = 115_000;
+// 与页面资源准备预算一致；超时不自动重试。服务端以输入版本合并仍在执行的编译。
+const PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS = 20_000;
 
 interface CreateRenderJobOptions {
   idempotencyKey?: string;
@@ -648,6 +648,15 @@ export async function getStructureLayout(snapshotId: string): Promise<StructureL
   });
 }
 
+/** 只读取布局依赖版本，不运行布局求解器。 */
+export function getStructureLayoutVersion(snapshotId: string): Promise<StructureLayoutVersion> {
+  return request<StructureLayoutVersion>({
+    auth: true,
+    method: "GET",
+    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout-version`,
+  });
+}
+
 export async function saveLayoutOverride(
   snapshotId: string,
   body: SaveLayoutOverrideRequest,
@@ -717,8 +726,12 @@ export type PreviewManifestV1 = components["schemas"]["PreviewManifestV1"];
 export function postRoomPreviewArtifact(
   structureSnapshotId: string,
   roomId: string,
+  expectedDependencyHash?: string | null,
 ): Promise<CompiledPreviewArtifactResponse> {
-  const body: RoomPreviewArtifactRequest = { room_id: roomId };
+  const body: RoomPreviewArtifactRequest = {
+    room_id: roomId,
+    ...(expectedDependencyHash ? { expected_dependency_hash: expectedDependencyHash } : {}),
+  };
   return request<CompiledPreviewArtifactResponse>({
     auth: true,
     body,
@@ -770,6 +783,19 @@ export function listUserRenderJobs(
     method: "GET",
     path: "/api/v1/users/me/render-jobs",
     query: status ? { status } : undefined,
+  });
+}
+
+/** 一次恢复当前布局各空间最新任务，并核实被旧记录遮住的进行中任务。 */
+export function getRenderSpaceTaskSummary(
+  snapshotId: string,
+  styleId: string,
+): Promise<RenderSpaceTaskSummary> {
+  return request<RenderSpaceTaskSummary>({
+    auth: true,
+    method: "GET",
+    path: "/api/v1/users/me/render-jobs/space-summary",
+    query: { structure_snapshot_id: snapshotId, style_template_id: styleId },
   });
 }
 

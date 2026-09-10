@@ -2,6 +2,7 @@
 // 模型加载链已完成真机验证。按 URL 缓存模型模板,每次摆位取 clone。
 import type { ThreeNamespace, ThreeObject, ThreeTexture } from "threejs-miniprogram";
 import { parseGlb } from "./mini-gltf";
+import { sharedModelByteCache } from "./model-byte-cache";
 
 let texSeq = 0;
 
@@ -87,55 +88,12 @@ export function makeWxLoadTexture(three: ThreeNamespace) {
     });
 }
 
-// COS(或任意 URL)→ ArrayBuffer。
-// 首选 wx.request(responseType=arraybuffer):不经文件系统,开发者工具与真机都可用;
-// 失败(如 request 域名未加白名单)回退 downloadFile 读临时文件——该路径已完成真机验证,
-// 但开发者工具的临时文件是 http://tmp/ URL,FileSystemManager 读不了,所以只作兜底。
-function downloadArrayBuffer(url: string): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      url,
-      responseType: "arraybuffer",
-      success: (res) => {
-        if (res.statusCode === 200 && res.data) {
-          resolve(res.data as ArrayBuffer);
-          return;
-        }
-        void viaDownloadFile(url).then(resolve, reject);
-      },
-      fail: () => {
-        void viaDownloadFile(url).then(resolve, reject);
-      },
-    });
-  });
-}
-
-// 兜底:downloadFile 下到临时文件再读(适合二进制大文件;真机返回 wxfile:// 可读,
-// 开发者工具返回 http://tmp/ 读不了——那时上层应已被 wx.request 路径命中)
-function viaDownloadFile(url: string): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    wx.downloadFile({
-      url,
-      success: (res) => {
-        if (res.statusCode !== 200) {
-          reject(new Error(`下载模型 HTTP ${res.statusCode}`));
-          return;
-        }
-        wx.getFileSystemManager().readFile({
-          filePath: res.tempFilePath,
-          success: (r) => resolve(r.data as ArrayBuffer),
-          fail: (error) => reject(new Error(`读取下载文件失败 ${error.errMsg}`)),
-        });
-      },
-      fail: (error) => reject(new Error(`下载模型失败 ${error.errMsg}`)),
-    });
-  });
-}
-
 // 模型模板缓存(按 URL):同一模型只下载+解析一次,每次摆位取 clone(几何/材质共享)。
 export class FurnitureModelCache {
   private readonly templates = new Map<string, Promise<ThreeObject>>();
+  private readonly continueByKey = new Map<string, () => boolean>();
   private readonly three: ThreeNamespace;
+  private generation = 0;
 
   constructor(three: ThreeNamespace) {
     this.three = three;
@@ -143,22 +101,45 @@ export class FurnitureModelCache {
 
   // 取模型模板的克隆(可安全放进场景做变换,不影响缓存模板)。
   // cacheKey 优先用 content_hash：签名 URL 会过期，内容不变时应复用已下载字节。
-  loadClone(url: string, cacheKey?: string): Promise<ThreeObject> {
+  loadClone(url: string, cacheKey?: string, shouldContinue?: () => boolean): Promise<ThreeObject> {
+    if (shouldContinue && !shouldContinue()) return Promise.reject(new Error("家具模型加载已取消"));
     const key = cacheKey || url;
+    // 同一 Viewer 重建场景会复用在途字节，以最新批次判断是否还需要解析。
+    this.continueByKey.set(key, shouldContinue ?? (() => true));
     let template = this.templates.get(key);
     if (!template) {
-      template = downloadArrayBuffer(url).then((buffer) =>
-        parseGlb(this.three, buffer, makeWxLoadTexture(this.three)),
-      );
+      const generation = this.generation;
+      template = sharedModelByteCache.load(url, cacheKey).then((buffer) => {
+        if (generation !== this.generation || !this.continueByKey.get(key)?.()) {
+          throw new Error("家具模型加载已取消");
+        }
+        return Promise.resolve().then(() => parseGlb(
+          this.three, buffer, makeWxLoadTexture(this.three),
+        )).catch((error: unknown) => {
+          sharedModelByteCache.forget(url, cacheKey, buffer);
+          throw error;
+        });
+      });
       this.templates.set(key, template);
       // 加载失败不留缓存:一次网络抖动不应让该模型在组件生命周期内永久不可用
-      template.catch(() => this.templates.delete(key));
+      const currentTemplate = template;
+      template.catch(() => {
+        if (this.templates.get(key) === currentTemplate) {
+          this.templates.delete(key);
+          this.continueByKey.delete(key);
+        }
+      });
     }
-    return template.then((group) => group.clone());
+    return template.then((group) => {
+      if (shouldContinue && !shouldContinue()) throw new Error("家具模型加载已取消");
+      return group.clone();
+    });
   }
 
   clear(): void {
     // 模板的 GL 资源随渲染器 dispose / 页面销毁释放;这里仅清引用,允许 GC
+    this.generation += 1;
     this.templates.clear();
+    this.continueByKey.clear();
   }
 }

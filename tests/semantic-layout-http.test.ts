@@ -172,16 +172,23 @@ it.skipIf(!endpoint)("真实 HTTP：预览缓存、版本复核、编辑保存�
     expect(saved.asset_id).toBe(layout.asset_bindings?.find(b => b.slot_id === item.slot_id)?.design_asset_id);
   }
   if (fixture.scenario === "dining") {
-    const table = items.find(i => i.required_category === "dining_table")!;
-    const chairs = items.filter(i => i.required_category === "dining_chair");
-    expect(chairs.length).toBeGreaterThan(0);
-    expect(table.group_id).toBeTruthy();
-    for (const chair of chairs) {
-      expect(chair.group_id).toBe(table.group_id);
-      expect(chair.parent_slot_id).toBe(table.slot_id);
-    }
-    expect(chairs.some(i => i.seat_index === 0)).toBe(true);
-    expect(items.some(i => i.required_category === "dining_set")).toBe(false);
+    // 整套餐桌椅作为一个家具位贯穿布局、保存与冻结，不自动补齐独立桌椅。
+    const diningCategories = new Set(["dining_set", "dining_table", "dining_chair"]);
+    const initialDining = initial.rooms[0].items.filter(i => diningCategories.has(i.required_category ?? ""));
+    expect(initialDining).toHaveLength(1);
+    expect(initialDining[0].required_category).toBe("dining_set");
+    const diningItems = items.filter(i => diningCategories.has(i.required_category ?? ""));
+    expect(diningItems).toHaveLength(1);
+    const diningSet = diningItems[0];
+    expect(diningSet).toMatchObject({ slot_id: initialDining[0].slot_id, required_category: "dining_set" });
+    const binding = layout.asset_bindings?.find(b => b.slot_id === diningSet.slot_id);
+    expect(binding?.status).toBe("resolved");
+    expect(binding?.design_asset_id).toBeTruthy();
+    expect(instances.filter(i => diningCategories.has(String(i.required_category)))).toEqual([
+      expect.objectContaining({
+        slot_id: diningSet.slot_id, required_category: "dining_set", asset_id: binding!.design_asset_id,
+      }),
+    ]);
   }
   if (fixture.scenario === "wall" || fixture.scenario === "kitchen_wall_cabinet") {
     const lamp = items.find(i => i.required_category === (fixture.scenario === "wall" ? "wall_lamp" : fixture.scenario))!;

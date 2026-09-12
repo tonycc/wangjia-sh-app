@@ -4,10 +4,13 @@ import {
   cameraAtRelativePitch,
   foregroundWallCoverage,
   moveUserCamera,
+  pointToPolygonBoundaryDistance,
   subjectVisibilityRatio,
   furnitureRenderWeight,
   cameraAtRelativeYaw,
   cameraViewportRect,
+  cameraStageProjection,
+  flipRenderPixelsVertically,
   DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
   footprintFitsHorizontalFov,
   furnitureViewportProjection,
@@ -30,6 +33,46 @@ const room = [
   { x: 5000, y: 4000 },
   { x: 0, y: 4000 },
 ];
+
+describe("铺满舞台的出图投影", () => {
+  it.each([[375, 540], [658, 765], [1024, 420], [320, 260], [720, 960]])(
+    "%s×%s 舞台的中心范围与独立 3:4 出图逐点对齐",
+    (width, height) => {
+      const canonical = cameraStageProjection(62, 720, 960);
+      const stage = cameraStageProjection(62, width, height);
+      expect(stage.aspect).toBe(width / height);
+      expect(stage.frame.width / stage.frame.height).toBeCloseTo(0.75, 12);
+      const tangent = Math.tan(stage.verticalFovDeg * Math.PI / 360);
+      const canonicalTangent = Math.tan(canonical.verticalFovDeg * Math.PI / 360);
+      for (const [x, y, depth] of [[-0.4, 0.8, 2], [1.5, -0.6, 3], [0, 0, 1]]) {
+        const screenX = width / 2 * (1 + x / depth / (tangent * stage.aspect));
+        const screenY = height / 2 * (1 - y / depth / tangent);
+        const frameX = stage.frame.x + stage.frame.width / 2
+          * (1 + x / depth / (canonicalTangent * canonical.aspect));
+        const frameY = stage.frame.y + stage.frame.height / 2
+          * (1 - y / depth / canonicalTangent);
+        expect(screenX).toBeCloseTo(frameX, 10);
+        expect(screenY).toBeCloseTo(frameY, 10);
+      }
+    },
+  );
+
+  it("尚未测得有效尺寸时仍产生有限投影", () => {
+    const result = cameraStageProjection(Number.NaN, Number.NaN, 0);
+    expect(Number.isFinite(result.verticalFovDeg)).toBe(true);
+    expect(result.aspect).toBe(1);
+  });
+
+  it("导出读回仅翻转上下行，保持每行左右像素及源缓冲不变", () => {
+    const pixels = new Uint8Array(Array.from({ length: 24 }, (_, index) => index));
+    const flipped = flipRenderPixelsVertically(pixels, 2, 3);
+    expect(Array.from(flipped)).toEqual([
+      ...Array.from(pixels.slice(16, 24)), ...Array.from(pixels.slice(8, 16)), ...Array.from(pixels.slice(0, 8)),
+    ]);
+    expect(pixels[0]).toBe(0);
+    expect(() => flipRenderPixelsVertically(pixels, 3, 3)).toThrow("尺寸不匹配");
+  });
+});
 
 describe("用户相机安全校验", () => {
   it("粗网格无站位时沿边界补充合法默认相机，且结果确定", () => {
@@ -488,12 +531,86 @@ describe("单视角取景与安全移动", () => {
     expect(isUserCameraSafe(moved.camera, room, [], [obstacle])).toBe(true);
   });
 
+  it("摇杆斜向移动只改变位置，相机转向后局部方向随之旋转", () => {
+    const diagonal = moveUserCamera(camera, { forward: 1, right: 1 }, 200, room);
+    expect(Math.hypot(diagonal.camera.eyeXMm - camera.eyeXMm, diagonal.camera.eyeYMm - camera.eyeYMm)).toBeCloseTo(200);
+    expect(diagonal.camera.eyeXMm).toBeCloseTo(2500 + 200 * Math.SQRT1_2);
+    expect(diagonal.camera.eyeYMm).toBeCloseTo(1000 + 200 * Math.SQRT1_2);
+    expect(userCameraPitchDeg(diagonal.camera)).toBeCloseTo(userCameraPitchDeg(camera));
+    const turned = { ...camera, targetXMm: 4000, targetYMm: 1000 };
+    const right = moveUserCamera(turned, { forward: 0, right: 1 }, 200, room);
+    expect(right.camera.eyeXMm).toBe(2500);
+    expect(right.camera.eyeYMm).toBe(800);
+    expect(moveUserCamera(camera, { forward: 0, right: 0 }, 200, room).camera).toBe(camera);
+  });
+
+  it("斜推也逐段检测薄墙，不能越过碰撞限制", () => {
+    const obstacle = wall(2900, 0, 10, 4000);
+    const moved = moveUserCamera(camera, { forward: 1, right: 1 }, 900, room, [], [obstacle]);
+    expect(moved.blocked).toBe(true);
+    expect(moved.camera.eyeXMm).toBeLessThanOrEqual(2720);
+    expect(isUserCameraSafe(moved.camera, room, [], [obstacle])).toBe(true);
+  });
+
   it("无墙模型时仍保持房间边界净距，并防止走入低家具", () => {
     const edge = { ...camera, eyeXMm: 190, targetXMm: 190 };
     expect(moveUserCamera(edge, "left", 200, room).movedMm).toBe(0);
     const stool = { xMm: 2900, yMm: 1000, widthMm: 200, depthMm: 200,
       areaMm2: 40000, heightMm: 300 };
     expect(moveUserCamera(camera, "right", 800, room, [stool]).camera.eyeXMm).toBeLessThanOrEqual(2620);
+  });
+
+  it.each([roomNavigationStartCamera, roomDefaultRenderCamera])("窄房间的默认机位能按摇杆小步逐步离开边界（%s）", (createCamera) => {
+    const narrowRoom = [{ x: 0, y: 0 }, { x: 1200, y: 0 },
+      { x: 1200, y: 2400 }, { x: 0, y: 2400 }];
+    let current = createCamera(narrowRoom, [], [])!;
+    expect(current).not.toBeNull();
+    expect(isUserCameraSafe(current, narrowRoom)).toBe(true);
+    const clearance = () => pointToPolygonBoundaryDistance(
+      { x: current.eyeXMm, y: current.eyeYMm }, narrowRoom,
+    );
+    expect(clearance()).toBeCloseTo(144);
+    for (let tick = 0; tick < 8; tick += 1) {
+      const previousClearance = clearance();
+      const moved = moveUserCamera(current, "forward", 29.7, narrowRoom);
+      expect(moved.movedMm).toBeCloseTo(29.7);
+      expect(moved.blocked).toBe(false);
+      current = moved.camera;
+      expect(clearance()).toBeGreaterThan(previousClearance);
+      expect(isUserCameraSafe(current, narrowRoom)).toBe(true);
+    }
+    expect(clearance()).toBeGreaterThan(180);
+  });
+
+  it("不足净距时只沿输入方向远离边界，不向墙推进或自行横移", () => {
+    const edge = { ...camera, eyeXMm: 100, targetXMm: 100 };
+    expect(isUserCameraSafe(edge, room)).toBe(true);
+    for (const direction of ["left", "forward", "backward"] as const) {
+      const moved = moveUserCamera(edge, direction, 29.7, room);
+      expect(moved.movedMm).toBe(0);
+      expect(moved.camera).toBe(edge);
+    }
+    const escaped = moveUserCamera(edge, "right", 29.7, room);
+    expect(escaped.camera.eyeXMm).toBeCloseTo(129.7);
+    expect(escaped.camera.eyeYMm).toBe(edge.eyeYMm);
+    const safe = { ...edge, eyeXMm: 200, targetXMm: 200 };
+    const towardWall = moveUserCamera(safe, "left", 30, room);
+    expect(towardWall.blocked).toBe(true);
+    expect(towardWall.camera.eyeXMm).toBeGreaterThanOrEqual(180);
+  });
+
+  it.each(["furniture", "wall"])("离开边界时仍保持 %s 的实体净距", (kind) => {
+    const edge = { ...camera, eyeXMm: 100, targetXMm: 100 };
+    const furniture = kind === "furniture" ? [{
+      xMm: 500, yMm: 1000, widthMm: 200, depthMm: 300, areaMm2: 60000, heightMm: 300,
+    }] : [];
+    const obstacles = kind === "wall" ? [wall(400, 850, 200, 300)] : [];
+    expect(isUserCameraSafe(edge, room, furniture, obstacles)).toBe(true);
+    const moved = moveUserCamera(edge, "right", 500, room, furniture, obstacles);
+    expect(moved.movedMm).toBeGreaterThan(0);
+    expect(moved.blocked).toBe(true);
+    expect(moved.camera.eyeXMm).toBeLessThanOrEqual(220);
+    expect(isUserCameraSafe(moved.camera, room, furniture, obstacles)).toBe(true);
   });
 
   it("前进接近远端时缩短注视距离，而不是把注视点推到房间外", () => {

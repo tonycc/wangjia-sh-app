@@ -1,9 +1,9 @@
-<view class="screen screen-with-tab layout-confirm-page {{viewMode === '3d' ? 'layout-confirm-page-immersive' : ''}}">
+<view class="screen screen-with-tab layout-confirm-page {{viewMode === '3d' ? 'layout-confirm-page-immersive' : ''}} {{creating ? 'layout-confirm-page-opening' : ''}}">
   <view wx:if="{{errorMessage}}" class="error-panel">
     <view class="error-text">{{errorMessage}}</view>
   </view>
 
-  <view wx:else class="layout-canvas {{viewMode === '3d' ? 'layout-canvas-immersive' : ''}}">
+  <view wx:else hidden="{{creating}}" class="layout-canvas {{viewMode === '3d' ? 'layout-canvas-immersive' : ''}}">
     <!-- 2D 布局图 / 鸟瞰 3D 切换(整屋娃娃屋);view chip 不用原生 button;左上角与户型确认页一致 -->
     <view
       wx:if="{{previewStructure && !loading && !previewError}}"
@@ -35,7 +35,7 @@
           decor-style="{{layoutDecorStyle}}"
           presentation="{{layoutPresentation === 'final' ? 'final' : 'draft'}}"
           gesture="pan"
-          editable="{{layoutPresentation === 'final' && !layoutReadOnly}}"
+          editable="{{layoutPresentation === 'final' && !layoutReadOnly && !creating}}"
           dimensions="{{previewStructure.dimensions}}"
           rooms="{{previewStructure.rooms}}"
           wall-segments="{{previewStructure.wallSegments}}"
@@ -49,9 +49,9 @@
       </view>
       <!-- 鸟瞰:整屋 3D 娃娃屋(木地板+真实家具模型),拖拽旋转 + 捏合缩放,浏览态;
            聚焦空间时只渲染该空间(与平面视角同口径) -->
-      <view class="three-stage-wrap" hidden="{{viewMode !== '3d'}}">
+      <view class="three-stage-wrap" hidden="{{viewMode !== '3d' || creating}}">
         <structure-viewer-3d
-          active="{{pageVisible && viewMode === '3d'}}"
+          active="{{pageVisible && viewMode === '3d' && !creating}}"
           camera-mode="overview"
           overview-left-bias-ratio="0.04"
           overview-preset="dollhouse"
@@ -152,11 +152,19 @@
         class="render-action {{creating || navigating || loading || previewLoading || layoutPresentation !== 'final' || rooms.length === 0 ? 'render-action-disabled' : ''}}"
         data-contract-action="createRenderJob"
         bindtap="handleCreateRenderJob"
+        role="button"
+        aria-label="{{renderEntryFailed ? '重试打开设计效果' : '打开设计效果'}}"
+        aria-disabled="{{creating || navigating || loading || previewLoading || layoutPresentation !== 'final' || rooms.length === 0}}"
       >
         <view class="render-icon"></view>
-        <view>{{creating ? "打开中" : "渲染"}}</view>
+        <view>{{renderEntryFailed ? "重试" : "渲染"}}</view>
       </view>
     </view>
   </view>
 
+  <!-- 原生画布已由 active/hidden 隐藏；这里仅显示过渡页，不以透明遮罩覆盖旧布局。 -->
+  <view wx:if="{{creating}}" class="render-opening" aria-live="polite" aria-busy="true">
+    <view class="layout-loading-spinner"></view>
+    <view class="layout-loading-text">正在打开设计效果</view>
   </view>
+</view>

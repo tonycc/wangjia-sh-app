@@ -7,41 +7,6 @@
   background: #c5bbad;
 }
 
-.camera-navigation {
-  flex-shrink: 0;
-  padding: 8rpx 24rpx 12rpx;
-  background: #eeece7;
-}
-
-.camera-navigation-caption {
-  min-height: 30rpx;
-  color: #74695c;
-  font-size: 21rpx;
-  line-height: 30rpx;
-}
-
-.camera-controls {
-  display: flex;
-  gap: 10rpx;
-  margin-top: 6rpx;
-}
-
-.camera-key {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  color: #534c40;
-  background: #fffdf9;
-  border-radius: 12rpx;
-  font-size: 23rpx;
-  line-height: 64rpx;
-}
-
-.camera-key::after { border: 0; }
-.camera-key[disabled] { color: #a69d93; background: #e3dfd8; }
-.camera-reset { flex: 1.5; color: #b85a3c; }
-
 .page-top {
   flex-shrink: 0;
   background: #d9d3c9;
@@ -49,7 +14,7 @@
 
 .page-nav {
   box-sizing: border-box;
-  height: 92rpx;
+  height: 84rpx;
   padding-left: 24rpx;
   display: flex;
   align-items: center;
@@ -248,9 +213,12 @@
 }
 
 .stage-toolbar {
-  flex-shrink: 0;
-  min-height: 58rpx;
-  padding: 8rpx 28rpx 12rpx;
+  position: absolute;
+  top: 16rpx;
+  right: 18rpx;
+  left: 18rpx;
+  z-index: 14;
+  min-height: 48rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -327,6 +295,9 @@
   width: 100%;
   height: 100%;
 }
+
+/* 将 WebGL 限制在独立底层，上方页面操作层采用与布局页工具栏相同的层级。 */
+.stage-viewer { z-index: 0; }
 
 .stage-freeze {
   /* 自动补截恢复当前房间期间盖住模型加载层，用户只看到连续的稳定画面。 */
@@ -507,8 +478,8 @@
   flex-shrink: 0;
   width: 100%;
   overflow: hidden;
-  padding: 16rpx 0 calc(14rpx + constant(safe-area-inset-bottom));
-  padding: 16rpx 0 calc(14rpx + env(safe-area-inset-bottom));
+  padding: 10rpx 0 calc(10rpx + constant(safe-area-inset-bottom));
+  padding: 10rpx 0 calc(10rpx + env(safe-area-inset-bottom));
   border-top: 1rpx solid #e6dfd2;
   background: #f3efe8;
 }
@@ -520,22 +491,22 @@
 
 .strip-track {
   display: inline-flex;
-  gap: 18rpx;
-  padding: 0 24rpx;
+  gap: 16rpx;
+  padding: 0 18rpx;
 }
 
 .strip-item {
-  width: 116rpx;
+  width: 96rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7rpx;
+  gap: 5rpx;
 }
 
 .strip-thumb {
   position: relative;
-  width: 116rpx;
-  height: 92rpx;
+  width: 96rpx;
+  height: 76rpx;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
@@ -619,10 +590,10 @@
 }
 
 .strip-label {
-  max-width: 116rpx;
+  max-width: 96rpx;
   overflow: hidden;
   color: #A39484;
-  font-size: 22rpx;
+  font-size: 21rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -652,23 +623,28 @@
 }
 
 .render-bar {
-  padding: 13rpx 24rpx 0;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 10rpx 18rpx 0;
 }
 
 .quota-summary {
-  margin-bottom: 11rpx;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4rpx;
   color: #4a4036;
-  font-size: 21rpx;
+  font-size: 20rpx;
   font-weight: 700;
 }
 
 .quota-rule {
   color: #9a9287;
-  font-size: 18rpx;
+  font-size: 17rpx;
+  line-height: 24rpx;
   font-weight: 400;
   text-align: left;
 }
@@ -678,8 +654,9 @@
 }
 
 .quota-retry {
-  width: 100%;
-  margin: 0 0 11rpx;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
   color: #C45A38;
@@ -695,7 +672,12 @@
 }
 
 .render-button {
-  height: 82rpx;
+  flex: none;
+  width: 280rpx;
+  max-width: 46%;
+  height: 74rpx;
+  box-sizing: border-box;
+  padding: 0 24rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -703,13 +685,50 @@
   color: #ffffff;
   background: #D06E44;
   box-shadow: 0 10rpx 22rpx -8rpx rgba(208, 110, 68, 0.5);
-  font-size: 29rpx;
+  font-size: 27rpx;
   font-weight: 800;
-  letter-spacing: 2rpx;
+  letter-spacing: 0;
+}
+
+.render-button-label {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 25rpx;
+  line-height: 32rpx;
+  text-align: center;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .render-button-disabled {
   color: #9a9287;
   background: #ded8cf;
   box-shadow: none;
+}
+
+/* 只让三个小尺寸画布占用触摸区域，不覆盖整幅预览。 */
+.camera-joystick {
+  position: absolute;
+  z-index: 16;
+  left: 24rpx;
+  bottom: 28rpx;
+  width: 192rpx;
+  height: 192rpx;
+}
+.camera-lens-trigger {
+  position: absolute;
+  z-index: 16;
+  right: 28rpx;
+  bottom: 40rpx;
+  width: 88rpx;
+  height: 88rpx;
+}
+.camera-lens-panel {
+  position: absolute;
+  z-index: 17;
+  right: 28rpx;
+  bottom: 148rpx;
+  width: 224rpx;
+  height: 346rpx;
 }

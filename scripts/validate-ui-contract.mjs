@@ -583,7 +583,7 @@ if (
   failures.push("户型布局页不得展示部分空间未生成布局的横幅提示");
 }
 if (!layoutConfirmPageMarkup.includes(
-  'editable="{{layoutPresentation === \'final\' && !layoutReadOnly}}"',
+  'editable="{{layoutPresentation === \'final\' && !layoutReadOnly && !creating}}"',
 )) {
   failures.push("部分布局下必须关闭 2D 家具编辑，避免调用要求整户成功的 PUT");
 }
@@ -642,7 +642,7 @@ if (layoutConfirmPageMarkup.includes('class="three-model-loading')) {
 for (const snippet of [
   '<cover-view',
   'wx:if="{{showFurnitureLoading}}"',
-  'hidden="{{showFurnitureLoading}}"',
+  'hidden="{{!active || showFurnitureLoading}}"',
   "structure-furniture-loading",
   "furnitureLoadingTitle",
   "家具模型未加载完成",
@@ -926,6 +926,18 @@ if (existsSync(join(root, layoutConfirmScriptPath))) {
   }
   if (!layoutConfirmMarkup.includes("creating || navigating || loading")) {
     failures.push("户型布局确认页跳转期间必须禁用渲染入口");
+  }
+  for (const snippet of [
+    'hidden="{{creating}}" class="layout-canvas',
+    'hidden="{{viewMode !== \'3d\' || creating}}"',
+    'active="{{pageVisible && viewMode === \'3d\' && !creating}}"',
+    'wx:if="{{creating}}" class="render-opening"',
+    '正在打开设计效果',
+    'renderEntryFailed ? "重试" : "渲染"',
+  ]) {
+    if (!layoutConfirmMarkup.includes(snippet)) {
+      failures.push(`布局页打开效果时须隐藏旧布局、显示过渡页并支持失败重试: ${snippet}`);
+    }
   }
 }
 const renderSpaceScriptPath = "miniprogram/pkg-design/render-space/index.ts";
@@ -1219,12 +1231,48 @@ if (existsSync(join(root, renderSpaceScriptPath))) {
       failures.push(`逐空间效果页缺少按空间计费闭环: ${snippet}`);
     }
   }
-  // 单空间保留唯一相机，方向控制用于移动该相机；不增加预设列表。
-  for (const required of ["handleCameraMoveStart", "stopCameraMove", "handleResetCamera"]) {
+  // 摇杆和镜头档位调整同一个 UserCamera，不另建机位列表。
+  for (const required of ["handleJoystickStart", "handleJoystickEnd", "handleLensPanelTap", "handleToggleLensPanel"]) {
     if (!renderSpaceScript.includes(required) || !renderSpaceMarkup.includes(required)) {
-      failures.push(`逐空间效果页缺少安全移动或复位入口: ${required}`);
+      failures.push(`逐空间效果页缺少摇杆或视角入口: ${required}`);
     }
   }
+  for (const required of ["stopCameraMove", "cameraMoveSession"]) {
+    if (!renderSpaceScript.includes(required)) failures.push(`摇杆缺少停止或触摸代次保护: ${required}`);
+  }
+  for (const required of ['id="camera-joystick"', 'bind:controltouchstart="handleJoystickStart"',
+    'bind:controltouchmove="handleJoystickMove"', 'bind:controltouchend="handleJoystickEnd"',
+    'bind:controltouchcancel="cancelJoystick"', 'bind:controltap="handleLensPanelTap"', 'camera-lens-panel']) {
+    if (!renderSpaceMarkup.includes(required)) failures.push(`页面操作层缺少摇杆或视角选择: ${required}`);
+  }
+  const controlSurfaceMarkup = readFileSync(join(root, "miniprogram/pkg-design/components/camera-control-surface/index.wxml"), "utf8");
+  if (!/<camera-control-surface\s+id="camera-joystick"/.test(renderSpaceMarkup)
+    || !renderSpaceMarkup.includes('kind="person"')
+    || !renderSpaceMarkup.includes('kind="lens"')
+    || !controlSurfaceMarkup.includes('type="2d"')
+    || !renderSpaceConfig.includes('"camera-control-surface"')) {
+    failures.push("摇杆、人像和选项必须由小尺寸透明 2D 画布覆盖 WebGL，不能退回被遮挡的普通视图");
+  }
+  for (const event of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+    if (!controlSurfaceMarkup.includes(`catch${event}=`)) failures.push(`相机控件须直接接收原生 Canvas 事件: ${event}`);
+  }
+  if (/\b(?:catch|bind)tap=/.test(controlSurfaceMarkup)) {
+    failures.push("Canvas 按钮须仅从触摸序列生成 controltap，避免平台不发 tap 或重复切换面板");
+  }
+  for (const selector of ["camera-joystick", "camera-lens-trigger", "camera-lens-panel"]) {
+    const style = renderSpaceStyles.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)}`))?.[1] || "";
+    if (!style.includes("position: absolute;") || !/z-index:\s*1[6-9];/.test(style) || !style.includes("bottom:")) {
+      failures.push(`相机控件须定位在预览内部并高于画布: ${selector}`);
+    }
+  }
+  if (renderSpaceMarkup.includes("stage-camera-controls") || renderSpaceStyles.includes("stage-camera-controls")) {
+    failures.push("相机操作不得保留挤占预览高度的独立操作区");
+  }
+  if (renderSpaceMarkup.includes("恢复默认") || renderSpaceMarkup.includes("handleNavigationReset")
+    || renderSpaceStyles.includes("camera-navigation-reset")) {
+    failures.push("逐空间效果页不得保留恢复默认按钮");
+  }
+  if (renderSpaceMarkup.includes('class="camera-key"')) failures.push("摇杆入口不得保留旧方向按钮栏");
   if (!renderSpaceMarkup.includes('interaction-enabled="{{cameraInteractionEnabled}}"')) {
     failures.push("场景加载与渲染提交期间须关闭相机手势");
   }
@@ -1323,7 +1371,7 @@ for (const snippet of [
   "handleViewportTouchEnd",
   "cameraAtRelativePitch",
   "cameraViewportRect",
-  "CAMERA_VIEWPORT_ASPECT_RATIO",
+  "cameraStageProjection",
   "horizontalFovForOpticalScale",
   "opticalScaleForHorizontalFov",
   "updateThreeRotation",
@@ -1340,6 +1388,10 @@ for (const snippet of [
   "}, this);",
   'canvas.toDataURL("image/jpeg", 0.9)',
   'writeFileSync(',
+  "new runtime.three.WebGLRenderTarget(THUMB_EXPORT_WIDTH, THUMB_EXPORT_HEIGHT)",
+  "readRenderTargetPixels",
+  "flipRenderPixelsVertically",
+  "this.getExportCanvas()",
 ]) {
   if (!structureViewer3dScript.includes(snippet)) {
     failures.push(`3D 结构组件缺少真机 Canvas 缩略图导出保障: ${snippet}`);
@@ -1348,6 +1400,18 @@ for (const snippet of [
 for (const snippet of ["rotationBaseX", "rotationBaseY", "deltaY"]) {
   if (!structureViewer3dScript.includes(snippet)) {
     failures.push(`3D 结构组件必须支持多角度旋转: ${snippet}`);
+  }
+}
+for (const snippet of [
+  'id="structure-export" type="2d"',
+  'class="camera-frame-corner',
+  'class="camera-frame-label"',
+  'class="structure-toolbar-actions"',
+  'catchtap="handleModeSelect"',
+  'catchtap="handleResultToggle"',
+]) {
+  if (!structureViewer3dMarkup.includes(snippet)) {
+    failures.push(`3D 结构组件缺少全幅预览的原生覆盖层或独立导出画布: ${snippet}`);
   }
 }
 for (const [viewerFile, viewerMarkup] of [

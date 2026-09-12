@@ -57,6 +57,7 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeTexture = {
+    anisotropy: number;
     dispose(): void;
     encoding: number;
     flipY: boolean;
@@ -79,11 +80,18 @@ declare module "threejs-miniprogram" {
 
   export type ThreeStandardMaterial = ThreeMaterial & {
     color: ThreeColor;
+    defines: Record<string, string | number>;
+    extensions: { derivatives?: boolean };
     map: ThreeTexture | null;
     metalness: number;
     metalnessMap: ThreeTexture | null;
     needsUpdate: boolean;
     normalMap: ThreeTexture | null;
+    onBeforeCompile: (shader: {
+      vertexShader: string;
+      fragmentShader: string;
+      uniforms: Record<string, { value: unknown }>;
+    }) => void;
     opacity: number;
     roughness: number;
     roughnessMap: ThreeTexture | null;
@@ -120,13 +128,22 @@ declare module "threejs-miniprogram" {
     zoom: number;
   };
 
+  export type ThreeRenderTarget = {
+    width: number;
+    height: number;
+    dispose(): void;
+  };
+
   export type ThreeRenderer = {
+    capabilities: { getMaxAnisotropy(): number };
     clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
     dispose(): void;
     outputEncoding: number;
     render(scene: ThreeObject, camera: ThreeCamera): void;
     setClearColor(color: number, alpha?: number): void;
     setPixelRatio(pixelRatio: number): void;
+    setRenderTarget(target: ThreeRenderTarget | null): void;
+    readRenderTargetPixels(target: ThreeRenderTarget, x: number, y: number, width: number, height: number, pixels: Uint8Array): void;
     setScissor(x: number, y: number, width: number, height: number): void;
     setScissorTest(enabled: boolean): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;
@@ -212,6 +229,7 @@ declare module "threejs-miniprogram" {
     sRGBEncoding: number;
     TextureLoader: new () => ThreeTextureLoader;
     Vector3: new () => ThreeVector;
+    WebGLRenderTarget: new (width: number, height: number) => ThreeRenderTarget;
     WebGLRenderer: new (options: {
       alpha?: boolean;
       antialias?: boolean;

@@ -39,6 +39,7 @@ import {
 import type { OverviewCamera, UserCamera } from "../lib/floorplan/camera-navigation";
 import {
   DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
+  DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
   DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
   foregroundWallCoverage,
   foregroundOcclusionCoverage,
@@ -46,10 +47,11 @@ import {
   roomDefaultRenderCamera,
   subjectVisibilityRatio,
   moveUserCamera,
-  type CameraMoveDirection,
+  type CameraMoveVector,
   userCameraEyeHeightMm,
   userCameraTargetHeightMm,
 } from "../lib/floorplan/camera-navigation";
+import { CAMERA_LENS_PRESETS, cameraJoystickInput, cameraLensPresentation, cameraLensPresetAtPoint, cameraControlLocalPoint, type CameraControlTouch, type CameraControlTouchDetail, type CameraControlsRect, type CameraJoystickEvent } from "../lib/floorplan/camera-controls";
 import type { SpaceCore, SpaceState } from "../lib/render-space/index";
 import {
   buildSpaceCores,
@@ -118,9 +120,21 @@ interface SpaceItem extends SpaceCore {
   previewLoading: boolean;
 }
 
+type JoystickSession = {
+  sessionId: number;
+  touchId: number;
+  roomId: string;
+  loadKey: number;
+  touch: CameraControlTouch;
+  bounds: CameraControlsRect | null;
+  started: boolean;
+};
+
+
 interface SnapshotViewerInstance {
   getFurnitureMeasurements?(roomId: string, loadKey: number): FurnitureModelMeasurement[] | null;
   interiorWorldCamera(): UserCamera | null;
+  finishCameraInteraction?(): UserCamera | null;
   cancelSnapshot(): void;
   snapshotView(
     camera?: UserCamera,
@@ -164,6 +178,11 @@ Page({
     cameraGestureActive: false,
     cameraMoving: false,
     navigationNotice: "",
+    joystickActive: false,
+    joystickLeft: 30,
+    joystickTop: 30,
+    lensPanelOpen: false,
+    lensPresentation: cameraLensPresentation(DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG),
     renderDisabled: true,
     renderButtonText: "渲染该空间",
     renderSubmitting: false,
@@ -255,7 +274,12 @@ Page({
     subjectVisibility: number;
     framing: ReturnType<typeof defaultCameraFraming>;
   }>,
+  joystickSession: null as JoystickSession | null,
+  joystickSequence: 0,
+  lensPanelSequence: 0,
   cameraMoveTimer: null as number | null,
+  cameraMoveSession: "",
+  cameraMoveInput: { forward: 0, right: 0 } as CameraMoveVector,
   cameraThumbnailTimer: null as number | null,
   thumbnailDirtyRooms: {} as Record<string, true>,
 
@@ -269,41 +293,207 @@ Page({
       && this.data.active?.state !== "rendering";
   },
 
-  handleCameraMoveStart(e: WechatMiniprogram.TouchEvent): void {
-    const direction = String(e.currentTarget.dataset.direction) as CameraMoveDirection;
-    if (!["forward", "backward", "left", "right"].includes(direction)
-      || !this.canAdjustCamera() || this.data.cameraGestureActive) return;
+  handleJoystickStart(event: WechatMiniprogram.CustomEvent<CameraControlTouchDetail>) {
+    const touches = event.detail.touches;
+    if (!this.canAdjustCamera() || touches.length !== 1 || !Number.isFinite(touches[0].identifier)) {
+      // 第二指落下时立即停止；尚未返回的底座测量也不能启动旧手势。
+      this.cancelJoystick();
+      return;
+    }
+    if (!this.takeCameraInteraction()) return;
+    const touch = touches[0];
+    const session: JoystickSession = {
+      sessionId: ++this.joystickSequence, touchId: touch.identifier,
+      roomId: this.data.activeRoomId,
+      loadKey: this.data.furnitureLoadKey,
+      touch: { ...touch }, bounds: null, started: false,
+    };
+    this.joystickSession = session;
+    this.setData({ joystickActive: true, lensPanelOpen: false });
+    this.createSelectorQuery().select("#camera-joystick").boundingClientRect(rect => {
+      // 测量回调可能晚于松手、切房或卸载，不能重新启动已经结束的触摸。
+      if (this.joystickSession !== session || !this.canAdjustCamera() || this.data.cameraGestureActive
+        || session.roomId !== this.data.activeRoomId || session.loadKey !== this.data.furnitureLoadKey) return;
+      if (!rect || !rect.width || !rect.height) { this.cancelJoystick(); return; }
+      session.bounds = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      this.updateJoystick();
+    }).exec();
+  },
+
+  handleJoystickMove(event: WechatMiniprogram.CustomEvent<CameraControlTouchDetail>) {
+    const session = this.joystickSession;
+    if (!session) return;
+    const touches = event.detail.touches;
+    const touch = touches.find(item => item.identifier === session.touchId);
+    if (touches.length !== 1 || !touch || !this.canAdjustCamera() || this.data.cameraGestureActive) {
+      this.cancelJoystick();
+      return;
+    }
+    session.touch = { ...touch };
+    this.updateJoystick();
+  },
+
+  updateJoystick() {
+    const session = this.joystickSession;
+    if (!session?.bounds) return;
+    const point = cameraControlLocalPoint(session.touch, session.bounds);
+    if (!point) { this.cancelJoystick(); return; }
+    const input = cameraJoystickInput(point.x - session.bounds.width / 2,
+      point.y - session.bounds.height / 2, Math.min(session.bounds.width, session.bounds.height) * 0.3);
+    this.setData({ joystickLeft: input.leftPercent, joystickTop: input.topPercent });
+    const phase = session.started ? "move" : "start";
+    session.started = true;
+    this.handleCameraJoystick({ detail: {
+      phase, sessionId: session.sessionId, roomId: session.roomId, loadKey: session.loadKey,
+      forward: input.forward, right: input.right,
+    } } as WechatMiniprogram.CustomEvent<CameraJoystickEvent>);
+  },
+
+  handleJoystickEnd(event: WechatMiniprogram.CustomEvent<CameraControlTouchDetail>) {
+    const session = this.joystickSession;
+    if (session && (event.detail.changedTouches.some(touch => touch.identifier === session.touchId)
+      || (event.detail.changedTouches.length === 0 && event.detail.touches.length === 0))) this.cancelJoystick();
+  },
+
+  cancelJoystick() {
+    const session = this.joystickSession;
+    if (!session) return;
+    this.joystickSession = null;
+    if (this.pageAlive) this.setData({ joystickActive: false, joystickLeft: 30, joystickTop: 30 });
+    if (session.started) this.handleCameraJoystick({ detail: {
+      phase: "end", sessionId: session.sessionId, roomId: session.roomId, loadKey: session.loadKey,
+      forward: 0, right: 0,
+    } } as WechatMiniprogram.CustomEvent<CameraJoystickEvent>);
+  },
+
+  syncLensPresentation() {
+    const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
+    const camera = viewer?.interiorWorldCamera?.() ?? this.data.viewerCamera;
+    this.setData({ lensPresentation: cameraLensPresentation(camera?.fovHorizontalDeg ?? DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG) });
+  },
+
+  takeCameraInteraction(): boolean {
+    if (!this.canAdjustCamera()) return false;
     this.stopCameraMove();
+    // 摇杆和人像统一接管画布手势，保留实际机位并解除残留锁。
+    const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
+    const camera = viewer?.finishCameraInteraction?.();
+    if (this.data.cameraGestureActive) {
+      if (camera) this.handleCameraChange({ detail: camera } as WechatMiniprogram.CustomEvent<UserCamera>);
+      else this.handleCameraGestureCancel();
+    }
+    return this.canAdjustCamera();
+  },
+
+  handleToggleLensPanel() {
+    if (!this.canAdjustCamera()) return;
+    const opening = !this.data.lensPanelOpen;
+    this.lensPanelSequence += 1;
+    if (!this.takeCameraInteraction()) return;
+    this.syncLensPresentation();
+    this.setData({ lensPanelOpen: opening });
+  },
+
+  handleLensPanelTap(event: WechatMiniprogram.CustomEvent<CameraControlTouchDetail>) {
+    if (!this.data.lensPanelOpen || !this.canAdjustCamera() || this.data.cameraGestureActive) return;
+    const touch = event.detail.changedTouches?.[0] ?? event.detail.touches?.[0];
+    // 原生触点是 Canvas 局部坐标；无触点的 tap.detail 使用页面坐标。
+    const pointInput = touch ?? { identifier: 0, clientX: event.detail.x, clientY: event.detail.y };
+    const roomId = this.data.activeRoomId;
+    const loadKey = this.data.furnitureLoadKey;
+    const sequence = this.lensPanelSequence;
+    this.createSelectorQuery().select(".camera-lens-panel").boundingClientRect(rect => {
+      // 迟到的面板测量不能应用到另一个房间或新展开的面板。
+      if (!this.data.lensPanelOpen || !this.canAdjustCamera() || this.data.cameraGestureActive
+        || this.data.activeRoomId !== roomId || this.data.furnitureLoadKey !== loadKey
+        || this.lensPanelSequence !== sequence) return;
+      if (!rect) return;
+      const point = cameraControlLocalPoint(pointInput, rect);
+      if (!point) return;
+      const preset = cameraLensPresetAtPoint(point.x + rect.left, point.y + rect.top, rect);
+      if (!preset) return;
+      this.handleLensSelect({ currentTarget: { dataset: { fov: preset.fov } } } as unknown as WechatMiniprogram.TouchEvent);
+    }).exec();
+  },
+
+  handleLensSelect(event: WechatMiniprogram.TouchEvent) {
+    if (!this.canAdjustCamera() || this.data.cameraGestureActive) return;
+    const fov = Number(event.currentTarget.dataset.fov);
+    if (!CAMERA_LENS_PRESETS.some(item => item.fov === fov)) return;
+    this.cancelJoystick();
+    this.setData({ lensPanelOpen: false });
+    this.handleCameraFovSelect({ detail: { fov,
+      roomId: this.data.activeRoomId, loadKey: this.data.furnitureLoadKey } } as WechatMiniprogram.CustomEvent<{ roomId: string; loadKey: number; fov: number }>);
+  },
+
+  onResize(): void {
+    this.stopCameraMove();
+  },
+
+  handleCameraJoystick(e: WechatMiniprogram.CustomEvent<CameraJoystickEvent>): void {
+    const input = e.detail;
+    const session = `${input.roomId}:${input.loadKey}:${input.sessionId}`;
+    if (input.phase === "end") {
+      if (session === this.cameraMoveSession) this.stopCameraMove();
+      return;
+    }
+    if (input.roomId !== this.data.activeRoomId || input.loadKey !== this.data.furnitureLoadKey
+      || !this.canAdjustCamera() || this.data.cameraGestureActive
+      || !Number.isFinite(input.forward) || !Number.isFinite(input.right)) return;
+    if (input.phase === "move") {
+      if (session === this.cameraMoveSession) this.cameraMoveInput = { forward: input.forward, right: input.right };
+      return;
+    }
+    if (input.phase !== "start") return;
+    this.stopCameraMove(false);
+    this.cameraMoveSession = session;
+    this.cameraMoveInput = { forward: input.forward, right: input.right };
     this.clearCameraThumbnailTimer();
     this.abortThumbnailWorkOnRoomChange();
     this.setData({ cameraMoving: true, navigationNotice: "" });
     this.syncStage();
     const roomId = this.data.activeRoomId;
+    const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
+    let camera = viewer?.interiorWorldCamera?.() ?? this.data.viewerCamera;
+    let lastTick = Date.now();
     const move = (): void => {
-      if (this.data.activeRoomId !== roomId || !this.canAdjustCamera()) {
+      if (this.cameraMoveSession !== session) return;
+      if (this.data.activeRoomId !== roomId || this.data.furnitureLoadKey !== input.loadKey || !this.canAdjustCamera()) {
         this.stopCameraMove();
         return;
       }
       const space = this.data.spaces.find((item) => item.roomId === roomId);
-      const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
-      const camera = viewer?.interiorWorldCamera?.() ?? this.data.viewerCamera;
       if (!space || !camera) { this.stopCameraMove(); return; }
-      const result = moveUserCamera(camera, direction, 60, space.worldPolygon,
-        space.furniturePoints, space.cameraObstacles);
-      if (result.movedMm > 0) this.handleCameraChange({ detail: result.camera } as WechatMiniprogram.CustomEvent<UserCamera>);
-      if (result.blocked) {
-        this.stopCameraMove();
-        this.setData({ navigationNotice: "已到可移动边界，可换个方向或恢复默认" });
-        return;
+      const now = Date.now();
+      // 按实际时间移动，卡顿后最多补 60ms，避免恢复时突然冲过一大段距离。
+      const elapsed = Math.max(0, Math.min(60, now - lastTick));
+      lastTick = now;
+      const strength = Math.min(1, Math.hypot(this.cameraMoveInput.forward, this.cameraMoveInput.right));
+      if (strength > 0 && elapsed > 0) {
+        const result = moveUserCamera(camera, this.cameraMoveInput, 900 * elapsed / 1000 * strength,
+          space.worldPolygon, space.furniturePoints, space.cameraObstacles);
+        if (result.movedMm > 0) {
+          camera = result.camera;
+          this.handleCameraChange({ detail: camera } as WechatMiniprogram.CustomEvent<UserCamera>);
+        }
+        if (result.blocked && this.data.navigationNotice !== "已到可移动边界，可调整摇杆方向") {
+          this.setData({ navigationNotice: "已到可移动边界，可调整摇杆方向" });
+        }
       }
-      this.cameraMoveTimer = setTimeout(move, 60) as unknown as number;
+      this.cameraMoveTimer = setTimeout(move, 33) as unknown as number;
     };
     move();
   },
 
-  stopCameraMove(): void {
+  stopCameraMove(resetJoystick = true): void {
     if (this.cameraMoveTimer !== null) clearTimeout(this.cameraMoveTimer);
     this.cameraMoveTimer = null;
+    this.cameraMoveSession = "";
+    this.cameraMoveInput = { forward: 0, right: 0 };
+    if (resetJoystick) {
+      this.cancelJoystick();
+      if (this.data.lensPanelOpen) this.setData({ lensPanelOpen: false });
+    }
     if (this.data.cameraMoving) {
       this.setData({ cameraMoving: false });
       this.writeStoredCameras();
@@ -312,15 +502,14 @@ Page({
     }
   },
 
-  handleResetCamera(): void {
-    if (!this.canAdjustCamera()) return;
+  handleCameraFovSelect(e: WechatMiniprogram.CustomEvent<{ roomId: string; loadKey: number; fov: number }>): void {
+    if (!this.canAdjustCamera() || this.data.cameraGestureActive
+      || e.detail.roomId !== this.data.activeRoomId || e.detail.loadKey !== this.data.furnitureLoadKey
+      || !CAMERA_LENS_PRESETS.some(item => item.fov === e.detail.fov)) return;
     this.stopCameraMove();
-    const space = this.data.spaces.find((item) => item.roomId === this.data.activeRoomId);
-    if (space?.initialCamera) {
-      this.handleCameraChange({ detail: { ...space.initialCamera } } as WechatMiniprogram.CustomEvent<UserCamera>);
-      delete this.userAdjustedCameraRooms[space.roomId];
-      this.writeStoredCameras();
-    }
+    const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
+    const camera = viewer?.interiorWorldCamera?.() ?? this.data.viewerCamera;
+    if (camera) this.handleCameraChange({ detail: { ...camera, fovHorizontalDeg: e.detail.fov } } as WechatMiniprogram.CustomEvent<UserCamera>);
   },
 
   handleCameraGestureStart(): void {
@@ -2148,14 +2337,14 @@ Page({
     const isSafe = isSpaceCameraSafe(space, e.detail);
     this.setData({ currentViewCameraSafe: isSafe });
     if (!isSafe) {
-      this.setData({ navigationNotice: "当前方向无法渲染，可转向空间内或恢复默认" });
+      this.setData({ navigationNotice: "当前方向无法渲染，可转向空间内或调整位置" });
       this.syncStage();
       return;
     }
     const changed = cameraKeyOf(this.cameraByRoom[roomId] ?? space.initialCamera) !== cameraKeyOf(e.detail);
     this.cameraByRoom[roomId] = e.detail;
     if (changed) this.userAdjustedCameraRooms[roomId] = true;
-    this.setData({ viewerCamera: e.detail, navigationNotice:
+    this.setData({ viewerCamera: e.detail, lensPresentation: cameraLensPresentation(e.detail.fovHorizontalDeg), navigationNotice:
       foregroundOcclusionCoverage(e.detail,
         this.sceneCameraDiagnostics[roomId]?.measurements ?? space.furniturePoints,
         space.cameraObstacles) > 0.2
@@ -2702,9 +2891,12 @@ Page({
     });
   },
 
-  handleSelectThreeDMode(e: WechatMiniprogram.TouchEvent): void {
+  handleSelectThreeDMode(
+    e: WechatMiniprogram.TouchEvent | WechatMiniprogram.CustomEvent<{ mode?: string }>,
+  ): void {
     const mode = String(
-      (e.currentTarget.dataset as { mode?: string }).mode ?? "",
+      (e.detail as { mode?: string })?.mode
+      ?? (e.currentTarget.dataset as { mode?: string }).mode ?? "",
     ) as ThreeDViewMode;
     if (mode !== "interior" && mode !== "roomOverview") {
       return;
@@ -2731,6 +2923,11 @@ Page({
       overviewScale: 1,
     });
     this.syncStage();
+    wx.nextTick(() => {
+      if (!this.pageAlive) return;
+      const viewer = this.selectComponent("#space-viewer") as unknown as SnapshotViewerInstance | null;
+      viewer?.relayoutCanvas();
+    });
   },
 
   handleOverviewScaleChange(
@@ -3422,7 +3619,7 @@ Page({
           : active?.state === "rendering"
           ? "渲染中…"
           : renderingSpace
-          ? `「${renderingSpace.label}」渲染中…`
+          ? `渲染中：「${renderingSpace.label}」`
           : this.data.activeSummaryJobIds.length > 0
           ? "请等已有渲染任务完成"
           : quotaUnavailableBlocksNewJob
@@ -3441,6 +3638,9 @@ Page({
               : "渲染当前视角"
             : "渲染当前视角",
     });
+    if (!this.data.cameraInteractionEnabled && (this.joystickSession || this.cameraMoveSession || this.data.lensPanelOpen)) {
+      this.stopCameraMove();
+    }
     this.scheduleFurniturePrefetch();
   },
 

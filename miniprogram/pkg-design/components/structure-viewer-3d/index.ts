@@ -6,6 +6,7 @@ import type {
   ThreeNamespace,
   ThreeObject,
   ThreeRenderer,
+  ThreeRenderTarget,
   ThreeTexture,
 } from "threejs-miniprogram";
 import {
@@ -20,8 +21,8 @@ import {
   cameraAtRelativePitch,
   cameraAtRelativeYaw,
   cameraViewportRect,
-  CAMERA_VIEWPORT_ASPECT_RATIO,
-  clampUserCameraFov,
+  cameraStageProjection,
+  flipRenderPixelsVertically,
   DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
   DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
   DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
@@ -48,10 +49,10 @@ import type { FurnitureModelMeasurement } from "../../lib/gltf/furniture-models"
 import { FurnitureModelCache, makeWxLoadTexture } from "../../lib/gltf/wx-model-loader";
 
 const CANVAS_MIN_MEASURED_PX = 50;
-// 真实橡木地板贴图(内置无缝图,平铺;取代早期程序化木纹)
-const FLOOR_TEXTURE_PATH = "assets/textures/wood-floor.jpg";
+// 无拼缝的表面纹理，铺装与毫米接缝由地板材质统一控制。
+const FLOOR_TEXTURE_PATHS = ["pkg-design/assets/textures/floor-oak-natural.jpg", "pkg-design/assets/textures/floor-porcelain-natural.jpg"];
 
-// 预览与供应商输出共享 3:4 竖向逻辑画幅；响应式舞台仅增加留边，不改变构图。
+// 预览与供应商输出共享 3:4 逻辑画幅，主舞台同时绘制取景框之外的环境。
 const THUMB_EXPORT_WIDTH = 720;
 const THUMB_EXPORT_HEIGHT = 960;
 const THUMB_BACKGROUND_COLOR = 0xf3efe7;
@@ -73,8 +74,11 @@ type ThreeRuntime = {
   canvas: unknown;
   canvasHeight: number;
   canvasWidth: number;
-  // 木纹地板贴图(程序化生成,一次建成复用);随 runtime 一起 dispose
+  ceilingGroup: ThreeObject | null;
+  exportCanvas: WechatMiniprogram.Canvas | null;
+  // 两类表面贴图随 runtime 复用、释放，不随房间切换重复加载。
   floorTexture: ThreeTexture | null;
+  floorTileTexture: ThreeTexture | null;
   // 真实家具模型缓存(按 URL);模型异步加载,随 runtime 生命周期
   furnitureCache: FurnitureModelCache;
   geometries: ThreeGeometry[];
@@ -118,6 +122,7 @@ type StructureViewerState = {
   /** 场景变化、下一次截图或卸载都会抬升，旧回调只能自行退出。 */
   snapshotGeneration: number;
   gestureSceneIdentity: string;
+  gestureTouchIds: number[];
 };
 
 // 组件实例私有状态（WebGL runtime 等不可序列化对象不放入 data）。
@@ -149,6 +154,7 @@ function getState(component: object): StructureViewerState {
       runtime: null,
       snapshotGeneration: 0,
       gestureSceneIdentity: "",
+      gestureTouchIds: [],
     };
     stateMap.set(component, state);
   }
@@ -179,6 +185,11 @@ Component({
       type: String,
       value: "overview",
     },
+    // 仅主预览展示出图角标与浮动工具栏；后台缩略图组件保持无控件。
+    showCameraFrame: { type: Boolean, value: false },
+    toolbarLabel: { type: String, value: "" },
+    showModeSwitch: { type: Boolean, value: false },
+    showResultToggle: { type: Boolean, value: false },
     interactionEnabled: {
       type: Boolean,
       value: true,
@@ -282,14 +293,14 @@ Component({
   data: {
     coverHeightPx: 400,
     coverWidthPx: 375,
+    cameraFrame: cameraViewportRect(375, 400),
   },
 
   observers: {
     interactionEnabled(next: boolean) {
       const state = getState(this);
       if (!next && state.gestureSceneIdentity) {
-        state.gesture?.handleTouchEnd();
-        state.gestureSceneIdentity = "";
+        this.finishCameraInteraction();
         this.triggerEvent("cameracancel");
       }
     },
@@ -297,8 +308,9 @@ Component({
       if (!next) {
         const state = getState(this);
         state.snapshotGeneration += 1;
-        state.gesture?.handleTouchEnd();
-        state.gestureSceneIdentity = "";
+        const wasInteracting = Boolean(state.gestureSceneIdentity);
+        this.finishCameraInteraction();
+        if (wasInteracting) this.triggerEvent("cameracancel");
         return;
       }
       if (next) {
@@ -312,6 +324,7 @@ Component({
 
     cameraMode() {
       this.renderFrame();
+      wx.nextTick(() => this.relayoutCanvas());
     },
 
     "furniture, furnitureLoadKey"() {
@@ -443,7 +456,31 @@ Component({
     },
   },
 
+  pageLifetimes: {
+    resize() {
+      this.relayoutCanvas();
+    },
+  },
+
   methods: {
+    handleModeSelect(e: WechatMiniprogram.TouchEvent) {
+      const mode = String(e.currentTarget.dataset.mode ?? "");
+      if (mode === "interior" || mode === "roomOverview") this.triggerEvent("modechange", { mode });
+    },
+
+    handleResultToggle() {
+      this.triggerEvent("resulttoggle");
+    },
+
+    syncStageDimensions(width: number, height: number) {
+      if (this.data.coverWidthPx === width && this.data.coverHeightPx === height) return;
+      this.setData({
+        coverWidthPx: width,
+        coverHeightPx: height,
+        cameraFrame: cameraViewportRect(width, height),
+      });
+    },
+
     measureCoverSize() {
       this.createSelectorQuery()
         .select(".structure-stage")
@@ -451,7 +488,7 @@ Component({
           const width = Math.round(rect?.width ?? 0);
           const height = Math.round(rect?.height ?? 0);
           if (width > 0 && height > 0) {
-            this.setData({ coverWidthPx: width, coverHeightPx: height });
+            this.syncStageDimensions(width, height);
           }
         })
         .exec();
@@ -463,8 +500,10 @@ Component({
         return;
       }
       if (this.properties.cameraMode === "interior") this.triggerEvent("camerastart");
-      getState(this).gestureSceneIdentity = sceneIdentity(this);
-      getState(this).gesture?.handleTouchStart(event.touches);
+      const state = getState(this);
+      state.gestureSceneIdentity = sceneIdentity(this);
+      state.gestureTouchIds = event.touches.map(touch => touch.identifier);
+      state.gesture?.handleTouchStart(event.touches);
     },
 
     handleViewportTouchMove(event: WechatMiniprogram.TouchEvent) {
@@ -472,27 +511,35 @@ Component({
         || this.properties.showFurnitureLoading || this.properties.resourceError) {
         return;
       }
-      getState(this).gesture?.handleTouchMove(event.touches);
+      const state = getState(this);
+      // 人像接管后到达的旧 move 不能重新启动捏合，也不能改写新选的视角。
+      if (!state.gestureSceneIdentity || state.gestureSceneIdentity !== sceneIdentity(this)) return;
+      if (state.gestureTouchIds.length && !event.touches.some(touch => state.gestureTouchIds.includes(touch.identifier))) return;
+      state.gesture?.handleTouchMove(event.touches);
     },
 
-    handleViewportTouchEnd() {
+    finishCameraInteraction(): UserCamera | null {
+      const state = getState(this);
+      state.gesture?.handleTouchEnd();
+      const gestureIdentity = state.gestureSceneIdentity;
+      state.gestureSceneIdentity = "";
+      state.gestureTouchIds = [];
       if (this.properties.coverActive || !this.properties.interactionEnabled
-        || this.properties.showFurnitureLoading || this.properties.resourceError) {
-        return;
-      }
-      getState(this).gesture?.handleTouchEnd();
-      const gestureIdentity = getState(this).gestureSceneIdentity;
-      getState(this).gestureSceneIdentity = "";
-      if (!gestureIdentity || gestureIdentity !== sceneIdentity(this)) return;
+        || this.properties.showFurnitureLoading || this.properties.resourceError
+        || (gestureIdentity && gestureIdentity !== sceneIdentity(this))
+        || this.properties.cameraMode !== "interior") return null;
+      return this.interiorWorldCamera();
+    },
 
-      // 室内视角:松手后回传当前机位(含视线偏转),页面以此提交渲染
-      if (this.properties.cameraMode === "interior") {
-        const worldCamera = this.interiorWorldCamera();
-
-        if (worldCamera) {
-          this.triggerEvent("camerachange", worldCamera);
-        }
-      }
+    handleViewportTouchEnd(event?: WechatMiniprogram.TouchEvent) {
+      const state = getState(this);
+      if (!state.gestureSceneIdentity) return;
+      if (state.gestureTouchIds.length && event?.changedTouches?.length
+        && !event.changedTouches.some(touch => state.gestureTouchIds.includes(touch.identifier))) return;
+      const camera = this.finishCameraInteraction();
+      // 每次已开始的手势都必须收尾；切房、加载或机位暂不可用也要解除页面的交互锁。
+      if (camera) this.triggerEvent("camerachange", camera);
+      else this.triggerEvent("cameracancel");
     },
 
     handleFurnitureLoadingTouch(): void {
@@ -561,35 +608,44 @@ Component({
       );
     },
 
-    // 真实橡木地板贴图(内置 JPEG):读字节 → 写临时文件 → 加载(与家具贴图同一条已验证路径;
-    // 包内路径直接给 TextureLoader 在真机上不生效)。异步,到位后置脏重建 + 补一帧。
+    // 内置 JPEG 经临时文件加载；两种材质完成后只重建一次，失败项保留底材。
     loadFloorTexture(): void {
       const runtime = getState(this).runtime;
       if (!runtime) {
         return;
       }
       const three = runtime.three;
-      wx.getFileSystemManager().readFile({
-        filePath: FLOOR_TEXTURE_PATH,
-        success: (res) => {
-          makeWxLoadTexture(three)(new Uint8Array(res.data as ArrayBuffer), "image/jpeg")
-            .then((texture) => {
-              const state = getState(this);
-              if (!state.attached || state.runtime !== runtime) {
-                texture.dispose();
-                return;
-              }
-              texture.wrapS = three.RepeatWrapping;
-              texture.wrapT = three.RepeatWrapping;
-              texture.encoding = three.sRGBEncoding;
-              state.runtime.floorTexture = texture;
-              state.modelDirty = true;
-              this.rebuildStructureModel();
-              this.renderFrame();
-            })
-            .catch(() => {}); // 失败:地板退回纯色
-        },
-        fail: () => {},
+      const load = (filePath: string): Promise<ThreeTexture | null> => new Promise((resolve) => {
+        wx.getFileSystemManager().readFile({
+          filePath,
+          success: (res) => {
+            makeWxLoadTexture(three)(new Uint8Array(res.data as ArrayBuffer), "image/jpeg")
+              .then(resolve, () => resolve(null));
+          },
+          fail: () => resolve(null),
+        });
+      });
+      void Promise.all(FLOOR_TEXTURE_PATHS.map(load)).then(([wood, tile]) => {
+        const state = getState(this);
+        if (!state.attached || state.runtime !== runtime) {
+          wood?.dispose();
+          tile?.dispose();
+          return;
+        }
+        for (const texture of [wood, tile]) {
+          if (!texture) continue;
+          texture.wrapS = three.RepeatWrapping;
+          texture.wrapT = three.RepeatWrapping;
+          texture.encoding = three.sRGBEncoding;
+          texture.anisotropy = Math.min(4, runtime.renderer.capabilities.getMaxAnisotropy());
+        }
+        runtime.floorTexture = wood;
+        runtime.floorTileTexture = tile;
+        if (wood || tile) {
+          state.modelDirty = true;
+          this.rebuildStructureModel();
+          this.renderFrame();
+        }
       });
     },
 
@@ -611,6 +667,7 @@ Component({
 
           const width = Math.max(1, Math.round(result.width));
           const height = Math.max(1, Math.round(result.height));
+          this.syncStageDimensions(width, height);
 
           if (width === rt.canvasWidth && height === rt.canvasHeight) {
             return;
@@ -722,7 +779,7 @@ Component({
             const pixelRatio = wx.getWindowInfo().pixelRatio;
             const canvasWidth = measuredWidth;
             const canvasHeight = measuredHeight;
-            this.setData({ coverWidthPx: canvasWidth, coverHeightPx: canvasHeight });
+            this.syncStageDimensions(canvasWidth, canvasHeight);
             canvas.width = Math.round(canvasWidth * pixelRatio);
             canvas.height = Math.round(canvasHeight * pixelRatio);
 
@@ -798,7 +855,10 @@ Component({
               canvas,
               canvasHeight,
               canvasWidth,
+              ceilingGroup: null,
+              exportCanvas: null,
               floorTexture: null,
+              floorTileTexture: null,
               furnitureCache: new FurnitureModelCache(three),
               geometries: [],
               interiorCamera: null,
@@ -836,6 +896,7 @@ Component({
         runtime.scene.remove(runtime.modelGroup);
         runtime.modelGroup = null;
       }
+      runtime.ceilingGroup = null;
       this.disposeModelResources();
       state.furnitureGen += 1; // 作废上一次未回来的家具模型异步加载
       state.furnitureMeasurements = [];
@@ -853,8 +914,10 @@ Component({
         const root = new runtime.three.Group();
         const structure = buildStructureModelGroup(runtime.three, sceneData, {
           floorTexture: runtime.floorTexture,
+          floorTileTexture: runtime.floorTileTexture,
         });
         root.add(structure.modelGroup);
+        runtime.ceilingGroup = structure.ceilingGroup;
         runtime.geometries = [...structure.geometries];
         runtime.materials = [...structure.materials];
         runtime.modelGroup = root;
@@ -1086,44 +1149,27 @@ Component({
       return false;
     },
 
-    /**
-     * 室内出图使用固定 3:4 逻辑取景框；响应式舞台多出的区域只作留边，禁止拉伸画面。
-     */
-    configureRenderViewport(canonical: boolean) {
+    /** 主画布全幅绘制；缩略图单独写入固定 3:4 的 GPU 缓冲，不能改变可见画面。 */
+    configureRenderViewport(target: ThreeRenderTarget | null = null) {
       const runtime = getState(this).runtime;
       if (!runtime) {
         return null;
       }
       const full = {
-        height: runtime.canvasHeight,
-        width: runtime.canvasWidth,
+        height: target?.height ?? runtime.canvasHeight,
+        width: target?.width ?? runtime.canvasWidth,
         x: 0,
         y: 0,
       };
+      runtime.renderer.setRenderTarget(target);
       runtime.renderer.setScissorTest(false);
-      runtime.renderer.setViewport(0, 0, full.width, full.height);
+      // RenderTarget 的 viewport 已按真实像素设好；setViewport 会再次乘屏幕 DPR，不能重设。
+      if (!target) runtime.renderer.setViewport(0, 0, full.width, full.height);
       runtime.renderer.clear(true, true, true);
-      if (!canonical) {
-        return full;
-      }
-      const viewport = cameraViewportRect(full.width, full.height);
-      runtime.renderer.setViewport(
-        viewport.x,
-        viewport.y,
-        viewport.width,
-        viewport.height,
-      );
-      runtime.renderer.setScissor(
-        viewport.x,
-        viewport.y,
-        viewport.width,
-        viewport.height,
-      );
-      runtime.renderer.setScissorTest(true);
-      return viewport;
+      return full;
     },
 
-    renderFrame(overrideCamera?: UserCamera) {
+    renderFrame(overrideCamera?: UserCamera, exportTarget: ThreeRenderTarget | null = null) {
       if (!this.properties.active) return;
       const state = getState(this);
       const runtime = state.runtime;
@@ -1142,6 +1188,9 @@ Component({
       }
 
       const sceneData = this.properties.sceneData as ThreeSceneData | null;
+      if (runtime.ceilingGroup) runtime.ceilingGroup.visible = Boolean(
+        overrideCamera || (this.properties.cameraMode === "interior" && this.interiorWorldCamera()),
+      );
 
       // 俯视全景(浏览):抬高透视相机框整房。overrideCamera(缩略图)始终走平视,不入此路。
       if (!overrideCamera && this.properties.cameraMode === "roomOverview" && sceneData) {
@@ -1171,7 +1220,7 @@ Component({
             target.z + (eye.z - target.z) / zoom,
           );
           camera.lookAt(target.x, over.targetHeightMm * scale, target.z);
-          this.configureRenderViewport(false);
+          this.configureRenderViewport();
           runtime.renderer.render(runtime.scene, camera);
           return;
         }
@@ -1200,13 +1249,14 @@ Component({
             sceneData.bounds,
             scale,
           );
-          // UserCamera 与固定 3:4 逻辑取景框共同定义最终画面，舞台尺寸不再改变构图。
-          const horizontalFov = clampUserCameraFov(worldCamera.fovHorizontalDeg);
-          camera.aspect = CAMERA_VIEWPORT_ASPECT_RATIO;
-          camera.fov = this.verticalFovDeg(
-            horizontalFov,
-            CAMERA_VIEWPORT_ASPECT_RATIO,
+          // 用更大的舞台视野绘制框外环境，中心 3:4 框与独立导出的投影严格一致。
+          const projection = cameraStageProjection(
+            worldCamera.fovHorizontalDeg,
+            exportTarget?.width ?? runtime.canvasWidth,
+            exportTarget?.height ?? runtime.canvasHeight,
           );
+          camera.aspect = projection.aspect;
+          camera.fov = projection.verticalFovDeg;
           const perspectiveCamera = camera as ThreeCamera & {
             far: number;
             near: number;
@@ -1230,7 +1280,7 @@ Component({
             : userCameraTargetHeightMm(worldCamera);
           camera.position.set(eye.x, eyeHeightMm * scale, eye.z);
           camera.lookAt(target.x, targetHeightMm * scale, target.z);
-          this.configureRenderViewport(true);
+          this.configureRenderViewport(exportTarget);
           runtime.renderer.render(runtime.scene, camera);
           return;
         }
@@ -1346,12 +1396,31 @@ Component({
       runtime.camera.zoom = fitZoom * gestureScale;
       runtime.camera.updateProjectionMatrix();
 
-      this.configureRenderViewport(false);
+      this.configureRenderViewport();
       runtime.renderer.render(runtime.scene, runtime.camera);
     },
 
-    // 画面截图(机位缩略图用):传 camera 时按该机位渲染一帧后导出临时图片，
-    // 不改组件属性；可见画布调用方如需恢复当前画面，可在截图后自行 renderFrame。
+    getExportCanvas(): Promise<WechatMiniprogram.Canvas> {
+      const state = getState(this);
+      const runtime = state.runtime;
+      if (!runtime) return Promise.reject(new Error("3D 场景未就绪"));
+      if (runtime.exportCanvas) return Promise.resolve(runtime.exportCanvas);
+      return new Promise((resolve, reject) => {
+        this.createSelectorQuery().select("#structure-export").fields({ node: true }).exec((results) => {
+          const canvas = (results[0] as { node?: WechatMiniprogram.Canvas } | undefined)?.node;
+          if (!canvas || !state.attached || state.runtime !== runtime) {
+            reject(new Error("缩略图导出画布不可用"));
+            return;
+          }
+          canvas.width = THUMB_EXPORT_WIDTH;
+          canvas.height = THUMB_EXPORT_HEIGHT;
+          runtime.exportCanvas = canvas;
+          resolve(canvas);
+        });
+      });
+    },
+
+    // 每次用独立 3:4 GPU 缓冲绘制机位，再交给 2D 画布导出；不切换可见画布的机位。
     snapshotView(
       camera?: UserCamera,
       expectedRoomId?: string,
@@ -1359,6 +1428,7 @@ Component({
     ): Promise<string> {
       const state = getState(this);
       const runtime = state.runtime;
+      const snapshotCamera = camera ?? this.interiorWorldCamera();
 
       const expectedIdentity = expectedRoomId === undefined
         ? sceneIdentity(this)
@@ -1366,6 +1436,7 @@ Component({
       if (
         !state.attached
         || !runtime
+        || !snapshotCamera
         || state.sceneReadyIdentity !== expectedIdentity
         || sceneIdentity(this) !== expectedIdentity
         || this.properties.showFurnitureLoading
@@ -1383,16 +1454,6 @@ Component({
           && sceneIdentity(this) === expectedIdentity;
       };
 
-      // 截图期间换不透明暖色底:jpg 无透明通道,透明底会导出成黑色。
-      // 只导出画布内的 3:4 逻辑取景框，避免响应式舞台比例造成拉伸。
-      runtime.renderer.setClearColor(THUMB_BACKGROUND_COLOR, 1);
-      this.renderFrame(camera);
-
-      const canvasW = runtime.canvasWidth;
-      const canvasH = runtime.canvasHeight;
-      const exportViewport = camera || this.properties.cameraMode === "interior"
-        ? cameraViewportRect(canvasW, canvasH)
-        : { height: canvasH, width: canvasW, x: 0, y: 0 };
       return new Promise((resolve, reject) => {
         let settled = false;
         const cancel = () => {
@@ -1407,27 +1468,47 @@ Component({
             resolve(filePath);
           }
         };
-        const restore = () => {
-          if (!stillCurrent()) {
-            return;
-          }
-          runtime.renderer.setClearColor(0xf7f8fa, 0);
-          this.renderFrame();
-        };
-        const exportSnapshot = () => {
+        const exportSnapshot = async () => {
           if (!stillCurrent()) {
             cancel();
             return;
           }
-          const canvas = runtime.canvas as WechatMiniprogram.Canvas;
+          let canvas: WechatMiniprogram.Canvas;
+          try {
+            canvas = await this.getExportCanvas();
+            if (!stillCurrent()) { cancel(); return; }
+            const target = new runtime.three.WebGLRenderTarget(THUMB_EXPORT_WIDTH, THUMB_EXPORT_HEIGHT);
+            const pixels = new Uint8Array(THUMB_EXPORT_WIDTH * THUMB_EXPORT_HEIGHT * 4);
+            try {
+              runtime.renderer.setClearColor(THUMB_BACKGROUND_COLOR, 1);
+              this.renderFrame(snapshotCamera, target);
+              runtime.renderer.readRenderTargetPixels(
+                target, 0, 0, THUMB_EXPORT_WIDTH, THUMB_EXPORT_HEIGHT, pixels,
+              );
+              if (pixels[3] === 0) throw new Error("GPU 未返回完整缩略图像素");
+            } finally {
+              runtime.renderer.setRenderTarget(null);
+              runtime.renderer.setClearColor(0xf7f8fa, 0);
+              target.dispose();
+              // 同一同步任务内恢复相机对象、顶面显隐和屏幕 viewport，不展示导出机位。
+              this.renderFrame();
+            }
+            const context = canvas.getContext("2d") as WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D;
+            const image = context.createImageData(THUMB_EXPORT_WIDTH, THUMB_EXPORT_HEIGHT);
+            image.data.set(flipRenderPixelsVertically(pixels, THUMB_EXPORT_WIDTH, THUMB_EXPORT_HEIGHT));
+            context.putImageData(image, 0, 0);
+          } catch (error) {
+            if (!settled) { settled = true; reject(error); }
+            return;
+          }
           const resolveFromCanvasDataUrl = (primaryError: unknown) => {
             if (!stillCurrent()) {
               cancel();
               return;
             }
             try {
-              // 部分真机基础库对 WebGL canvasToTempFilePath 仍可能失败；直接读取
-              // Canvas 数据并落到小程序本地文件，保证缩略图仍可交给 <image> 展示。
+              // 部分基础库文件导出可能失败；读取同一张已裁好 3:4 的 2D Canvas，
+              // 兜底不能返回包含框外环境的整幅主画布。
               const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
               const marker = ";base64,";
               const markerIndex = dataUrl.indexOf(marker);
@@ -1443,10 +1524,8 @@ Component({
                 dataUrl.slice(markerIndex + marker.length),
                 "base64",
               );
-              restore();
               succeed(filePath);
             } catch (fallbackError) {
-              restore();
               const primaryMessage = primaryError instanceof Error
                 ? primaryError.message
                 : String(primaryError);
@@ -1461,28 +1540,31 @@ Component({
               }
             }
           };
-          wx.canvasToTempFilePath({
-            canvas,
-            x: exportViewport.x,
-            y: exportViewport.y,
-            width: exportViewport.width,
-            height: exportViewport.height,
-            destWidth: THUMB_EXPORT_WIDTH,
-            destHeight: THUMB_EXPORT_HEIGHT,
-            fileType: "jpg",
-            quality: 0.9,
-            success: (result) => {
-              if (!stillCurrent()) {
-                cancel();
-                return;
-              }
-              restore();
-              succeed(result.tempFilePath);
-            },
-            fail: (error) => {
-              resolveFromCanvasDataUrl(new Error(error.errMsg));
-            },
-          }, this);
+          try {
+            wx.canvasToTempFilePath({
+              canvas,
+              x: 0,
+              y: 0,
+              width: THUMB_EXPORT_WIDTH,
+              height: THUMB_EXPORT_HEIGHT,
+              destWidth: THUMB_EXPORT_WIDTH,
+              destHeight: THUMB_EXPORT_HEIGHT,
+              fileType: "jpg",
+              quality: 0.9,
+              success: (result) => {
+                if (!stillCurrent()) {
+                  cancel();
+                  return;
+                }
+                succeed(result.tempFilePath);
+              },
+              fail: (error) => {
+                resolveFromCanvasDataUrl(new Error(error.errMsg));
+              },
+            }, this);
+          } catch (error) {
+            resolveFromCanvasDataUrl(error);
+          }
         };
         const canvas = runtime.canvas as WechatMiniprogram.Canvas & {
           requestAnimationFrame?: (callback: () => void) => number;
@@ -1492,8 +1574,7 @@ Component({
             cancel();
             return;
           }
-          this.renderFrame(camera);
-          exportSnapshot();
+          void exportSnapshot();
         };
         // 真机 WebGL 提交给 GPU 是异步的。至少跨两个 Canvas 帧后再导出，避免
         // 开发者工具可见、体验版却截到空缓冲或 canvasToTempFilePath 失败。
@@ -1555,9 +1636,16 @@ Component({
       }
       this.disposeModelResources();
       runtime.furnitureCache.clear();
+      runtime.ceilingGroup = null;
+      if (runtime.exportCanvas) {
+        runtime.exportCanvas.width = 1;
+        runtime.exportCanvas.height = 1;
+        runtime.exportCanvas = null;
+      }
       if (runtime.floorTexture) {
         runtime.floorTexture.dispose();
       }
+      runtime.floorTileTexture?.dispose();
       runtime.renderer.dispose();
       state.runtime = null;
       state.modelDirty = true;

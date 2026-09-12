@@ -238,6 +238,74 @@ describe("渲染主链路并发保护", () => {
     expect(context.furnitureDragRenderQueued).toBe(false);
   });
 
+  it.each(["", "room-1"])("%s 视图拖动茶几时同步座椅倍率，松手后不回放旧帧", async focusRoomId => {
+    const page = await capturePage("layout");
+    const { toEditable, toOverrideItem } = await import("../miniprogram/pkg-design/lib/floorplan/furniture-edit");
+    const { toFurnitureOverlay, getSnapshotStageScale } = await import("../miniprogram/pkg-design/lib/floorplan/plan-view");
+    const table = { slot_id: "table", name: "茶几", required_category: "coffee_table", role: "central", room_type_code: "living_dining",
+      x_mm: 4500, y_mm: 4000, width_mm: 900, depth_mm: 600, height_mm: 750, orientation_deg: 0 };
+    const items = [
+      { ...table, slot_id: "sofa", name: "沙发", required_category: "sofa", x_mm: 3000, width_mm: 3300, depth_mm: 1350 },
+      table,
+      ...[-1, 1].map(side => ({ ...table, slot_id: `chair${side}`, name: "座椅", required_category: "chair",
+        y_mm: 4000 + side * 1380, width_mm: 650, depth_mm: 650, orientation_deg: side * -90 })),
+    ];
+    const polygon = [{x:0,y:0},{x:9000,y:0},{x:9000,y:9000},{x:0,y:9000}];
+    const snapshot: any = { id: "snapshot", edit_revision: 0, walls: [], openings: [], element_mesh_summary: [],
+      rooms: [{ roomId: "room-1", name: "客厅", roomContour: {
+        curves: polygon.map((p0, index) => ({ p0, p1: polygon[(index + 1) % polygon.length] })),
+      } }] };
+    const layout: any = { rooms: [{ room_id: "room-1", room_label: "客厅", origin_world_x: 0,
+      origin_world_y: 0, polygon: polygon.map(p => [p.x, p.y]), items, skipped: [] }] };
+    const editRoom = { roomId: "room-1", label: "客厅", originX: 0, originY: 0, polygonLocal: polygon,
+      wallsLocal: [], openingsLocal: [], items: items.map(toEditable) };
+    const initial = toFurnitureOverlay(snapshot, layout, [], focusRoomId);
+    const untouchedRoomItem = { ...initial[0], id: "room-2-sofa" };
+    const callbacks: Array<() => void> = [];
+    const patches: Array<Record<string, any>> = [];
+    const context: PageDefinition = {
+      ...page, pageAlive: true, structureSnapshot: snapshot, layoutData: layout,
+      stageScale: getSnapshotStageScale(snapshot, focusRoomId), editRoomsState: [editRoom],
+      furnitureUndoStack: [], furnitureRedoStack: [], autoSaveLayout: vi.fn(async () => true),
+      data: { ...page.data, focusRoomId, previewFurniture: [...initial, untouchedRoomItem] },
+      setData(patch: Record<string, any>, callback?: () => void) {
+        patches.push(patch);
+        for (const [key, value] of Object.entries(patch)) {
+          const match = /^previewFurniture\[(\d+)\]\.(\w+)$/.exec(key);
+          if (match) this.data.previewFurniture[Number(match[1])] = { ...this.data.previewFurniture[Number(match[1])], [match[2]]: value };
+          else this.data[key] = value;
+        }
+        if (callback) callbacks.push(callback);
+      },
+    };
+    const drag = (phase: string, dyMm = 0) => context.handleFurnitureDrag({ detail: {
+      id: "room-1-table", phase, stageDx: 0, stageDy: -dyMm * context.stageScale,
+    } });
+    drag("start");
+    drag("move", 600);
+    const expected = toFurnitureOverlay(snapshot, { ...layout, rooms: [{ ...layout.rooms[0], items: editRoom.items.map(toOverrideItem) }] }, [], focusRoomId);
+    expect(context.data.previewFurniture.slice(0, initial.length)).toEqual(expected);
+    expect(context.data.previewFurniture[initial.length]).toEqual(untouchedRoomItem);
+    const chairIndex = initial.findIndex(item => item.slotId === "chair1");
+    expect(expected[chairIndex].detailSizeRpx).toBeLessThan(initial[chairIndex].detailSizeRpx);
+    expect(patches[0][`previewFurniture[${chairIndex}].styleText`]).toBe(expected[chairIndex].styleText);
+    expect(patches[0][`previewFurniture[${chairIndex}].detailSizeRpx`]).toBe(expected[chairIndex].detailSizeRpx);
+    // 原始家具事实只改变拖动位置，展示倍率不能写入保存尺寸或带动邻居位置。
+    expect(editRoom.items.map(toOverrideItem)).toEqual(items.map(item => item.slot_id === "table" ? { ...item, y_mm: 4600 } : item));
+    drag("move", 100);
+    drag("move", 100);
+    expect(patches).toHaveLength(1);
+    expect(context.furnitureDragRenderQueued).toBe(true);
+    drag("end");
+    const finalView = JSON.stringify(context.data.previewFurniture);
+    const writesAfterEnd = patches.length;
+    callbacks.shift()?.();
+    expect(patches).toHaveLength(writesAfterEnd);
+    expect(JSON.stringify(context.data.previewFurniture)).toBe(finalView);
+    expect(context.furnitureDragRenderQueued).toBe(false);
+    expect(context.autoSaveLayout).toHaveBeenCalledOnce();
+  });
+
   it("家具仍在拖动时推迟自动保存，松手后再提交最终布局", async () => {
     const page = await capturePage("layout");
     const context: PageDefinition = {

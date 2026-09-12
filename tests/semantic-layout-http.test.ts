@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { env } from "../miniprogram/config/env";
 import { saveSession, type AuthSession } from "../miniprogram/services/session";
-import { getStructureLayout, getStructureLayoutVersion, getRenderSpaceTaskSummary, postRoomPreviewArtifact, saveLayoutOverride, prepareRenderBindings, createRenderJob, getApiErrorCode, type StructureLayout } from "../miniprogram/services/api";
+import { getStructureSnapshot, getStructureLayout, getStructureLayoutVersion, getRenderSpaceTaskSummary, postRoomPreviewArtifact, saveLayoutOverride, prepareRenderBindings, createRenderJob, getApiErrorCode, type StructureLayout } from "../miniprogram/services/api";
 import { toEditable, toOverrideItem } from "../miniprogram/pkg-design/lib/floorplan/furniture-edit";
-import { toThreeFurnitureItems } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
+import { toThreeSceneData, toThreeFurnitureItems } from "../miniprogram/pkg-design/lib/floorplan/three-scene";
 import { createRenderJobWithPreparedBindings, RenderLayoutReconfirmationRequired } from "../miniprogram/pkg-design/lib/render-space/prepare-create";
 
 // 仅由平台隔离测试服务显式启动；禁止访问开发/业务服务。
@@ -46,6 +46,16 @@ it.skipIf(!endpoint)("真实 HTTP：预览缓存、版本复核、编辑保存�
     snapshot: string; room: string; scenario: string; session: AuthSession;
   };
   saveSession(fixture.session);
+  const structure = await getStructureSnapshot(fixture.snapshot);
+  const ceiling = structure.room_ceilings?.find(room => room.room_id === fixture.room);
+  expect(ceiling).toBeTruthy();
+  const previewCeiling = toThreeSceneData(structure, fixture.room)?.floors[0]?.ceiling;
+  expect(previewCeiling?.heightMm).toBe(ceiling!.height_mm);
+  expect(previewCeiling?.source).toBe(ceiling!.source);
+  expect(previewCeiling?.status === "closed").toBe(ceiling!.closed);
+  if (fixture.scenario === "ordinary") {
+    expect(previewCeiling).toMatchObject({ heightMm: 3200, status: "closed", source: "source_snapshot" });
+  }
   // 直接从冷缓存进入设计效果页也必须可用，不能依赖先访问过完整布局。
   const coldVersion = await getStructureLayoutVersion(fixture.snapshot);
   const coldPreview = await postRoomPreviewArtifact(fixture.snapshot, fixture.room, coldVersion.dependency_hash);
@@ -147,6 +157,8 @@ it.skipIf(!endpoint)("真实 HTTP：预览缓存、版本复核、编辑保存�
   const before = await frozen();
   expect(before.specs).toHaveLength(1);
   expect(before.queued).toBe(1);
+  // 真实 HTTP 读取、小程序预览和最终冻结任务共享同一顶面事实。
+  expect(before.specs[0].structure.rooms.find((room: { is_target: boolean }) => room.is_target).ceiling).toEqual(ceiling);
   const items = layout.rooms.find(r => r.room_id === fixture.room)!.items;
   const instances = before.specs[0].design.furniture_instances as Array<Record<string, unknown>>;
   expect(instances).toHaveLength(items.length);

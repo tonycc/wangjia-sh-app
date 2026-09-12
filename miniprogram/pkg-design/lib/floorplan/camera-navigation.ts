@@ -50,6 +50,7 @@ function furnitureVolume(item: FurniturePoint): CameraObstacle {
 }
 
 export type CameraMoveDirection = "forward" | "backward" | "left" | "right";
+export type CameraMoveVector = { forward: number; right: number };
 
 /** 线段与有高度的实体求交；按边界交点分段，避免薄墙落在采样间隙内。 */
 function segmentHitsVolume(
@@ -130,7 +131,7 @@ export function foregroundOcclusionCoverage(
 
 /** 沿当前朝向移动唯一相机。逐段检测站位，遇到边界/实体平稳停止。 */
 export function moveUserCamera(
-  camera: UserCamera, direction: CameraMoveDirection, distanceMm: number,
+  camera: UserCamera, direction: CameraMoveDirection | CameraMoveVector, distanceMm: number,
   polygon: Point2D[], furniture: FurniturePoint[] = [], obstacles: CameraObstacle[] = [],
 ): { camera: UserCamera; movedMm: number; blocked: boolean } {
   const distance = Number.isFinite(distanceMm) ? clampNumber(distanceMm, 0, 1000) : 0;
@@ -140,10 +141,17 @@ export function moveUserCamera(
   }
   const fx = (camera.targetXMm - camera.eyeXMm) / length;
   const fy = (camera.targetYMm - camera.eyeYMm) / length;
-  const sign = direction === "backward" || direction === "left" ? -1 : 1;
-  const sideways = direction === "left" || direction === "right";
-  const dx = (sideways ? fy : fx) * sign;
-  const dy = (sideways ? -fx : fy) * sign;
+  const input = typeof direction === "string"
+    ? { forward: direction === "forward" ? 1 : direction === "backward" ? -1 : 0,
+      right: direction === "right" ? 1 : direction === "left" ? -1 : 0 }
+    : direction;
+  const inputLength = Math.hypot(input.forward, input.right);
+  if (!Number.isFinite(inputLength) || inputLength < 1e-6) {
+    return { camera, movedMm: 0, blocked: false };
+  }
+  // 摇杆是相机局部坐标；方向归一化，斜向与直向经过相同距离和碰撞检测。
+  const dx = (fx * input.forward + fy * input.right) / inputLength;
+  const dy = (fy * input.forward - fx * input.right) / inputLength;
   const occupied = [
     ...furniture.filter((item) => furnitureBottom(item) < userCameraEyeHeightMm(camera)
       && furnitureTop(item) > 0).map(furnitureFootprint),
@@ -152,12 +160,20 @@ export function moveUserCamera(
   ];
   let result = camera;
   let movedMm = 0;
+  let boundaryClearance = pointToPolygonBoundaryDistance(
+    { x: camera.eyeXMm, y: camera.eyeYMm }, polygon,
+  );
   const steps = Math.ceil(distance / 25);
   for (let step = 1; step <= steps; step += 1) {
     const traveled = step / steps * distance;
     const eye = { x: camera.eyeXMm + dx * traveled, y: camera.eyeYMm + dy * traveled };
+    const nextBoundaryClearance = pointToPolygonBoundaryDistance(eye, polygon);
+    // 默认构图可能比移动净距更靠近房界；只允许逐步远离边界，避免小步移动永远无法起步。
+    // 已在安全区的机位仍保留完整净距，家具和墙体的实体碰撞也不放宽。
+    const escapingBoundary = boundaryClearance < MIN_FURNITURE_CLEARANCE_MM
+      && nextBoundaryClearance > boundaryClearance + 1e-6;
     if (!pointInPolygon(eye, polygon)
-      || pointToPolygonBoundaryDistance(eye, polygon) < MIN_FURNITURE_CLEARANCE_MM
+      || (nextBoundaryClearance < MIN_FURNITURE_CLEARANCE_MM && !escapingBoundary)
       || occupied.some((p) => pointPolygonClearance(eye, p) < MIN_FURNITURE_CLEARANCE_MM)) break;
     // 平移后目标可能越出房间；沿原视线缩短注视距离，保持朝向、俯角和 FOV。
     let candidate: UserCamera | null = null;
@@ -173,6 +189,7 @@ export function moveUserCamera(
     if (!candidate) break;
     result = candidate;
     movedMm = traveled;
+    boundaryClearance = nextBoundaryClearance;
   }
   return { camera: result, movedMm, blocked: movedMm + 0.01 < distance };
 }
@@ -227,8 +244,8 @@ function clampNumber(value: number, min: number, max: number): number {
 
 /** 在任意响应式舞台内居中放置不变形的 3:4 逻辑取景框。 */
 export function cameraViewportRect(width: number, height: number): CameraViewportRect {
-  const safeWidth = Math.max(1, width);
-  const safeHeight = Math.max(1, height);
+  const safeWidth = Number.isFinite(width) ? Math.max(1, width) : 1;
+  const safeHeight = Number.isFinite(height) ? Math.max(1, height) : 1;
   if (safeWidth / safeHeight > CAMERA_VIEWPORT_ASPECT_RATIO) {
     const viewportWidth = safeHeight * CAMERA_VIEWPORT_ASPECT_RATIO;
     return {
@@ -245,6 +262,33 @@ export function cameraViewportRect(width: number, height: number): CameraViewpor
     x: 0,
     y: (safeHeight - viewportHeight) / 2,
   };
+}
+
+/** 铺满舞台并扩展框外视野；中心 3:4 范围仍使用同一用户相机投影。 */
+export function cameraStageProjection(horizontalFovDeg: number, width: number, height: number) {
+  const safeWidth = Number.isFinite(width) ? Math.max(1, width) : 1;
+  const safeHeight = Number.isFinite(height) ? Math.max(1, height) : 1;
+  const frame = cameraViewportRect(safeWidth, safeHeight);
+  const canonicalTanHalfVertical = Math.tan(clampUserCameraFov(horizontalFovDeg) * Math.PI / 360)
+    / CAMERA_VIEWPORT_ASPECT_RATIO;
+  return {
+    aspect: safeWidth / safeHeight,
+    frame,
+    verticalFovDeg: 2 * Math.atan(canonicalTanHalfVertical * safeHeight / frame.height)
+      * 180 / Math.PI,
+  };
+}
+
+/** WebGL 读回以左下角为原点，2D 图片以左上角为原点；逐行翻转且不改变像素列。 */
+export function flipRenderPixelsVertically(pixels: Uint8Array, width: number, height: number): Uint8Array {
+  const stride = width * 4;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0
+    || pixels.length !== stride * height) throw new Error("导出像素尺寸不匹配");
+  const result = new Uint8Array(pixels.length);
+  for (let row = 0; row < height; row += 1) {
+    result.set(pixels.subarray(row * stride, (row + 1) * stride), (height - row - 1) * stride);
+  }
+  return result;
 }
 
 export function userCameraEyeHeightMm(camera: UserCamera): number {

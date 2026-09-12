@@ -28,6 +28,7 @@ import {
   toWallPoints,
 } from "./parse";
 import { resolveWallThicknessMm } from "./wall-thickness";
+import { createFloorMaterial, floorPatternForRoom, NEUTRAL_FLOOR_COLOR, type FloorPattern } from "./floor-material";
 import { formatAreaText, isAcRoomName, toOpeningSpan } from "./plan-view";
 
 // ---------- 数据层类型 ----------
@@ -39,6 +40,14 @@ export type ThreeFloor = {
   name: string;
   points: Point2D[];
   roomId: string;
+  pattern?: FloorPattern;
+  /** 仅普通封闭平顶参与室内补面；复杂或开放顶面保留原始空间形态。 */
+  ceiling?: {
+    heightMm: number | null;
+    status: "closed" | "open" | "unresolved";
+    source: "source_snapshot" | "system_default";
+    reason: string;
+  };
 };
 
 export type WallOpeningKind = "door" | "slide" | "window" | "balcony" | "bay" | "pass";
@@ -89,10 +98,35 @@ export type ThreeSceneData = {
 export const THREE_CAMERA_WIDTH = 6.2;
 export const THREE_CAMERA_HEIGHT = 4.8;
 const THREE_FLOOR_THICKNESS = 0.035;
-// 木纹贴图物理平铺尺寸:每 FLOOR_TILE_MM 重复一次,跨户型保持板材观感一致(见 repeat 计算)
-const FLOOR_TILE_MM = 1150;
 
 const DEFAULT_WALL_TOP_MM = 2800;
+
+/** 与后端 room-ceiling-v1 一致：字符串、布尔值和反向区间不作为真实标高。 */
+function wallVerticalRange(interval: Record<string, unknown> | null): { bottom: number; top: number } {
+  const bottom = interval?.s;
+  const top = interval?.e;
+  return typeof bottom === "number" && Number.isFinite(bottom) && bottom >= 0
+    && typeof top === "number" && Number.isFinite(top) && top > bottom
+    ? { bottom, top }
+    : { bottom: 0, top: DEFAULT_WALL_TOP_MM };
+}
+
+/** 顶面由服务端统一解析；旧快照没有该事实时保持开放，避免自行猜测层高和挑空。 */
+function roomCeilingForPreview(facts: Map<string, Record<string, unknown>>, roomId: string): ThreeFloor["ceiling"] {
+  const fact = facts.get(roomId);
+  if (!fact) return undefined;
+  const height = fact.height_mm;
+  const heightMm = typeof height === "number" && Number.isFinite(height) && height > 0 ? height : null;
+  const reason = getString(fact.reason);
+  return {
+    heightMm,
+    reason,
+    source: fact.source === "source_snapshot" ? "source_snapshot" : "system_default",
+    status: fact.rule_version !== "room-ceiling-v1" ? "unresolved"
+      : fact.closed === true && heightMm !== null ? "closed"
+      : reason === "explicit_open" || reason === "floor_hole" ? "open" : "unresolved",
+  };
+}
 // 酷家乐 doorType=4 为推拉门、windowType=2 为飘窗(与 2D 视图同口径)
 const SLIDE_DOOR_TYPE = 4;
 const BAY_WINDOW_TYPE = 2;
@@ -248,27 +282,6 @@ function roomDisplayName(room: Record<string, unknown>): string {
   return getString(room.name) || getString(room.roomName);
 }
 
-// 地板底色:按空间名称归类,与 2D 视图色系呼应。
-// 地板用不受光材质(所见即所得),避免顶光直射过曝洗白
-function toFloorColor(name: string): number {
-  if (/卧|儿童|榻榻米/.test(name)) {
-    return 0xf0dfc8;
-  }
-  if (/卫|浴|洗手/.test(name)) {
-    return 0xd6e6ee;
-  }
-  if (/厨/.test(name)) {
-    return 0xf0dad5;
-  }
-  if (/阳台/.test(name)) {
-    return 0xdeead2;
-  }
-  if (/书|办公/.test(name)) {
-    return 0xdde1f0;
-  }
-  return 0xece1c8;
-}
-
 function toOpeningKind(opening: Record<string, unknown>): WallOpeningKind {
   const kind = toCanonicalOpeningKind(opening);
   if (kind === "door") {
@@ -407,6 +420,8 @@ export function toThreeSceneData(
   const sourceWalls = getRecordList(structureSnapshot.walls);
   const sourceOpenings = getRecordList(structureSnapshot.openings);
   const sourceElements = getRecordList(structureSnapshot.element_mesh_summary);
+  const ceilingFacts = new Map(getRecordList(structureSnapshot.room_ceilings)
+    .map((fact) => [getString(fact.room_id), fact]));
 
   // 聚焦单空间:只渲染该空间的地板/贴边墙体/家具(与 2D 聚焦视图同口径);
   // roomShapes 等分类集合始终用全量房间,保证门窗/阳台/AC 判定不失真
@@ -464,11 +479,13 @@ export function toThreeSceneData(
           getNumber(room.areaSquareMeters) ??
           getNumber(room.area_square_meters),
       ),
-      color: toFloorColor(name),
+      color: NEUTRAL_FLOOR_COLOR,
+      pattern: floorPatternForRoom(getString(room.room_type_code) || getString(room.roomType) || name),
       id: `${roomId}-floor`,
       name: name || "未命名空间",
       points,
       roomId,
+      ceiling: roomCeilingForPreview(ceilingFacts, roomId),
     });
   }
 
@@ -486,9 +503,7 @@ export function toThreeSceneData(
     const wallId = getString(wall.wallId) || getString(wall.id) || `wall-${walls.length + 1}`;
     const thickness = resolveWallThicknessMm(wall.thickness);
     const interval = getRecord(wall.interval);
-    const bottom = Math.max(0, getNumber(interval?.s) ?? 0);
-    const rawTop = getNumber(interval?.e) ?? 0;
-    const top = rawTop > bottom ? rawTop : DEFAULT_WALL_TOP_MM;
+    const { bottom, top } = wallVerticalRange(interval);
     for (const segment of toSegments(toWallPoints(wall))) {
       if (isAcEnclosureWall(segment, thickness, roomShapes, acShapes)) {
         continue;
@@ -655,6 +670,8 @@ export function toThreeSceneData(
 // ---------- 几何构建 ----------
 
 export type StructureModel = {
+  /** 顶面单独分组，切换室内/俯瞰时直接显隐，不重新构建房间或家具。 */
+  ceilingGroup: ThreeObject;
   geometries: ThreeGeometry[];
   materials: ThreeMaterial[];
   modelGroup: ThreeObject;
@@ -677,8 +694,9 @@ export function toThreePoint(point: Point2D, bounds: GeometryBounds, scale: numb
 }
 
 export type BuildStructureOptions = {
-  // 木纹地板贴图:传入则按世界尺度平铺;缺省退回纯色不受光地板
+  // 木纹只提供轻微明暗，按世界尺度平铺；加载前后共用中性底色及受光材质。
   floorTexture?: ThreeTexture | null;
+  floorTileTexture?: ThreeTexture | null;
 };
 
 // 构建 3D 结构模型组,返回创建的全部 geometry/material 供调用方统一 dispose
@@ -699,6 +717,9 @@ export function buildStructureModelGroup(
   };
 
   const modelGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  ceilingGroup.visible = false;
+  modelGroup.add(ceilingGroup);
   const scale = getThreeWorldScale(sceneData.contentBounds);
   const mm = (value: number): number => value * scale;
 
@@ -734,36 +755,18 @@ export function buildStructureModelGroup(
     opacity: 0.54,
     transparent: true,
   }));
-  // 木纹地板:所有房间共用一张按物理尺寸平铺的受光材质。
-  // 二期:卫浴/厨房换瓷砖贴图、按房间语义选材(现阶段全屋木地板,客厅试金石够用)
-  const floorTexture = options?.floorTexture ?? null;
-  if (floorTexture) {
-    const tiles = 1 / (scale * FLOOR_TILE_MM);
-    floorTexture.repeat.set(tiles, tiles);
-    floorTexture.needsUpdate = true;
-  }
-  let woodFloorMaterial: ThreeMaterial | null = null;
-  const floorMaterialByColor = new Map<number, ThreeMaterial>();
-  const floorMaterial = (color: number): ThreeMaterial => {
-    if (floorTexture) {
-      if (!woodFloorMaterial) {
-        woodFloorMaterial = trackMaterial(new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          map: floorTexture,
-          metalness: 0,
-          roughness: 0.76,
-          side: THREE.DoubleSide,
-        }));
-      }
-      return woodFloorMaterial;
-    }
-    let material = floorMaterialByColor.get(color);
+  // 保持统一中性底色，按用途区分木地板与瓷砖；每类材质在当前场景中共享。
+  const floorMaterialByPattern = new Map<FloorPattern, ThreeMaterial>();
+  const floorMaterial = (pattern: FloorPattern): ThreeMaterial => {
+    let material = floorMaterialByPattern.get(pattern);
     if (!material) {
-      material = trackMaterial(new THREE.MeshBasicMaterial({
-        color,
-        side: THREE.DoubleSide,
+      const texture = pattern === "wood" ? options?.floorTexture : options?.floorTileTexture;
+      material = trackMaterial(createFloorMaterial(THREE, texture ?? null, pattern, {
+        worldScale: scale,
+        originXMm: (sceneData.bounds.minX + sceneData.bounds.maxX) / 2,
+        originYMm: (sceneData.bounds.minY + sceneData.bounds.maxY) / 2,
       }));
-      floorMaterialByColor.set(color, material);
+      floorMaterialByPattern.set(pattern, material);
     }
     return material;
   };
@@ -987,12 +990,36 @@ export function buildStructureModelGroup(
     shape.lineTo(firstWorldPoint.x, -firstWorldPoint.z);
 
     const geometry = trackGeometry(new THREE.ShapeGeometry(shape));
-    const floorMesh = new THREE.Mesh(geometry, floorMaterial(floor.color));
+    const floorMesh = new THREE.Mesh(geometry, floorMaterial(floor.pattern ?? floorPatternForRoom(floor.name)));
     floorMesh.rotation.set(-Math.PI / 2, 0, 0);
     floorMesh.position.set(0, THREE_FLOOR_THICKNESS, 0);
     floorMesh.userData = { roomId: floor.roomId };
     floorMesh.receiveShadow = true; // 家具/墙体阴影落到地板
     modelGroup.add(floorMesh);
+  }
+
+  // 室内顶面朝下；使用真实房间轮廓，不能用包围盒封住凹角或相邻空间。
+  // 不向上方环境光投影，避免补顶后将现有室内照明完全遮黑。
+  let ceilingMaterial: ThreeMaterial | null = null;
+  for (const floor of sceneData.floors) {
+    const ceiling = floor.ceiling;
+    if (ceiling?.status !== "closed" || ceiling.heightMm === null
+      || !Number.isFinite(ceiling.heightMm) || ceiling.heightMm <= 0
+      || floor.points.length < 3) continue;
+    const shape = new THREE.Shape();
+    const points = floor.points.map((point) => toThreePoint(point, sceneData.bounds, scale));
+    shape.moveTo(points[0].x, points[0].z);
+    for (const point of points.slice(1)) shape.lineTo(point.x, point.z);
+    shape.lineTo(points[0].x, points[0].z);
+    const geometry = trackGeometry(new THREE.ShapeGeometry(shape));
+    ceilingMaterial ??= trackMaterial(new THREE.MeshLambertMaterial({ color: 0xf7f3ec }));
+    const mesh = new THREE.Mesh(geometry, ceilingMaterial);
+    mesh.rotation.set(Math.PI / 2, 0, 0);
+    mesh.position.set(0, mm(ceiling.heightMm), 0);
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.userData = { roomId: floor.roomId, surfaceKind: "ceiling", heightMm: ceiling.heightMm };
+    ceilingGroup.add(mesh);
   }
 
   // 墙体:按洞口切分为实体段 + 洞上过梁 + 窗下矮墙,洞内按类型放构件
@@ -1091,7 +1118,7 @@ export function buildStructureModelGroup(
     modelGroup.add(mesh);
   }
 
-  return { geometries, materials, modelGroup };
+  return { ceilingGroup, geometries, materials, modelGroup };
 }
 
 // ---------- 家具 3D 输入(仅真实 glTF；无 modelUrl 不渲染) ----------

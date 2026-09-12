@@ -523,16 +523,272 @@ function navigationContext(page: PageDefinition): PageDefinition {
   return context;
 }
 
+async function cameraControlsContext() {
+  const context = navigationContext(await capturePage());
+  const events = vi.spyOn(context, "handleCameraJoystick").mockImplementation(() => {});
+  const measurements: Array<(rect: any) => void> = [];
+  context.createSelectorQuery = () => ({ select: () => ({ boundingClientRect: (callback: (rect: any) => void) => {
+    measurements.push(callback);
+    return { exec: () => {} };
+  } }) });
+  const touch = (x = 150, y = 220, identifier = 3) => ({ identifier, clientX: x, clientY: y });
+  const measure = () => measurements[measurements.length - 1]({ left: 100, top: 200, width: 100, height: 100 });
+  const start = () => {
+    context.handleJoystickStart({ detail: { touches: [touch()], changedTouches: [] } });
+    measure();
+  };
+  return { context, events, touch, measure, start };
+}
+
+describe("预览内悬浮相机操作", () => {
+  it("摇杆从底座中心计算方向，松开自身触点才结束并回中", async () => {
+    const { context, events, touch, start } = await cameraControlsContext();
+    start();
+    const first = (events.mock.calls[0][0] as any).detail;
+    expect(first).toMatchObject({ phase: "start", roomId: "room-a", forward: 1, right: 0 });
+    context.handleJoystickMove({ detail: { touches: [touch(180, 250)], changedTouches: [] } });
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "move", sessionId: first.sessionId, right: 1 });
+    context.handleJoystickEnd({ detail: { touches: [], changedTouches: [touch(150, 250, 8)] } });
+    expect(context.data.joystickActive).toBe(true);
+    context.handleJoystickEnd({ detail: { touches: [], changedTouches: [touch()] } });
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "end", sessionId: first.sessionId });
+    expect(context.data).toMatchObject({ joystickActive: false, joystickLeft: 30, joystickTop: 30 });
+  });
+
+  it("松手后的延迟测量不启动移动，等待测量时移动以最后触点为准", async () => {
+    const { context, events, touch, measure } = await cameraControlsContext();
+    context.handleJoystickStart({ detail: { touches: [touch()], changedTouches: [] } });
+    context.handleJoystickEnd({ detail: { touches: [], changedTouches: [touch()] } });
+    measure();
+    expect(events).not.toHaveBeenCalled();
+    context.handleJoystickStart({ detail: { touches: [touch()], changedTouches: [] } });
+    context.handleJoystickMove({ detail: { touches: [touch(120, 250)], changedTouches: [] } });
+    measure();
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "start", right: -1 });
+  });
+
+  it.each(["cancel", "hide", "resize", "room", "multitouch"])("%s 中断摇杆，迟到触摸不能重启", async (reason) => {
+    const { context, events, touch, start } = await cameraControlsContext();
+    context.measureCameraControls = vi.fn();
+    start();
+    if (reason === "cancel") context.cancelJoystick();
+    if (reason === "hide") context.onHide();
+    if (reason === "resize") context.onResize();
+    if (reason === "room") context.activateSpace("room-b");
+    if (reason === "multitouch") context.handleJoystickMove({ detail: { touches: [touch(), touch(180, 250, 9)], changedTouches: [] } });
+    const count = events.mock.calls.length;
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "end", roomId: "room-a" });
+    expect(context.joystickSession).toBeNull();
+    context.handleJoystickMove({ detail: { touches: [touch()], changedTouches: [] } });
+    expect(events).toHaveBeenCalledTimes(count);
+    expect(context.data.joystickActive).toBe(false);
+  });
+
+  it.each(["before-measure", "moving"])("第二指在 %s 阶段落下即取消摇杆，旧测量和移动不能重启", async phase => {
+    vi.useFakeTimers();
+    const { context, events, touch, measure } = await cameraControlsContext();
+    events.mockRestore();
+    const first = touch();
+    const second = touch(155, 225, 9);
+    context.handleJoystickStart({ detail: { touches: [first], changedTouches: [first] } });
+    if (phase === "moving") {
+      measure();
+      await vi.advanceTimersByTimeAsync(99);
+      expect(context.data.viewerCamera).not.toEqual(camera);
+    }
+    const stoppedCamera = { ...context.data.viewerCamera };
+
+    context.handleJoystickStart({ detail: { touches: [first, second], changedTouches: [second] } });
+
+    expect(context.joystickSession).toBeNull();
+    expect(context.cameraMoveTimer).toBeNull();
+    expect(context.cameraMoveSession).toBe("");
+    expect(context.data).toMatchObject({ cameraMoving: false, joystickActive: false, joystickLeft: 30, joystickTop: 30 });
+    measure();
+    context.handleJoystickMove({ detail: { touches: [first], changedTouches: [first] } });
+    context.handleJoystickEnd({ detail: { touches: [first], changedTouches: [second] } });
+    await vi.advanceTimersByTimeAsync(198);
+    expect(context.data.viewerCamera).toEqual(stoppedCamera);
+    expect(context.cameraMoveTimer).toBeNull();
+    context.clearCameraThumbnailTimer();
+  });
+
+  it("Canvas 仅携带局部 x/y 时从中心拖动可持续移动，松手立即停止", async () => {
+    vi.useFakeTimers();
+    const { context, events, measure } = await cameraControlsContext();
+    events.mockRestore();
+    const center = { identifier: 0, x: 50, y: 50 };
+    const forward = { identifier: 0, x: 50, y: 20 };
+    context.handleJoystickStart({ detail: { touches: [center], changedTouches: [center] } });
+    measure();
+    await vi.advanceTimersByTimeAsync(66);
+    expect(context.data.viewerCamera).toEqual(camera);
+    context.handleJoystickMove({ detail: { touches: [forward], changedTouches: [forward] } });
+    await vi.advanceTimersByTimeAsync(198);
+    const moved = { ...context.data.viewerCamera };
+    expect(Math.hypot(moved.eyeXMm - camera.eyeXMm, moved.eyeYMm - camera.eyeYMm)).toBeCloseTo(178.2);
+    expect(context.data.joystickTop).toBe(0);
+    context.handleJoystickEnd({ detail: { touches: [], changedTouches: [forward] } });
+    await vi.advanceTimersByTimeAsync(198);
+    expect(context.data.viewerCamera).toEqual(moved);
+    expect(context.data).toMatchObject({ cameraMoving: false, joystickActive: false, joystickTop: 30 });
+    context.clearCameraThumbnailTimer();
+  });
+
+  it("摇杆接管残留画布手势并保留实际朝向，仍能启动移动", async () => {
+    vi.useFakeTimers();
+    const { context, events, measure } = await cameraControlsContext();
+    const visible = { ...camera, eyeXMm: 800, targetXMm: 2300, targetYMm: 1500 };
+    const finish = vi.fn(() => visible);
+    context.selectComponent = vi.fn(() => ({ finishCameraInteraction: finish, interiorWorldCamera: () => visible }));
+    context.data.cameraGestureActive = true;
+    context.handleJoystickStart({ detail: { touches: [{ identifier: 0, x: 50, y: 20 }], changedTouches: [] } });
+    measure();
+    expect(finish).toHaveBeenCalledOnce();
+    expect(context.data.cameraGestureActive).toBe(false);
+    expect(context.cameraByRoom["room-a"]).toEqual(visible);
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "start", forward: 1 });
+    context.cancelJoystick();
+    context.clearCameraThumbnailTimer();
+  });
+
+  it("延迟测量采用最新 Canvas 触点，异常坐标或无触点结束会停止摇杆", async () => {
+    const { context, events, measure } = await cameraControlsContext();
+    context.handleJoystickStart({ detail: { touches: [{ identifier: 0, x: 50, y: 50 }], changedTouches: [] } });
+    context.handleJoystickMove({ detail: { touches: [{ identifier: 0, x: 80, y: 50 }], changedTouches: [] } });
+    measure();
+    expect((events.mock.lastCall![0] as any).detail).toMatchObject({ phase: "start", right: 1 });
+    context.handleJoystickMove({ detail: { touches: [{ identifier: 0, x: NaN, y: 50 }], changedTouches: [] } });
+    expect((events.mock.lastCall![0] as any).detail.phase).toBe("end");
+    expect(context.data.joystickActive).toBe(false);
+    context.handleJoystickStart({ detail: { touches: [{ identifier: 0, x: 80, y: 50 }], changedTouches: [] } });
+    measure();
+    context.handleJoystickEnd({ detail: { touches: [], changedTouches: [] } });
+    expect(context.data.joystickActive).toBe(false);
+  });
+
+  it("Canvas 面板局部坐标可以选择档位，不受页面偏移影响", async () => {
+    const { context, measure } = await cameraControlsContext();
+    context.handleCameraFovSelect = vi.fn();
+    context.handleToggleLensPanel();
+    context.handleLensPanelTap({ detail: { touches: [], changedTouches: [{ identifier: 2, x: 50, y: 28 }] } });
+    measure();
+    expect(context.handleCameraFovSelect).toHaveBeenCalledWith({ detail: {
+      roomId: "room-a", loadKey: context.data.furnitureLoadKey, fov: 74,
+    } });
+  });
+
+  it("人像入口打开面板并结束摇杆，加载时不接受视角选择", async () => {
+    const { context, events, start } = await cameraControlsContext();
+    context.handleCameraFovSelect = vi.fn();
+    start();
+    context.handleToggleLensPanel();
+    expect((events.mock.lastCall![0] as any).detail.phase).toBe("end");
+    expect(context.data.lensPanelOpen).toBe(true);
+    context.handleLensSelect({ currentTarget: { dataset: { fov: 74 } } });
+    expect(context.handleCameraFovSelect).toHaveBeenCalledWith({ detail: { roomId: "room-a", loadKey: context.data.furnitureLoadKey, fov: 74 } });
+    expect(context.data.lensPanelOpen).toBe(false);
+    context.data.furnitureLoading = true;
+    context.handleCameraFovSelect.mockClear();
+    context.handleLensSelect({ currentTarget: { dataset: { fov: 60 } } });
+    expect(context.handleCameraFovSelect).not.toHaveBeenCalled();
+  });
+
+  it("画布面板按实际触点选择档位，点击标题不触发选择", async () => {
+    const { context, touch, measure } = await cameraControlsContext();
+    context.handleCameraFovSelect = vi.fn();
+    context.handleToggleLensPanel();
+    context.handleLensPanelTap({ detail: { touches: [], changedTouches: [touch(150, 210)] } });
+    measure();
+    expect(context.handleCameraFovSelect).not.toHaveBeenCalled();
+    context.handleLensPanelTap({ detail: { x: 150, y: 228 } });
+    measure();
+    expect(context.handleCameraFovSelect).toHaveBeenCalledWith({ detail: {
+      roomId: "room-a", loadKey: context.data.furnitureLoadKey, fov: 74,
+    } });
+    expect(context.data.lensPanelOpen).toBe(false);
+  });
+
+  it.each(["reopen", "room", "load", "disabled"])("面板测量完成前 %s 后不应用旧点击", async reason => {
+    const { context, touch, measure } = await cameraControlsContext();
+    context.handleCameraFovSelect = vi.fn();
+    context.handleToggleLensPanel();
+    context.handleLensPanelTap({ detail: { touches: [], changedTouches: [touch(150, 228)] } });
+    if (reason === "reopen") {
+      context.handleToggleLensPanel();
+      context.handleToggleLensPanel();
+    }
+    if (reason === "room") context.data.activeRoomId = "room-b";
+    if (reason === "load") context.data.furnitureLoadKey += 1;
+    if (reason === "disabled") context.data.furnitureLoading = true;
+    measure();
+    expect(context.handleCameraFovSelect).not.toHaveBeenCalled();
+  });
+
+  it("面板读取实际相机 FOV，缩放得到的非档位角度展示为自定义", async () => {
+    const { context } = await cameraControlsContext();
+    context.selectComponent = vi.fn(() => ({ interiorWorldCamera: () => ({ ...camera, fovHorizontalDeg: 74 }) }));
+    context.syncLensPresentation();
+    expect(context.data.lensPresentation).toEqual({ id: "wide", label: "广角", angle: 74 });
+    context.selectComponent = vi.fn(() => ({ interiorWorldCamera: () => ({ ...camera, fovHorizontalDeg: 67 }) }));
+    context.syncLensPresentation();
+    expect(context.data.lensPresentation).toEqual({ id: "", label: "自定义", angle: 67 });
+  });
+
+  it("人像点击接管未收尾的转向手势，保留实际机位并允许选择视角", async () => {
+    vi.useFakeTimers();
+    const context = navigationContext(await capturePage());
+    const visible = { ...camera, eyeXMm: 800, targetXMm: 2300, targetYMm: 1500, fovHorizontalDeg: 67 };
+    const finish = vi.fn(() => visible);
+    context.selectComponent = vi.fn(() => ({ finishCameraInteraction: finish, interiorWorldCamera: () => visible }));
+    context.handleCameraGestureStart();
+    expect(context.data.cameraGestureActive).toBe(true);
+
+    context.handleToggleLensPanel();
+
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(context.data.cameraGestureActive).toBe(false);
+    expect(context.data.lensPanelOpen).toBe(true);
+    expect(context.cameraByRoom["room-a"]).toEqual(visible);
+    context.handleLensSelect({ currentTarget: { dataset: { fov: 74 } } });
+    expect(context.data.viewerCamera).toEqual({ ...visible, fovHorizontalDeg: 74 });
+    context.clearCameraThumbnailTimer();
+  });
+
+  it("旧手势已失效时人像入口解除残留锁，重复点击仍可关闭面板", async () => {
+    const context = navigationContext(await capturePage());
+    context.selectComponent = vi.fn(() => ({ finishCameraInteraction: () => null, interiorWorldCamera: () => camera }));
+    context.data.cameraGestureActive = true;
+    context.handleToggleLensPanel();
+    expect(context.data.cameraGestureActive).toBe(false);
+    expect(context.data.lensPanelOpen).toBe(true);
+    expect(context.data.viewerCamera).toEqual(camera);
+    context.handleToggleLensPanel();
+    expect(context.data.lensPanelOpen).toBe(false);
+  });
+
+  it.each(["furnitureLoading", "renderSubmitting", "thumbnailFreezeUrl"])("%s 期间人像入口不能接管相机或打开面板", async field => {
+    const context = navigationContext(await capturePage());
+    const finish = vi.fn(() => camera);
+    context.selectComponent = vi.fn(() => ({ finishCameraInteraction: finish }));
+    context.data[field] = field === "thumbnailFreezeUrl" ? "switch.jpg" : true;
+    context.data.cameraGestureActive = true;
+    context.handleToggleLensPanel();
+    expect(finish).not.toHaveBeenCalled();
+    expect(context.data.lensPanelOpen).toBe(false);
+  });
+});
+
 describe("唯一相机的移动与缩略图", () => {
-  it("长按移动更新唯一机位，松手后停止并保存位置", async () => {
+  it("摇杆持续推动更新唯一机位，松手后停止并保存位置", async () => {
     vi.useFakeTimers();
     const page = await capturePage();
     const context = navigationContext(page);
-    context.handleCameraMoveStart({ currentTarget: { dataset: { direction: "forward" } } });
+    context.handleCameraJoystick({ detail: { phase: "start", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 1, right: 0 } });
     await vi.advanceTimersByTimeAsync(240);
-    context.stopCameraMove();
+    context.handleCameraJoystick({ detail: { phase: "end", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 0, right: 0 } });
     const moved = { ...context.data.viewerCamera };
-    expect(moved.eyeXMm).toBeGreaterThan(camera.eyeXMm + 200);
+    expect(Math.hypot(moved.eyeXMm - camera.eyeXMm, moved.eyeYMm - camera.eyeYMm)).toBeCloseTo(207.9);
     expect(context.cameraByRoom["room-a"]).toEqual(moved);
     expect(Object.keys(context.cameraByRoom)).toEqual(["room-a"]);
     expect(context.writeStoredCameras).toHaveBeenCalled();
@@ -541,22 +797,66 @@ describe("唯一相机的移动与缩略图", () => {
     context.clearCameraThumbnailTimer();
   });
 
-  it.each(["furnitureLoading", "renderSubmitting"])("%s 期间不能移动、复位或接受相机变化", async (field) => {
+  it("同一次摇杆可减速、回中和换向，旧触摸结束不能停止新触摸", async () => {
+    vi.useFakeTimers();
+    const context = navigationContext(await capturePage());
+    const send = (phase: string, forward: number, right: number, sessionId = 1) => context.handleCameraJoystick({
+      detail: { phase, forward, right, sessionId, roomId: "room-a", loadKey: context.data.furnitureLoadKey },
+    });
+    send("start", 0.5, 0);
+    await vi.advanceTimersByTimeAsync(66);
+    const half = { ...context.data.viewerCamera };
+    expect(Math.hypot(half.eyeXMm - camera.eyeXMm, half.eyeYMm - camera.eyeYMm)).toBeCloseTo(29.7);
+    send("move", 0, 0);
+    await vi.advanceTimersByTimeAsync(66);
+    expect(context.data.viewerCamera).toEqual(half);
+    expect(context.cameraMoveTimer).not.toBeNull();
+    send("move", -0.5, 0);
+    await vi.advanceTimersByTimeAsync(66);
+    expect(context.data.viewerCamera.eyeXMm).toBeCloseTo(camera.eyeXMm);
+    send("start", 1, 0, 2);
+    send("end", 0, 0);
+    send("move", -1, 0);
+    await vi.advanceTimersByTimeAsync(66);
+    expect(context.data.viewerCamera.eyeXMm).toBeGreaterThan(camera.eyeXMm);
+    send("end", 0, 0, 2);
+    expect(context.cameraMoveTimer).toBeNull();
+    context.clearCameraThumbnailTimer();
+  });
+
+  it("视角选择保留已旋转的实际位置与朝向，旧房间和越界档位无效", async () => {
+    vi.useFakeTimers();
+    const context = navigationContext(await capturePage());
+    const visible = { ...camera, eyeXMm: 800, targetXMm: 2300, targetYMm: 1500, fovHorizontalDeg: 67 };
+    context.selectComponent = vi.fn(() => ({ interiorWorldCamera: () => visible }));
+    const choose = (fov: number, roomId = "room-a", loadKey = context.data.furnitureLoadKey) => context.handleCameraFovSelect({ detail: { roomId, loadKey, fov } });
+    choose(74, "room-b");
+    choose(74, "room-a", -1);
+    choose(100);
+    expect(context.data.viewerCamera).toEqual(camera);
+    choose(74);
+    expect(context.data.viewerCamera).toEqual({ ...visible, fovHorizontalDeg: 74 });
+    expect(context.cameraByRoom["room-a"]).toEqual(context.data.viewerCamera);
+    expect(context.writeStoredCameras).toHaveBeenCalled();
+    context.clearCameraThumbnailTimer();
+  });
+
+  it.each(["furnitureLoading", "renderSubmitting"])("%s 期间不能移动、选择视角或接受相机变化", async (field) => {
     const page = await capturePage();
     const context = navigationContext(page);
     context.data[field] = true;
-    context.handleCameraMoveStart({ currentTarget: { dataset: { direction: "right" } } });
-    context.handleResetCamera();
+    context.handleCameraJoystick({ detail: { phase: "start", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 0, right: 1 } });
+    context.handleCameraFovSelect({ detail: { roomId: "room-a", loadKey: context.data.furnitureLoadKey, fov: 74 } });
     context.handleCameraChange({ detail: { ...camera, eyeXMm: 800 } });
     expect(context.data.viewerCamera).toEqual(camera);
     expect(context.writeStoredCameras).not.toHaveBeenCalled();
   });
 
-  it("离开页面取消移动，返回后不延续上一次长按", async () => {
+  it("离开页面取消移动，返回后不延续上一次摇杆操作", async () => {
     vi.useFakeTimers();
     const page = await capturePage();
     const context = navigationContext(page);
-    context.handleCameraMoveStart({ currentTarget: { dataset: { direction: "right" } } });
+    context.handleCameraJoystick({ detail: { phase: "start", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 0, right: 1 } });
     context.onHide();
     const moved = { ...context.data.viewerCamera };
     await vi.advanceTimersByTimeAsync(1000);
@@ -565,7 +865,7 @@ describe("唯一相机的移动与缩略图", () => {
     expect(context.cameraThumbnailTimer).toBeNull();
   });
 
-  it("复位恢复默认坐标，切回房间优先恢复保存的唯一机位", async () => {
+  it("切回房间优先恢复保存的唯一机位", async () => {
     vi.useFakeTimers();
     const page = await capturePage();
     const context = navigationContext(page);
@@ -573,9 +873,7 @@ describe("唯一相机的移动与缩略图", () => {
     context.handleCameraChange({ detail: changed });
     context.activateSpace("room-a");
     expect(context.data.viewerCamera).toEqual(changed);
-    context.handleResetCamera();
-    expect(context.data.viewerCamera).toEqual(camera);
-    expect(context.cameraByRoom["room-a"]).toEqual(camera);
+    expect(context.cameraByRoom["room-a"]).toEqual(changed);
     context.clearCameraThumbnailTimer();
   });
 
@@ -637,7 +935,7 @@ describe("唯一相机的移动与缩略图", () => {
 });
 
 describe("移动后的提交一致性", () => {
-  it("提交恰好一个 room_camera，使用移动后保存的位置与朝向", async () => {
+  it("提交恰好一个 room_camera，使用移动后的位置、朝向和所选视角", async () => {
     vi.useFakeTimers();
     const create = vi.fn(async () => ({ id: "job-new", scenes: [] }));
     vi.doMock("../miniprogram/pkg-design/lib/render-space/prepare-create", () => ({
@@ -649,9 +947,10 @@ describe("移动后的提交一致性", () => {
     context.startProgress = vi.fn();
     context.pollSpace = vi.fn();
     context.refreshQuota = vi.fn();
-    context.handleCameraMoveStart({ currentTarget: { dataset: { direction: "forward" } } });
+    context.handleCameraJoystick({ detail: { phase: "start", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 1, right: 0 } });
     await vi.advanceTimersByTimeAsync(180);
     context.stopCameraMove();
+    context.handleCameraFovSelect({ detail: { roomId: "room-a", loadKey: context.data.furnitureLoadKey, fov: 74 } });
     context.clearCameraThumbnailTimer();
     const selected = { ...context.data.viewerCamera };
     await context.renderSpace("room-a");
@@ -664,13 +963,14 @@ describe("移动后的提交一致性", () => {
       fov_horizontal_deg: selected.fovHorizontalDeg,
     });
     expect(submitted[0].eye_x_mm).not.toBe(camera.eyeXMm);
+    expect(submitted[0].fov_horizontal_deg).toBe(74);
   });
 
-  it("长按途中切房间会停止旧空间移动", async () => {
+  it("摇杆操作途中切房间会停止旧空间移动", async () => {
     vi.useFakeTimers();
     const page = await capturePage();
     const context = navigationContext(page);
-    context.handleCameraMoveStart({ currentTarget: { dataset: { direction: "forward" } } });
+    context.handleCameraJoystick({ detail: { phase: "start", sessionId: 1, roomId: "room-a", loadKey: context.data.furnitureLoadKey, forward: 1, right: 0 } });
     context.activateSpace("room-b");
     const saved = { ...context.cameraByRoom["room-a"] };
     await vi.advanceTimersByTimeAsync(1000);
@@ -693,7 +993,7 @@ describe("模型就绪后的唯一默认相机", () => {
     return context;
   }
 
-  it("主场景测量后替换默认机位并更新恢复默认的目标，只保存用户调整", async () => {
+  it("主场景测量后替换默认机位，只持久化用户调整", async () => {
     const context = realRoomContext(await capturePage());
     context.calibrateDefaultCamera("room-a", realCameraRooms[0].measurements);
     expect(context.data.viewerCamera).not.toEqual(realCameraRooms[0].previousCamera);
@@ -711,7 +1011,7 @@ describe("模型就绪后的唯一默认相机", () => {
     expect(store.mock.calls[1][1]).toEqual(context.cameraByRoom);
   });
 
-  it("迟到测量不能覆盖用户选定的视角，恢复默认仍可使用新构图", async () => {
+  it("迟到测量只更新初始构图，不能覆盖用户选定的视角", async () => {
     const context = realRoomContext(await capturePage());
     context.userAdjustedCameraRooms["room-a"] = true;
     context.data.viewerCamera = realCameraRooms[0].previousCamera;

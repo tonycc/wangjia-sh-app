@@ -24,7 +24,7 @@ describe("基础平面与完整三维布局", () => {
       origin_world_y: 0, items: [value] }] } as StructureLayout;
     const overlay = toFurnitureOverlay(snapshot, layout);
     expect(overlay).toHaveLength(1);
-    expect(overlay[0].icon).toBe("/pkg-design/assets/furniture-cad/dining-table.svg");
+    expect(overlay[0].icon).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(toFurnitureOverlayItem(snapshot, { item: value, originX: 0, originY: 0,
       roomId: "r", roomLabel: "餐厅" })).toEqual(overlay[0]);
     const edit = toEditable(value);
@@ -35,14 +35,14 @@ describe("基础平面与完整三维布局", () => {
     expect(planCategory({ ...value, required_category: null })).toBe("dining_set");
     expect(isBasicPlanItem({ ...value, room_type_code: "bedroom" }, "卧室")).toBe(false);
   });
-  it("所有基础类别都有实际素材文件，不依赖展示名称", () => {
+  it("所有基础类别按真实尺寸生成图标，不依赖展示名称", () => {
     for (const [roomType, categories] of Object.entries(BASIC_PLAN_CATEGORIES)) {
       for (const code of categories) {
         const value = { ...item(code), room_type_code: roomType };
         expect(isBasicPlanItem(value, "")).toBe(true);
         const icon = basicPlanIcon(value).icon;
         expect(icon).not.toBe("");
-        expect(icon).toMatch(/^\/pkg-design\/assets\/furniture-cad\/[a-z-]+\.svg$/);
+        expect(icon).toMatch(/^data:image\/svg\+xml;base64,/);
       }
     }
   });
@@ -77,7 +77,7 @@ describe("基础平面与完整三维布局", () => {
     expect(three.find(i => i.slotId === "pendant_lamp")?.baseElevationMm).toBe(2300);
   });
   it.each(["left", "right"] as const)("%s L 型以真实比例生成线稿而非方块", side => {
-    const sofa = { ...item("sofa"), sofa_geometry: {
+    const sofa = { ...item("sofa"), width_mm: 2800, depth_mm: 1700, sofa_geometry: {
       version: "sofa-geometry-v1" as const, shape: "l_shaped" as const, chaise_side: side,
       source_ref: "fixture", revision: "1", confirmed: true as const,
       width_mm: 2800, depth_mm: 1700, height_mm: 900, main_depth_mm: 900, chaise_width_mm: 900,

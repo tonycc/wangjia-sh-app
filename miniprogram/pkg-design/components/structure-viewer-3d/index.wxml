@@ -1,15 +1,34 @@
-<view class="structure-stage">
+<view class="structure-stage" hidden="{{!active}}">
   <canvas
     id="structure-webgl"
     class="structure-webgl"
     type="webgl"
-    hidden="{{showFurnitureLoading}}"
+    hidden="{{!active || showFurnitureLoading}}"
     disable-scroll="true"
     bindtouchstart="handleViewportTouchStart"
     catchtouchmove="handleViewportTouchMove"
     bindtouchend="handleViewportTouchEnd"
     bindtouchcancel="handleViewportTouchEnd"
   ></canvas>
+  <!-- 只用于导出固定 3:4 图片；像素写入后 canvasToTempFilePath 和 dataURL 共用此画布。 -->
+  <canvas id="structure-export" type="2d" hidden style="width: 720px; height: 960px;"></canvas>
+  <!-- 分散角标没有覆盖整幅画面的容器；落在角标或文字上的手势继续交给相机。 -->
+  <block wx:if="{{showCameraFrame && cameraMode === 'interior' && interiorCamera && !showFurnitureLoading && !coverActive}}">
+    <cover-view class="camera-frame-corner camera-frame-top-left" style="left: {{cameraFrame.x}}px; top: {{cameraFrame.y}}px;" bindtouchstart="handleViewportTouchStart" catchtouchmove="handleViewportTouchMove" bindtouchend="handleViewportTouchEnd" bindtouchcancel="handleViewportTouchEnd"></cover-view>
+    <cover-view class="camera-frame-corner camera-frame-top-right" style="left: {{cameraFrame.x + cameraFrame.width - 14}}px; top: {{cameraFrame.y}}px;" bindtouchstart="handleViewportTouchStart" catchtouchmove="handleViewportTouchMove" bindtouchend="handleViewportTouchEnd" bindtouchcancel="handleViewportTouchEnd"></cover-view>
+    <cover-view class="camera-frame-corner camera-frame-bottom-left" style="left: {{cameraFrame.x}}px; top: {{cameraFrame.y + cameraFrame.height - 14}}px;" bindtouchstart="handleViewportTouchStart" catchtouchmove="handleViewportTouchMove" bindtouchend="handleViewportTouchEnd" bindtouchcancel="handleViewportTouchEnd"></cover-view>
+    <cover-view class="camera-frame-corner camera-frame-bottom-right" style="left: {{cameraFrame.x + cameraFrame.width - 14}}px; top: {{cameraFrame.y + cameraFrame.height - 14}}px;" bindtouchstart="handleViewportTouchStart" catchtouchmove="handleViewportTouchMove" bindtouchend="handleViewportTouchEnd" bindtouchcancel="handleViewportTouchEnd"></cover-view>
+    <cover-view class="camera-frame-label" style="left: {{cameraFrame.x + 8}}px; top: {{cameraFrame.y + cameraFrame.height - 27}}px;" bindtouchstart="handleViewportTouchStart" catchtouchmove="handleViewportTouchMove" bindtouchend="handleViewportTouchEnd" bindtouchcancel="handleViewportTouchEnd">3:4 出图范围</cover-view>
+  </block>
+  <!-- 工具栏使用原生覆盖层，避免 WebGL 压住模式切换和效果图入口。 -->
+  <cover-view wx:if="{{toolbarLabel}}" class="structure-toolbar-badge">{{toolbarLabel}}</cover-view>
+  <cover-view wx:if="{{showModeSwitch || showResultToggle}}" class="structure-toolbar-actions">
+    <cover-view wx:if="{{showModeSwitch}}" class="structure-mode-switch">
+      <cover-view class="structure-mode-option {{cameraMode === 'interior' ? 'structure-mode-option-active' : ''}}" role="button" aria-label="切换到360度空间预览" data-mode="interior" catchtap="handleModeSelect">360°</cover-view>
+      <cover-view class="structure-mode-option {{cameraMode === 'roomOverview' ? 'structure-mode-option-active' : ''}}" role="button" aria-label="切换到单空间俯瞰" data-mode="roomOverview" catchtap="handleModeSelect">俯瞰</cover-view>
+    </cover-view>
+    <cover-view wx:if="{{showResultToggle}}" class="structure-result-toggle" role="button" aria-label="查看效果图" catchtap="handleResultToggle">效果图</cover-view>
+  </cover-view>
   <cover-view
     wx:if="{{coverActive}}"
     class="structure-cover"

@@ -122,7 +122,7 @@ describe("品类俯视图与房间标注", () => {
     const bed = items.find((item) => item.name === "床");
     const unknown = items.find((item) => item.name === "未知件");
 
-    expect(bed?.icon).toBe("/pkg-design/assets/furniture-cad/bed.svg");
+    expect(bed?.icon).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(bed?.assetClass).toBe("furniture-cad");
     expect(unknown).toBeUndefined();
 
@@ -132,6 +132,11 @@ describe("品类俯视图与房间标注", () => {
       originX: layout.rooms[0].origin_world_x,
       originY: layout.rooms[0].origin_world_y,
       roomId: layout.rooms[0].room_id,
+      displayContext: {
+        polygon: (layout.rooms[0].polygon ?? []).map(([x,y]) => ({x,y})),
+        items: layout.rooms[0].items,
+        walls: [],
+      },
     })).toEqual(bed);
   });
 
@@ -150,15 +155,11 @@ describe("品类俯视图与房间标注", () => {
     });
   });
 
-  it("绑定模型比例异常时 CAD 线稿保持品类比例并对齐家具后沿", () => {
-    const sofaStyle = furnitureIconStyleText("沙发", 1853, 1350, true);
-    const chairStyle = furnitureIconStyleText("座椅", 700, 900, false);
-
-    expect(sofaStyle).toContain("top: 0.000%");
-    expect(sofaStyle).toContain("width: 100.000%");
-    expect(sofaStyle).not.toContain("height: 100.000%");
-    expect(chairStyle).toContain("left: 0.000%");
-    expect(chairStyle).toContain("top: 11.111%");
+  it("参数化图标完整表达占地，不再按固定品类比例二次缩小", () => {
+    expect(furnitureIconStyleText())
+      .toBe("left: 0%; top: 0%; width: 100%; height: 100%");
+    expect(furnitureIconStyleText())
+      .toBe("left: 0%; top: 0%; width: 100%; height: 100%");
   });
 
   it("房间标签避让床等家具真实占地", () => {

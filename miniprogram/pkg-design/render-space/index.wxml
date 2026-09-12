@@ -54,42 +54,43 @@
 
   <block wx:else>
     <view class="hero-wrap">
-      <view class="stage-toolbar">
-        <view class="view-badge">
-          {{stageBootstrapping ? '正在准备空间' : active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : threeDViewMode === 'roomOverview' ? '单空间俯瞰' : '360° 空间预览'}}
-        </view>
-        <view class="stage-toolbar-actions">
-          <view
-            wx:if="{{viewingThreeD && active && active.overviewCamera && active.state !== 'rendering'}}"
-            class="view-mode-switch"
-          >
-            <view
-              class="view-mode-option {{threeDViewMode === 'interior' ? 'view-mode-option-active' : ''}}"
-              data-mode="interior"
-              aria-label="切换到360度空间预览"
-              bindtap="handleSelectThreeDMode"
-            >360°</view>
-            <view
-              class="view-mode-option {{threeDViewMode === 'roomOverview' ? 'view-mode-option-active' : ''}}"
-              data-mode="roomOverview"
-              aria-label="切换到单空间俯瞰"
-              bindtap="handleSelectThreeDMode"
-            >俯瞰</view>
-          </view>
-          <view
-            wx:if="{{canShowResult}}"
-            class="view-toggle"
-            bindtap="handleToggleView"
-          >{{viewingThreeD ? '效果图' : '返回3D'}}</view>
-        </view>
-      </view>
-
       <view class="stage">
+        <cover-view class="stage-toolbar">
+          <cover-view class="view-badge">
+            {{stageBootstrapping ? '正在准备空间' : active && active.state === 'rendering' ? 'AI 渲染中' : showImage ? 'AI 效果图' : showEmptyStage ? '暂无可用视角' : threeDViewMode === 'roomOverview' ? '单空间俯瞰' : '360° 空间预览'}}
+          </cover-view>
+          <cover-view class="stage-toolbar-actions">
+            <cover-view
+              wx:if="{{viewingThreeD && active && active.overviewCamera && active.state !== 'rendering'}}"
+              class="view-mode-switch"
+            >
+              <cover-view
+                class="view-mode-option {{threeDViewMode === 'interior' ? 'view-mode-option-active' : ''}}"
+                data-mode="interior"
+                aria-label="切换到360度空间预览"
+                bindtap="handleSelectThreeDMode"
+              >360°</cover-view>
+              <cover-view
+                class="view-mode-option {{threeDViewMode === 'roomOverview' ? 'view-mode-option-active' : ''}}"
+                data-mode="roomOverview"
+                aria-label="切换到单空间俯瞰"
+                bindtap="handleSelectThreeDMode"
+              >俯瞰</cover-view>
+            </cover-view>
+            <cover-view
+              wx:if="{{canShowResult}}"
+              class="view-toggle"
+              bindtap="handleToggleView"
+            >{{viewingThreeD ? '效果图' : '返回3D'}}</cover-view>
+          </cover-view>
+        </cover-view>
+
         <view class="stage-viewer" wx:if="{{showViewer}}">
           <structure-viewer-3d
             id="space-viewer"
             active="{{!!sceneData}}"
             camera-mode="{{threeDViewMode}}"
+            show-camera-frame="{{true}}"
             interaction-enabled="{{cameraInteractionEnabled}}"
             interior-camera="{{viewerCamera}}"
             interior-eye-height-mm="{{viewerEyeHeightMm}}"
@@ -116,6 +117,7 @@
             bind:scalechange="handleOverviewScaleChange"
           />
         </view>
+
 
         <image
           wx:if="{{thumbnailFreezeUrl}}"
@@ -168,17 +170,45 @@
           <view class="stage-image-loading-spinner"></view>
           <view class="stage-image-loading-text">正在加载效果图…</view>
         </view>
-      </view>
-    </view>
-
-    <view wx:if="{{showViewer && threeDViewMode === 'interior'}}" class="camera-navigation">
-      <view class="camera-navigation-caption" aria-live="polite">{{navigationNotice || '拖动画面转向，按住方向键移动位置'}}</view>
-      <view class="camera-controls">
-        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="left" aria-label="向左移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">左移</button>
-        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="forward" aria-label="向前移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">前进</button>
-        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="backward" aria-label="向后移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">后退</button>
-        <button class="camera-key" disabled="{{!cameraInteractionEnabled}}" data-direction="right" aria-label="向右移动相机" bindtouchstart="handleCameraMoveStart" bindtouchend="stopCameraMove" bindtouchcancel="stopCameraMove">右移</button>
-        <button class="camera-key camera-reset" disabled="{{!cameraInteractionEnabled}}" bindtap="handleResetCamera">恢复默认</button>
+        <!-- 小尺寸透明画布悬浮在 WebGL 之上，控件外的画面继续响应拖动。 -->
+        <block wx:if="{{showViewer && viewingThreeD && threeDViewMode === 'interior' && !stageBootstrapping && firstSpaceReady && !thumbnailFreezeUrl}}">
+          <camera-control-surface
+            id="camera-joystick"
+            class="camera-joystick"
+            kind="joystick"
+            engaged="{{joystickActive}}"
+            knob-left="{{joystickLeft}}"
+            knob-top="{{joystickTop}}"
+            disabled="{{!cameraInteractionEnabled}}"
+            role="button"
+            aria-label="移动摇杆，向上前进、向下后退，左右和斜向推动移动，松手停止"
+            aria-disabled="{{!cameraInteractionEnabled}}"
+            bind:controltouchstart="handleJoystickStart"
+            bind:controltouchmove="handleJoystickMove"
+            bind:controltouchend="handleJoystickEnd"
+            bind:controltouchcancel="cancelJoystick"
+          />
+          <camera-control-surface
+            wx:if="{{lensPanelOpen}}"
+            class="camera-lens-panel"
+            kind="lens"
+            selected-fov="{{lensPresentation.angle}}"
+            disabled="{{!cameraInteractionEnabled}}"
+            aria-label="视角选择，从上到下为广角74度、标准60度、人眼55度、长焦50度"
+            bind:controltap="handleLensPanelTap"
+          />
+          <camera-control-surface
+            class="camera-lens-trigger"
+            kind="person"
+            disabled="{{!cameraInteractionEnabled}}"
+            engaged="{{lensPanelOpen}}"
+            role="button"
+            aria-label="选择视角角度，当前{{lensPresentation.label}}{{lensPresentation.angle}}度"
+            aria-expanded="{{lensPanelOpen}}"
+            aria-disabled="{{!cameraInteractionEnabled}}"
+            bind:controltap="handleToggleLensPanel"
+          />
+        </block>
       </view>
     </view>
 
@@ -240,7 +270,7 @@
           class="render-button {{renderDisabled ? 'render-button-disabled' : ''}}"
           data-contract-action="createRenderJob"
           bindtap="handleTapRender"
-        >{{renderButtonText}}</view>
+        ><text class="render-button-label">{{renderButtonText}}</text></view>
       </view>
     </view>
   </block>

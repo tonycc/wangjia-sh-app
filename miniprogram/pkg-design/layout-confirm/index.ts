@@ -26,7 +26,7 @@ import {
   toLocalFurnitureWalls,
   toConfirmStructure,
   toFurnitureOverlay,
-  toFurnitureOverlayItem,
+  toFurnitureOverlayRoom,
   withNumberedRoomNames,
 } from "../lib/floorplan/plan-view";
 import type {
@@ -482,6 +482,7 @@ Page({
   data: {
     pageVisible: true,
     creating: false,
+    renderEntryFailed: false,
     createJobIdempotencyKey: "",
     errorMessage: "",
     loading: false,
@@ -552,6 +553,8 @@ Page({
   furnitureDragRenderInFlight: false,
   furnitureDragRenderQueued: false,
   navigationPending: false,
+  // 打开效果页的代次；离页、重新显示后，旧保存和路由回调不能恢复或跳转新状态。
+  renderEntryGeneration: 0,
   pageAlive: false,
   threePreviewResumeNeeded: false,
 
@@ -581,6 +584,7 @@ Page({
   },
 
   onUnload() {
+    this.renderEntryGeneration += 1;
     this.pageAlive = false;
     this.navigationPending = false;
     this.furnitureDragRenderActiveId = "";
@@ -598,6 +602,7 @@ Page({
   },
 
   onHide() {
+    this.renderEntryGeneration += 1;
     // navigateTo 后仍保留保存 worker，只暂停预览；不能用 pageAlive=false 丢掉布局保存。
     this.setData({ pageVisible: false });
     this.threePreviewResumeNeeded = Boolean(this.layoutData);
@@ -612,12 +617,10 @@ Page({
 
   onShow() {
     this.pageAlive = true;
+    this.renderEntryGeneration += 1;
     this.navigationPending = false;
-    this.setData({ pageVisible: true });
     // navigateTo 成功后本页仍在页面栈中；仅在重新显示时允许下一次跳转。
-    if (this.data.navigating || this.data.creating) {
-      this.setData({ creating: false, navigating: false });
-    }
+    this.setData({ pageVisible: true, creating: false, navigating: false, renderEntryFailed: false });
 
     const plan = this.data.plan;
     if (!plan) {
@@ -632,6 +635,10 @@ Page({
       });
       this.setData({ previewStructure: this.buildStructureView() });
     }
+    this.resumeThreePreviewIfNeeded();
+  },
+
+  resumeThreePreviewIfNeeded() {
     if (this.threePreviewResumeNeeded && this.layoutData) {
       this.threePreviewResumeNeeded = false;
       // 返回时继续展示本地未保存摆位，不以服务端旧坐标覆盖草稿。
@@ -816,7 +823,7 @@ Page({
 
   /** 鸟瞰 3D：artifact 保留为 3D 真源，相同资产版本/家具语义只请求一个代表房间。 */
   async loadThreePreviewFurniture(focusRoomId: string, draftLayout?: StructureLayout): Promise<void> {
-    if (!this.pageAlive || !this.data.pageVisible) {
+    if (!this.pageAlive || !this.data.pageVisible || this.data.creating) {
       this.threePreviewResumeNeeded = true;
       return;
     }
@@ -1088,6 +1095,7 @@ Page({
         skipped: [],
         actual_coverage: sourceRoom?.actual_coverage ?? 0,
         target_coverage: sourceRoom?.target_coverage ?? 0,
+        quality_warnings: sourceRoom?.quality_warnings ?? [],
       };
     });
     const draftLayout = { ...this.layoutData, rooms } as StructureLayout;
@@ -1116,8 +1124,8 @@ Page({
     return item ? { item, room } : null;
   },
 
-  // touchmove 期间只更新当前家具的两个展示字段，并等待上一次 setData 落到视图层后
-  // 再发送最新坐标。这样高频事件会自然合并，不会在松手后继续回放旧帧。
+  // touchmove 联合重算当前房间，只提交显示有变化的家具字段；每次等待上一次
+  // setData 落到视图层再发送最新坐标，避免关联倍率不同步或松手后回放旧帧。
   queueFurnitureDragRender(id: string) {
     this.furnitureDragRenderActiveId = id;
     this.furnitureDragRenderQueued = true;
@@ -1136,36 +1144,43 @@ Page({
     }
     const id = this.furnitureDragRenderActiveId;
     const target = this.resolveFurnitureDragTarget(id);
-    const furnitureIndex = this.data.previewFurniture.findIndex((item) => item.id === id);
-    if (!target || furnitureIndex < 0) {
+    if (!target || !this.data.previewFurniture.some(item => item.id === id)) {
       this.furnitureDragRenderQueued = false;
       return;
     }
-    const invalid = validateFurniture(
-      [target.item],
+    const invalidIds = validateFurniture(
+      target.room.items,
       target.room.polygonLocal,
       target.room.wallsLocal,
-    ).length > 0;
-    const overlayItem = toFurnitureOverlayItem(this.structureSnapshot, {
+    ).map(violation => `${target.room.roomId}-${violation.slotId}`);
+    const overlays = toFurnitureOverlayRoom(this.structureSnapshot, {
       focusRoomId: this.data.focusRoomId || undefined,
-      invalid,
-      item: toOverrideItem(target.item),
+      invalidIds,
       originX: target.room.originX,
       originY: target.room.originY,
       roomId: target.room.roomId,
       roomLabel: target.room.label,
+      displayContext: {
+        polygon: target.room.polygonLocal,
+        items: target.room.items.map(toOverrideItem),
+        walls: target.room.wallsLocal,
+      },
     });
-    if (!overlayItem) {
-      this.furnitureDragRenderQueued = false;
-      return;
+    const indices = new Map(this.data.previewFurniture.map((item, index) => [item.id, index]));
+    const patch: Record<string, string | number | boolean> = {};
+    for (const overlay of overlays) {
+      const index = indices.get(overlay.id);
+      if (index === undefined) continue;
+      const previous = this.data.previewFurniture[index];
+      for (const field of ["invalid", "styleText", "detailSizeRpx"] as const) {
+        if (previous[field] !== overlay[field]) patch[`previewFurniture[${index}].${field}`] = overlay[field];
+      }
     }
 
     this.furnitureDragRenderQueued = false;
+    if (!Object.keys(patch).length) return;
     this.furnitureDragRenderInFlight = true;
-    this.setData({
-      [`previewFurniture[${furnitureIndex}].invalid`]: overlayItem.invalid,
-      [`previewFurniture[${furnitureIndex}].styleText`]: overlayItem.styleText,
-    }, () => {
+    this.setData(patch, () => {
       this.furnitureDragRenderInFlight = false;
       if (
         this.pageAlive &&
@@ -1498,7 +1513,7 @@ Page({
   },
 
   handleUndoFurniture() {
-    if (this.layoutEditingLocked) {
+    if (this.layoutEditingLocked || this.navigationPending) {
       return;
     }
     const previous = this.furnitureUndoStack.pop();
@@ -1510,7 +1525,7 @@ Page({
   },
 
   handleRedoFurniture() {
-    if (this.layoutEditingLocked) {
+    if (this.layoutEditingLocked || this.navigationPending) {
       return;
     }
     const next = this.furnitureRedoStack.pop();
@@ -1523,6 +1538,7 @@ Page({
 
   // 2D 布局图 / 鸟瞰 3D 切换。3D 为整屋浏览(拖拽旋转 + 捏合缩放),家具编辑仍在 2D
   async handleSwitchLayoutMode(event: WechatMiniprogram.TouchEvent) {
+    if (this.navigationPending) return;
     const mode = String(event.currentTarget.dataset.mode ?? "2d") === "3d" ? "3d" : "2d";
     if (mode !== this.data.viewMode) {
       this.setData({ viewMode: mode });
@@ -1664,12 +1680,14 @@ Page({
   },
 
   handleToggleSpacePanel() {
+    if (this.navigationPending) return;
     this.setData({ spacePanelVisible: !this.data.spacePanelVisible });
   },
 
   // 按空间查看:聚焦单空间(只显示该空间的结构与家具并放大),空 id = 回到全屋。
   // 面板保持展开便于连续切换对比,由右上角关闭按钮手动收起
   handleSelectSpace(event: WechatMiniprogram.TouchEvent) {
+    if (this.navigationPending) return;
     const roomId = String(event.currentTarget.dataset.roomId ?? "");
 
     if (roomId === this.data.focusRoomId) {
@@ -1692,13 +1710,29 @@ Page({
     void this.loadThreePreviewFurniture(roomId);
   },
 
+  isRenderEntryCurrent(generation: number): boolean {
+    return this.pageAlive && this.data.pageVisible && this.data.creating
+      && generation === this.renderEntryGeneration;
+  },
+
+  restoreLayoutAfterRenderEntryFailure(generation: number, snapshotId: string, message = "") {
+    if (!this.isRenderEntryCurrent(generation)) return;
+    clearRenderSpaceHandoff(snapshotId);
+    this.navigationPending = false;
+    // 打开失败不写入替换整页的 errorMessage，保留编辑状态和当前视角供重试。
+    this.setData({ creating: false, navigating: false, renderEntryFailed: true });
+    this.resumeThreePreviewIfNeeded();
+    if (message) wx.showToast({ icon: "none", title: message, duration: 2400 });
+  },
+
   async handleCreateRenderJob() {
     const plan = this.data.plan;
     const style = this.data.style;
     const snapshotId = this.data.structureSnapshotId;
 
     if (
-      this.data.loading ||
+      !this.pageAlive || !this.data.pageVisible ||
+      this.data.loading || this.furnitureDragRenderActiveId ||
       this.navigationPending ||
       this.data.previewLoading ||
       this.data.layoutPresentation !== "final" ||
@@ -1712,58 +1746,56 @@ Page({
       return;
     }
 
+    const generation = ++this.renderEntryGeneration;
     this.navigationPending = true;
-    this.setData({ creating: true, errorMessage: "", navigating: true });
+    let failureMessage = "布局保存失败，请重试";
+    try {
+      // 先让视图层隐藏原生画布并绘制过渡页，再开始保存和路由准备。
+      await new Promise<void>((resolve) => this.setData({
+        creating: true, errorMessage: "", navigating: true, renderEntryFailed: false,
+      }, resolve));
+      if (!this.isRenderEntryCurrent(generation)) return;
 
-    // 渲染前等待正在进行或排队中的所有布局保存；失败时阻断跳转。
-    if (!(await this.autoSaveLayout())) {
-      if (this.pageAlive) {
-        this.navigationPending = false;
-        this.setData({ creating: false, navigating: false });
+      // 渲染前等待正在进行或排队中的所有布局保存；失败时阻断跳转。
+      if (!(await this.autoSaveLayout())) {
+        // 保存入口已显示具体失败原因；这里恢复布局和重试按钮，避免重复提示。
+        this.restoreLayoutAfterRenderEntryFailure(generation, snapshotId);
+        return;
       }
-      return;
-    }
 
-    // 自动保存期间用户可能已经通过系统返回离页，禁止销毁后的页面继续发起路由。
-    if (!this.pageAlive) {
-      return;
-    }
+      // 自动保存期间可能返回、切到后台或开始另一轮打开，旧任务不得继续路由。
+      if (!this.isRenderEntryCurrent(generation)) return;
+      failureMessage = "效果页面打开失败，请重试";
 
-    // 上一页已经持有服务端确认后的结构与布局。通过同运行时的一次性交接让效果页
-    // 同步构建首屏，避免跳转后为相同数据再次展示整页等待态。
-    if (
-      this.structureSnapshot?.id === snapshotId
-      && this.layoutData?.structure_snapshot_id === snapshotId
-    ) {
-      stageRenderSpaceHandoff({
-        layout: this.layoutData,
-        sourcePlanId: plan.plan_id,
-        snapshotId,
-        structure: this.structureSnapshot,
-        styleId: style.id,
-      });
-    }
-
-    // 逐空间渲染:进入效果页(plan/style 已存于 storage),用户在页内选空间逐个渲染。
-    // 带上当前聚焦空间,效果页固定该视图,不在缩略图加载时跳房。
-    const focusRoomId = this.data.focusRoomId;
-    const roomQuery = focusRoomId
-      ? `&roomId=${encodeURIComponent(focusRoomId)}`
-      : "";
-    wx.navigateTo({
-      url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(snapshotId)}${roomQuery}`,
-      fail: () => {
-        clearRenderSpaceHandoff(snapshotId);
-        this.navigationPending = false;
-        if (!this.pageAlive) {
-          return;
-        }
-        this.setData({
-          creating: false,
-          errorMessage: "效果页面打开失败，请重试",
-          navigating: false,
+      // 上一页已经持有服务端确认后的结构与布局。通过同运行时的一次性交接让效果页
+      // 同步构建首屏，避免跳转后为相同数据再次展示整页等待态。
+      if (
+        this.structureSnapshot?.id === snapshotId
+        && this.layoutData?.structure_snapshot_id === snapshotId
+      ) {
+        stageRenderSpaceHandoff({
+          layout: this.layoutData,
+          sourcePlanId: plan.plan_id,
+          snapshotId,
+          structure: this.structureSnapshot,
+          styleId: style.id,
         });
-      },
-    });
+      }
+
+      // 逐空间渲染:进入效果页(plan/style 已存于 storage),用户在页内选空间逐个渲染。
+      // 带上当前聚焦空间,效果页固定该视图,不在缩略图加载时跳房。
+      const focusRoomId = this.data.focusRoomId;
+      const roomQuery = focusRoomId
+        ? `&roomId=${encodeURIComponent(focusRoomId)}`
+        : "";
+      wx.navigateTo({
+        url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(snapshotId)}${roomQuery}`,
+        fail: () => {
+          this.restoreLayoutAfterRenderEntryFailure(generation, snapshotId, failureMessage);
+        },
+      });
+    } catch {
+      this.restoreLayoutAfterRenderEntryFailure(generation, snapshotId, failureMessage);
+    }
   },
 });

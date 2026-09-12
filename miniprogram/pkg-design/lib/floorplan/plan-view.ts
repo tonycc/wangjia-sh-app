@@ -9,6 +9,7 @@ import type {
 } from "./furniture-edit";
 import { isBasicPlanItem } from "./basic-plan-policy";
 import { basicPlanIcon } from "./basic-plan-icons";
+import { furnitureDisplayScale, furnitureDisplayScales, type FurnitureDisplayContext } from "./furniture-display-scale";
 import type { GeometryBounds, Point2D, Segment2D } from "./geometry";
 import {
   buildGeometryBounds,
@@ -1844,7 +1845,9 @@ export type PlanFurniture = {
   assetClass: "furniture-cad";
   id: string;
   icon: string; // 类别 CAD SVG 路径或按审核尺寸生成的 SVG
-  iconStyleText: string; // 在真实占地容器内等比缩放；靠墙件后沿对齐
+  iconStyleText: string; // 图标填满展示框；展示倍率不写回真实尺寸
+  simpleIcon: string;
+  detailSizeRpx: number;
   invalid: boolean;
   name: string;
   slotId: string;
@@ -1859,6 +1862,8 @@ type FurnitureOverlayItemInput = {
   originY: number;
   roomId: string;
   roomLabel?: string;
+  displayContext?: FurnitureDisplayContext;
+  displayScale?: number;
 };
 
 // 舞台比例(rpx/mm):家具拖拽时把舞台位移换算回世界毫米
@@ -1875,7 +1880,7 @@ function buildFurnitureOverlayItem(
 ): PlanFurniture | null {
   const { item, originX, originY, roomId } = input;
   if (!isBasicPlanItem(item, input.roomLabel ?? "")) return null;
-  const { icon, name: iconName } = basicPlanIcon(item);
+  const { icon } = basicPlanIcon(item);
   if (!icon) return null;
   const center = toStagePoint(
     {
@@ -1887,27 +1892,21 @@ function buildFurnitureOverlayItem(
   const planSize = item.sofa_geometry
     ? { widthMm: item.width_mm, depthMm: item.depth_mm }
     : furniturePlanSizeMm(item.name, item.width_mm, item.depth_mm);
-  const width = planSize.widthMm * mapper.scale;
-  const depth = planSize.depthMm * mapper.scale;
+  const displayScale = input.displayScale ?? furnitureDisplayScale(item, input.displayContext);
+  const width = planSize.widthMm * mapper.scale * displayScale;
+  const depth = planSize.depthMm * mapper.scale * displayScale;
 
   if (width < 2 || depth < 2) {
     return null;
   }
 
   const id = `${roomId}-${item.slot_id}`;
-  const iconStyleText = item.sofa_geometry
-    ? "left: 0%; top: 0%; width: 100%; height: 100%"
-    : icon
-    ? furnitureIconStyleText(
-      iconName,
-      planSize.widthMm,
-      planSize.depthMm,
-      ["primary", "desk", "storage", "fixture"].includes(item.role),
-    )
-    : "";
+  const iconStyleText = furnitureIconStyleText();
   return {
     assetClass: "furniture-cad",
     icon,
+    simpleIcon: basicPlanIcon(item, "simple").icon,
+    detailSizeRpx: Math.min(width, depth),
     iconStyleText,
     id,
     invalid: input.invalid ?? false,
@@ -1925,7 +1924,7 @@ function buildFurnitureOverlayItem(
   };
 }
 
-// 拖拽热路径只换算当前家具，避免每个 touchmove 重建并跨线程传输整屋家具数组。
+// 单件换算入口；拖拽需要同步关联家具时使用下方的房间批量入口。
 export function toFurnitureOverlayItem(
   structureSnapshot: StructureSnapshot,
   input: FurnitureOverlayItemInput,
@@ -1942,6 +1941,42 @@ export function toFurnitureOverlayItem(
   }, mapper) : null;
 }
 
+type FurnitureOverlayRoomInput = {
+  focusRoomId?: string;
+  originX: number;
+  originY: number;
+  roomId: string;
+  roomLabel: string;
+  displayContext: FurnitureDisplayContext;
+  invalidIds?: readonly string[];
+};
+
+function buildRoomFurnitureOverlay(input: FurnitureOverlayRoomInput, mapper: StageMapper): PlanFurniture[] {
+  if (isAcRoomName(input.roomLabel) || (input.focusRoomId && input.roomId !== input.focusRoomId)) return [];
+  const invalidSet = new Set(input.invalidIds ?? []);
+  const scales = furnitureDisplayScales(input.displayContext);
+  const overlays: PlanFurniture[] = [];
+  for (const item of input.displayContext.items) {
+    const overlay = buildFurnitureOverlayItem({
+      ...input,
+      item,
+      invalid: invalidSet.has(`${input.roomId}-${item.slot_id}`),
+      displayScale: scales.get(item.slot_id) ?? 1,
+    }, mapper);
+    if (overlay) overlays.push(overlay);
+  }
+  return overlays;
+}
+
+/** 拖拽按房间联合换算：每帧只建立一次映射和倍率，页面再增量提交变化字段。 */
+export function toFurnitureOverlayRoom(
+  structureSnapshot: StructureSnapshot,
+  input: FurnitureOverlayRoomInput,
+): PlanFurniture[] {
+  const mapper = buildSnapshotMapper(structureSnapshot, input.focusRoomId);
+  return mapper ? buildRoomFurnitureOverlay(input, mapper) : [];
+}
+
 export function toFurnitureOverlay(
   structureSnapshot: StructureSnapshot,
   layout: StructureLayout,
@@ -1954,7 +1989,6 @@ export function toFurnitureOverlay(
     return [];
   }
 
-  const invalidSet = new Set(invalidIds ?? []);
   const items: PlanFurniture[] = [];
   for (const room of layout.rooms) {
     if (isAcRoomName(room.room_label)) {
@@ -1963,24 +1997,20 @@ export function toFurnitureOverlay(
     if (focusRoomId && room.room_id !== focusRoomId) {
       continue;
     }
-    for (const item of room.items) {
-      const id = `${room.room_id}-${item.slot_id}`;
-      const overlayItem = buildFurnitureOverlayItem(
-        {
-          focusRoomId,
-          invalid: invalidSet.has(id),
-          item,
-          originX: room.origin_world_x,
-          originY: room.origin_world_y,
-          roomId: room.room_id,
-          roomLabel: room.room_label,
-        },
-        mapper,
-      );
-      if (overlayItem) {
-        items.push(overlayItem);
-      }
-    }
+    const displayContext: FurnitureDisplayContext = {
+      polygon: (room.polygon ?? []).map(([x, y]) => ({ x, y })),
+      items: room.items,
+      walls: toLocalFurnitureWalls(structureSnapshot, room.origin_world_x, room.origin_world_y),
+    };
+    items.push(...buildRoomFurnitureOverlay({
+      focusRoomId,
+      invalidIds,
+      originX: room.origin_world_x,
+      originY: room.origin_world_y,
+      roomId: room.room_id,
+      roomLabel: room.room_label,
+      displayContext,
+    }, mapper));
   }
   return items;
 }

@@ -38,13 +38,13 @@
 
 样本 A，修复前：
 
-![样本 A 修复前](assets/render-camera-diagnostics-2026-09-06/morning-before.png)
+![样本 A 修复前](../../assets/render-camera-diagnostics-2026-09-06/morning-before.png)
 
 样本 A，修复后：
 
-![样本 A 修复后](assets/render-camera-diagnostics-2026-09-06/morning-after.png)
+![样本 A 修复后](../../assets/render-camera-diagnostics-2026-09-06/morning-after.png)
 
-样本 B：[修复前](assets/render-camera-diagnostics-2026-09-06/latest-before.png)、[修复后](assets/render-camera-diagnostics-2026-09-06/latest-after.png)。
+样本 B：[修复前](../../assets/render-camera-diagnostics-2026-09-06/latest-before.png)、[修复后](../../assets/render-camera-diagnostics-2026-09-06/latest-after.png)。
 
 修复后前景侧墙不再挡在主体前面，整体构图居中。图中仍有大片背景墙、地板和偏小的沙发本体，**没有达到参考视频的最终观感**。这与组合资产按单件缩小、当前房间内容以及固定竖向画幅有关，不能把几何指标合格等同于视觉验收完成。
 
@@ -86,11 +86,11 @@
 
 修复前：
 
-![主卧修复前：衣柜侧板占据画面左侧](assets/render-camera-diagnostics-2026-09-06/bedroom-before.png)
+![主卧修复前：衣柜侧板占据画面左侧](../../assets/render-camera-diagnostics-2026-09-06/bedroom-before.png)
 
 修复后：
 
-![主卧修复后：默认机位避开衣柜，床居中](assets/render-camera-diagnostics-2026-09-06/bedroom-after.png)
+![主卧修复后：默认机位避开衣柜，床居中](../../assets/render-camera-diagnostics-2026-09-06/bedroom-after.png)
 
 以上为同一床、衣柜和结构在本机使用项目渲染代码的实际画面。主卧此项修复不依赖更新模型，也不代表已完成微信真机验收。重新编译后进入主卧；如此前保存过手动视角，点击“恢复默认”使用新构图。
 

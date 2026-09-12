@@ -6,13 +6,11 @@
 ## 首次安装
 
 ```sh
-# 需要具有 read:packages 权限且已获包级 Read 授权的 GitHub 凭据（私有契约包 @tonycc/api-client）
-export CONTRACT_PACKAGE_READ_TOKEN='YOUR_READ_PACKAGES_TOKEN'  # 或 $(gh auth token)（需 read:packages）
 npm ci
 ```
 
-仓库根目录的 `.npmrc` 已将 `@tonycc` scope 映射到 GitHub Packages，Token 只通过
-环境变量注入，不写入任何文件。
+默认安装直接使用仓库 `vendor/` 目录中的本地契约包归档文件
+`tonycc-api-client-*.tgz`，无需额外配置包仓库凭据。
 
 ## 日常验证
 
@@ -46,9 +44,9 @@ npm run check:ai-render-retired-paths  # AI 旧路径/敏感信息静态扫描
 
 ## API 契约升级
 
-- 契约类型来自 `@tonycc/api-client`（GitHub Packages，精确版本 pin）。
-- 后端契约更新后，由平台仓库发布新版本契约包；本仓库通过修改
-  `package.json` 中的精确版本号升级，并重新 `npm install`。
+- 契约类型来自 `@tonycc/api-client` 的仓库内 tgz 包（精确版本 pin）。
+- 后端契约更新后，将新的 tgz 包放入 `vendor/`，再同步修改 `package.json`
+  中的精确版本路径并重新 `npm install`。
 - 升级契约版本后必须执行全量验证命令；破坏性契约变更遵循平台侧的兼容策略，
   不允许小程序与后端同时发布破坏性变更。
 

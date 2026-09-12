@@ -9,7 +9,10 @@
 node_modules/
 miniprogram_npm/
 dist/
+coverage/
 .pytest_cache/
+*.tsbuildinfo
+.eslintcache
 
 # Local agent/workflow state
 .superpowers/

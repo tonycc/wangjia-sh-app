@@ -3,6 +3,12 @@
 本文档固化微信小程序（本仓库）的版本号、tag、提交 SHA、契约包版本与发布记录
 规则。发布动作（体验版/正式版）仅由发布管理员执行。
 
+相关文档：
+
+- [文档索引](README.md)
+- [微信端发布检查手册](wechat-miniapp-release-checklist.md)
+- [发布记录目录](release-records/README.md)
+
 ## 角色
 
 | 角色 | 职责 | 当前担任者 |
@@ -32,7 +38,8 @@
 ## 发布记录模板
 
 每次体验版/正式版发布，在 `docs/release-records/` 新建
-`YYYY-MM-DD-v<version>.md`，内容：
+`YYYY-MM-DD-v<version>.md`，也可先参考 [发布记录目录](release-records/README.md)
+中的最近样例。内容：
 
 ```text
 发布日期:
@@ -54,3 +61,7 @@ git tag:
 - 代码回退：基于上一可用 tag 修复或 revert，不使用 force push。
 - 微信侧回退：正式版异常时在微信公众平台回退到上一版本；体验版直接重传上一 tag。
 - 契约包回退：将 `@tonycc/api-client` pin 回上一不可变版本并全量验证。
+
+发布前的自动验证、人工验收和结果留痕口径，以
+[微信端发布检查手册](wechat-miniapp-release-checklist.md) 与
+[发布记录目录](release-records/README.md) 为准。

@@ -1,5 +1,8 @@
 # 权威切换公告（WX-REPO-001 迁移任务 6）
 
+> 归档说明：本文档保留仓库权威切换时的历史语义，不作为当前开发和发布的主入口。
+> 当前规则请以 `docs/README.md` 中列出的有效文档为准。
+
 ## 切换结论
 
 自本次公告发布起，`wangjia-sh-app` 是 AI 装修渲染平台 C 端微信小程序的
@@ -20,7 +23,7 @@
 
 ## 开发者行动项
 
-- 使用本仓库进行日常开发，首次安装见 [本地开发说明](local-development.md)。
+- 使用本仓库进行日常开发，首次安装见 [本地开发说明](../../local-development.md)。
 - 微信开发者工具直接打开本仓库根目录；`project.private.config.json` 仅本地使用。
 - 旧平台仓库中如有未合并的小程序改动，须移植到本仓库后提交，旧分支不再合并。
 
@@ -29,7 +32,7 @@
 - `main` 为受保护分支，CI（typecheck、lint、test、validate、退役路径扫描）
   全绿才能合并。
 - 发布 tag（`v*`）仅发布管理员创建；发布前按
-  [发布检查手册](wechat-miniapp-release-checklist.md) 执行全量验证与人工验收。
+  [发布检查手册](../../wechat-miniapp-release-checklist.md) 执行全量验证与人工验收。
 
 ## 联系与答疑
 

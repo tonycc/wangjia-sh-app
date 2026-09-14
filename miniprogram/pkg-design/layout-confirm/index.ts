@@ -90,6 +90,14 @@ type EditRoomState = {
   roomId: string;
 };
 
+type LayoutValidationViolation = {
+  kind: string;
+  message: string;
+  slot_id: string;
+};
+
+type DirtyLayoutItems = Map<string, Set<string>>;
+
 const FURNITURE_WALL_SNAP_THRESHOLD_MM = 300;
 const FURNITURE_PRESENTATION_EPSILON_MM = 0.5;
 const FURNITURE_PRESENTATION_EPSILON_DEG = 0.05;
@@ -168,6 +176,55 @@ function furnitureLayoutChanged(before: EditRoomState[], after: EditRoomState[])
     }
   }
   return false;
+}
+
+function changedFurnitureSlots(
+  before: EditRoomState[],
+  after: EditRoomState[],
+): Array<{ roomId: string; slotId: string }> {
+  const previousByRoom = new Map(before.map((room) => [room.roomId, room]));
+  const changed: Array<{ roomId: string; slotId: string }> = [];
+  for (const room of after) {
+    const previousBySlot = new Map(
+      (previousByRoom.get(room.roomId)?.items ?? []).map((item) => [item.slotId, item]),
+    );
+    for (const item of room.items) {
+      const previous = previousBySlot.get(item.slotId);
+      if (
+        !previous ||
+        previous.xMm !== item.xMm ||
+        previous.yMm !== item.yMm ||
+        previous.orientationDeg !== item.orientationDeg
+      ) {
+        changed.push({ roomId: room.roomId, slotId: item.slotId });
+      }
+    }
+  }
+  return changed;
+}
+
+function cloneDirtyLayoutItems(source: DirtyLayoutItems): DirtyLayoutItems {
+  return new Map([...source].map(([roomId, slotIds]) => [roomId, new Set(slotIds)]));
+}
+
+function mergeDirtyLayoutItems(target: DirtyLayoutItems, source: DirtyLayoutItems) {
+  for (const [roomId, slotIds] of source) {
+    const current = target.get(roomId) ?? new Set<string>();
+    for (const slotId of slotIds) current.add(slotId);
+    target.set(roomId, current);
+  }
+}
+
+function layoutValidationViolations(error: ApiError): LayoutValidationViolation[] {
+  if (typeof error.detail !== "object" || error.detail === null) return [];
+  const violations = (error.detail as { violations?: unknown }).violations;
+  if (!Array.isArray(violations)) return [];
+  return violations.filter((item): item is LayoutValidationViolation => (
+    typeof item === "object" && item !== null &&
+    typeof (item as Partial<LayoutValidationViolation>).slot_id === "string" &&
+    typeof (item as Partial<LayoutValidationViolation>).kind === "string" &&
+    typeof (item as Partial<LayoutValidationViolation>).message === "string"
+  ));
 }
 
 function furniturePresentationChanged(before: EditRoomState[], after: EditRoomState[]): boolean {
@@ -524,6 +581,10 @@ Page({
   stageScale: 0,
   editRoomsState: [] as EditRoomState[],
   layoutDirty: false,
+  // 保存接口支持增量覆盖：只记录本轮真正改动的 room/slot，服务端合并完整三维布局。
+  layoutDirtyItems: new Map<string, Set<string>>() as DirtyLayoutItems,
+  // 后端权威校验失败后保留具体家具高亮，下一次编辑或保存成功时清除。
+  serverInvalidFurnitureIds: new Set<string>(),
   // GET 部分成功时 PUT 仍要求整户成功；锁定编辑，避免拖动后必然产生 422。
   layoutEditingLocked: false,
   layoutEditGeneration: 0,
@@ -1051,6 +1112,8 @@ Page({
   buildEditState(layout: StructureLayout) {
     this.editRoomsState = toEditRooms(layout, this.structureSnapshot);
     this.layoutDirty = false;
+    this.layoutDirtyItems.clear();
+    this.serverInvalidFurnitureIds.clear();
     this.layoutEditGeneration = 0;
     this.furnitureUndoStack = [];
     this.furnitureRedoStack = [];
@@ -1075,7 +1138,7 @@ Page({
       return;
     }
 
-    const invalidIds: string[] = [];
+    const invalidIds = [...this.serverInvalidFurnitureIds];
     const rooms = this.editRoomsState.map((room) => {
       const sourceRoom = this.layoutData?.rooms.find((item) => item.room_id === room.roomId);
       for (const violation of validateFurniture(
@@ -1122,6 +1185,44 @@ Page({
     const slotId = id.slice(room.roomId.length + 1);
     const item = room.items.find((candidate) => candidate.slotId === slotId);
     return item ? { item, room } : null;
+  },
+
+  markFurnitureDirty(roomId: string, slotId: string) {
+    const slotIds = this.layoutDirtyItems.get(roomId) ?? new Set<string>();
+    slotIds.add(slotId);
+    this.layoutDirtyItems.set(roomId, slotIds);
+    this.layoutDirty = true;
+  },
+
+  presentLayoutValidationError(error: ApiError) {
+    const violations = layoutValidationViolations(error);
+    this.serverInvalidFurnitureIds.clear();
+    let firstTarget: {
+      item: EditableFurniture;
+      room: EditRoomState;
+      violation: LayoutValidationViolation;
+    } | null = null;
+    for (const violation of violations) {
+      const room = this.editRoomsState.find((candidate) =>
+        candidate.items.some((item) => item.slotId === violation.slot_id),
+      );
+      const item = room?.items.find((candidate) => candidate.slotId === violation.slot_id);
+      if (!room || !item) continue;
+      this.serverInvalidFurnitureIds.add(`${room.roomId}-${item.slotId}`);
+      firstTarget ??= { item, room, violation };
+    }
+    if (firstTarget) {
+      this.focusLayoutRoom(firstTarget.room.roomId);
+    } else {
+      this.refreshEditOverlay();
+    }
+    wx.showToast({
+      icon: "none",
+      title: firstTarget
+        ? `${firstTarget.room.label}·${firstTarget.item.name}：${firstTarget.violation.message}`
+        : "布局存在冲突，请在3D中检查位置、支撑和净空",
+      duration: 3000,
+    });
   },
 
   // touchmove 联合重算当前房间，只提交显示有变化的家具字段；每次等待上一次
@@ -1213,6 +1314,7 @@ Page({
       this.furnitureDragMoved = false;
       this.furnitureDragRenderActiveId = id;
       this.furnitureDragRenderQueued = false;
+      this.serverInvalidFurnitureIds.clear();
       return;
     }
 
@@ -1235,7 +1337,7 @@ Page({
       this.furnitureDragMoved = true;
       item.xMm += stageDx / this.stageScale;
       item.yMm -= stageDy / this.stageScale;
-      this.layoutDirty = true;
+      this.markFurnitureDirty(room.roomId, item.slotId);
       this.layoutEditGeneration += 1;
       this.queueFurnitureDragRender(id);
     } else {
@@ -1243,7 +1345,7 @@ Page({
       if (stageDx !== 0 || stageDy !== 0) {
         item.xMm += stageDx / this.stageScale;
         item.yMm -= stageDy / this.stageScale;
-        this.layoutDirty = true;
+        this.markFurnitureDirty(room.roomId, item.slotId);
         this.layoutEditGeneration += 1;
         this.furnitureDragMoved = true;
       }
@@ -1277,7 +1379,7 @@ Page({
           item.yMm = snapped.yMm;
           item.orientationDeg = snapped.orientationDeg;
           if (poseChanged) {
-            this.layoutDirty = true;
+            this.markFurnitureDirty(room.roomId, item.slotId);
             this.layoutEditGeneration += 1;
           }
         }
@@ -1307,6 +1409,7 @@ Page({
     if (this.layoutEditingLocked) {
       // 部分布局只读：清除任何过期草稿，渲染成功空间时不应被保存流程阻断。
       this.layoutDirty = false;
+      this.layoutDirtyItems.clear();
       this.pendingSave = false;
       return true;
     }
@@ -1361,24 +1464,37 @@ Page({
     return true;
   },
 
-  // 422(家具出房间)提示后保留本地摆位待用户继续调整;409 拉最新布局刷新。
+  // 422 布局违规提示后保留本地摆位待用户继续调整；409 拉最新布局刷新。
   async saveLayoutOnce(snapshotId: string): Promise<boolean> {
     if (!this.layoutData) return false;
+    const savingItems = cloneDirtyLayoutItems(this.layoutDirtyItems);
+    const rooms = this.editRoomsState.flatMap((room) => {
+      const slotIds = savingItems.get(room.roomId);
+      if (!slotIds?.size) return [];
+      const items = room.items
+        .filter((item) => slotIds.has(item.slotId))
+        .map(toOverrideItem);
+      return items.length ? [{ items, room_id: room.roomId }] : [];
+    });
+    if (!rooms.length) {
+      this.layoutDirty = false;
+      this.layoutDirtyItems.clear();
+      return true;
+    }
     this.savingLayout = true;
     const saveGeneration = this.layoutEditGeneration;
     this.layoutDirty = false;
+    this.layoutDirtyItems.clear();
     try {
       const updated = await saveLayoutOverride(snapshotId, {
         expected_revision: this.layoutRevision,
         expected_ruleset_version: this.layoutData.ruleset_version,
         expected_structure_hash: this.layoutData.structure_hash,
-        rooms: this.editRoomsState.map((room) => ({
-          items: room.items.map(toOverrideItem),
-          room_id: room.roomId,
-        })),
+        rooms,
       });
       this.layoutData = updated;
       this.layoutRevision = updated.layout_revision;
+      this.serverInvalidFurnitureIds.clear();
       // 没有更新的本地编辑时，以服务端归一化后的尺寸和坐标刷新 2D；若保存
       // 期间又发生拖动，则保留该编辑，待本轮结束后继续保存。
       const canApplySavedLayout = this.layoutEditGeneration === saveGeneration;
@@ -1401,7 +1517,8 @@ Page({
       }
       return true;
     } catch (error) {
-      this.layoutDirty = true;
+      mergeDirtyLayoutItems(this.layoutDirtyItems, savingItems);
+      this.layoutDirty = this.layoutDirtyItems.size > 0;
       if (error instanceof ApiError && error.statusCode === 409) {
         // 版本冲突(其它端已保存新布局):拉取最新覆盖本地,避免反复冲突
         if (this.pageAlive) {
@@ -1422,11 +1539,7 @@ Page({
       }
       if (error instanceof ApiError && error.statusCode === 422) {
         if (this.pageAlive) {
-          wx.showToast({
-            icon: "none",
-            title: "布局存在冲突，请在3D中检查位置、支撑和净空",
-            duration: 2200,
-          });
+          this.presentLayoutValidationError(error);
         }
         return false;
       }
@@ -1504,8 +1617,10 @@ Page({
     if (this.layoutEditingLocked) {
       return;
     }
+    const changed = changedFurnitureSlots(this.editRoomsState, rooms);
     this.editRoomsState = cloneEditRooms(rooms);
-    this.layoutDirty = true;
+    for (const item of changed) this.markFurnitureDirty(item.roomId, item.slotId);
+    if (!changed.length) return;
     this.layoutEditGeneration += 1;
     this.refreshEditOverlay();
     this.syncFurnitureHistoryFlags();
@@ -1690,23 +1805,25 @@ Page({
     if (this.navigationPending) return;
     const roomId = String(event.currentTarget.dataset.roomId ?? "");
 
-    if (roomId === this.data.focusRoomId) {
-      return;
-    }
+    this.focusLayoutRoom(roomId);
+  },
 
-    this.setData({
-      focusRoomId: roomId,
-      previewScale: 1,
-      threeScale: 1,
-    });
+  focusLayoutRoom(roomId: string) {
+    if (roomId !== this.data.focusRoomId) {
+      this.setData({
+        focusRoomId: roomId,
+        previewScale: 1,
+        threeScale: 1,
+      });
+    }
     this.stageScale = this.structureSnapshot
       ? getSnapshotStageScale(this.structureSnapshot, roomId) ?? 0
       : 0;
     this.setData({
       previewStructure: this.buildStructureView(),
-      previewFurniture: this.buildFurnitureView(),
       threeSceneData: this.buildThreeSceneData(),
     });
+    this.refreshEditOverlay();
     void this.loadThreePreviewFurniture(roomId);
   },
 

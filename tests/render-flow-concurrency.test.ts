@@ -60,7 +60,7 @@ describe("渲染主链路并发保护", () => {
     expect(context.layoutData.rooms[0].items[0].x_mm).toBe(1000);
     expect(context.layoutDirty).toBe(true);
   });
-  it("实际保存入口提交完整编辑集合，不把二维隐藏物品当作删除", async () => {
+  it("实际保存入口只提交本次修改项，服务端负责合并二维隐藏物品", async () => {
     const page = await capturePage("layout");
     const api = await import("../miniprogram/services/api");
     const { toEditable } = await import("../miniprogram/pkg-design/lib/floorplan/furniture-edit");
@@ -77,6 +77,7 @@ describe("渲染主链路并发保护", () => {
     const context: PageDefinition = {
       ...page, pageAlive: false, layoutData: layout, layoutRevision: 0,
       layoutEditGeneration: 0, editRoomsState: [{ roomId: "r", items: items.map(toEditable) }],
+      layoutDirtyItems: new Map([["r", new Set(["sofa"])]]),
       data: { ...page.data, previewFurniture: [{ slotId: "sofa" }] },
     };
     const save = vi.spyOn(api, "saveLayoutOverride").mockImplementation(async () => {
@@ -85,7 +86,47 @@ describe("渲染主链路并发保护", () => {
       return { ...layout, layout_revision: 1 };
     });
     expect(await page.saveLayoutOnce.call(context, "snapshot")).toBe(true);
-    expect(save.mock.calls[0][1].rooms?.[0].items).toEqual(items);
+    expect(save.mock.calls[0][1].rooms).toEqual([{ room_id: "r", items: [items[0]] }]);
+    vi.restoreAllMocks();
+  });
+
+  it("422 展示具体房间和家具并记录服务端违规高亮", async () => {
+    const page = await capturePage("layout");
+    const api = await import("../miniprogram/services/api");
+    const { toEditable } = await import("../miniprogram/pkg-design/lib/floorplan/furniture-edit");
+    const showToast = vi.fn();
+    vi.stubGlobal("wx", { showToast });
+    const furniture = {
+      slot_id: "105:central:0", name: "休闲椅", required_category: "lounge_chair",
+      role: "central", x_mm: 1000, y_mm: 1000, width_mm: 910, depth_mm: 910,
+      height_mm: 1170, orientation_deg: 90,
+    };
+    const layout = { layout_revision: 1, ruleset_version: 45, structure_hash: "h",
+      rooms: [], structure_snapshot_id: "snapshot", schema_version: 1,
+      solver_type: "cp-sat", catalog_version: 16, override_stale: false };
+    vi.spyOn(api, "saveLayoutOverride").mockRejectedValue(new api.ApiError(
+      "2 处布局非法",
+      422,
+      { message: "2 处布局非法", violations: [{ slot_id: furniture.slot_id,
+        kind: "furniture_overlap", message: "家具与完整三维布局中的物品重叠" }] },
+    ));
+    const context: PageDefinition = {
+      ...page, pageAlive: true, layoutData: layout, layoutRevision: 1,
+      layoutEditGeneration: 1,
+      editRoomsState: [{ roomId: "105", label: "阳台", items: [toEditable(furniture)] }],
+      layoutDirtyItems: new Map([["105", new Set([furniture.slot_id])]]),
+      serverInvalidFurnitureIds: new Set<string>(),
+      data: { ...page.data, focusRoomId: "" },
+      focusLayoutRoom: vi.fn(),
+      refreshEditOverlay: vi.fn(),
+    };
+
+    expect(await page.saveLayoutOnce.call(context, "snapshot")).toBe(false);
+    expect(context.serverInvalidFurnitureIds).toEqual(new Set(["105-105:central:0"]));
+    expect(context.focusLayoutRoom).toHaveBeenCalledWith("105");
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: expect.stringContaining("阳台·休闲椅"),
+    }));
     vi.restoreAllMocks();
   });
   it("绑定失效后实际页面阻止再次渲染，要求先重新校验布局", async () => {

@@ -92,6 +92,7 @@ describe("统一布局小程序消费", () => {
     await import("../miniprogram/pkg-design/layout-confirm/index");
     const context = { ...page, layoutData: layout, layoutRevision: 3, layoutEditGeneration: 1,
       pageAlive: true, editRoomsState: [{ roomId: "room", items: [toEditable(item)] }],
+      layoutDirtyItems: new Map([["room", new Set([item.slot_id])]]),
       loadGeometricPreview: vi.fn() };
     expect(await page.saveLayoutOnce.call(context, "snapshot")).toBe(false);
     expect(save).toHaveBeenCalledWith("snapshot", { expected_revision: 3,

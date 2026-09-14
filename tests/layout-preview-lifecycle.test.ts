@@ -86,7 +86,12 @@ describe("布局页隐藏期间的预览与保存边界", () => {
     };
     page.layoutRevision = 1;
     page.layoutDirty = true;
-    page.editRoomsState = [];
+    page.layoutDirtyItems = new Map([["room", new Set(["sofa"])]]);
+    page.editRoomsState = [{
+      roomId: "room",
+      items: [{ slotId: "sofa", name: "沙发", role: "primary", xMm: 1000, yMm: 1000,
+        widthMm: 1800, depthMm: 900, heightMm: 800, orientationDeg: 0 }],
+    }];
     const saving = page.autoSaveLayout();
     expect(page.layoutSavePromise).not.toBeNull();
     const worker = page.layoutSavePromise;

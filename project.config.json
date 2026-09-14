@@ -10,6 +10,7 @@
     "minified": true,
     "postcss": true,
     "urlCheck": false,
+    "coverView": true,
     "compileWorklet": false,
     "uglifyFileName": false,
     "uploadWithSourceMap": false,

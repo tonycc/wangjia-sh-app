@@ -170,6 +170,27 @@
           <view class="stage-image-loading-spinner"></view>
           <view class="stage-image-loading-text">正在加载效果图…</view>
         </view>
+        <cover-view
+          wx:if="{{cameraSuggestionVisible && showViewer && viewingThreeD && threeDViewMode === 'interior'}}"
+          class="camera-suggestion"
+        >
+          <cover-view class="camera-suggestion-text">{{cameraSuggestionText}}</cover-view>
+          <cover-view class="camera-suggestion-actions">
+            <cover-view
+              wx:if="{{cameraSuggestionCanApply}}"
+              class="camera-suggestion-apply"
+              role="button"
+              aria-label="应用建议视角"
+              bindtap="handleApplyCameraSuggestion"
+            >应用建议</cover-view>
+            <cover-view
+              class="camera-suggestion-dismiss"
+              role="button"
+              aria-label="忽略当前视角建议"
+              bindtap="handleDismissCameraSuggestion"
+            >忽略</cover-view>
+          </cover-view>
+        </cover-view>
         <!-- 小尺寸透明画布悬浮在 WebGL 之上，控件外的画面继续响应拖动。 -->
         <block wx:if="{{showViewer && viewingThreeD && threeDViewMode === 'interior' && !stageBootstrapping && firstSpaceReady && !thumbnailFreezeUrl}}">
           <camera-control-surface

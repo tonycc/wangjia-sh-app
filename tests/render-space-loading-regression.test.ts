@@ -1011,6 +1011,57 @@ describe("模型就绪后的唯一默认相机", () => {
     expect(store.mock.calls[1][1]).toEqual(context.cameraByRoom);
   });
 
+  it("用户停下调整后才给出可忽略建议，主动应用只更新预览相机", async () => {
+    vi.useFakeTimers();
+    const context = realRoomContext(await capturePage());
+    context.data.loading = false;
+    context.data.showViewer = true;
+    context.data.viewingThreeD = true;
+    context.data.firstSpaceReady = true;
+    context.data.currentViewCameraSafe = true;
+    context.furnitureLoadedRoomId = "room-a";
+    context.sceneCameraDiagnostics["room-a"] = {
+      measurementKey: "sample",
+      measurements: realCameraRooms[0].measurements,
+      camera: realCameraRooms[0].previousCamera,
+    };
+
+    context.scheduleCameraCompositionAdvice();
+    expect(context.data.cameraSuggestionVisible).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(context.data.cameraSuggestionVisible).toBe(true);
+    expect(context.data.cameraSuggestionCanApply).toBe(true);
+
+    const previous = { ...context.data.viewerCamera };
+    context.handleApplyCameraSuggestion();
+    expect(context.data.viewerCamera).not.toEqual(previous);
+    expect(context.userAdjustedCameraRooms["room-a"]).toBe(true);
+    expect(context.data.cameraSuggestionVisible).toBe(false);
+    context.clearCameraThumbnailTimer();
+    context.clearCameraCompositionAdvice();
+  });
+
+  it("切换空间会使延迟到达的旧构图建议失效", async () => {
+    vi.useFakeTimers();
+    const context = realRoomContext(await capturePage());
+    context.data.loading = false;
+    context.data.showViewer = true;
+    context.data.viewingThreeD = true;
+    context.data.firstSpaceReady = true;
+    context.data.currentViewCameraSafe = true;
+    context.furnitureLoadedRoomId = "room-a";
+    context.sceneCameraDiagnostics["room-a"] = {
+      measurementKey: "sample",
+      measurements: realCameraRooms[0].measurements,
+      camera: realCameraRooms[0].previousCamera,
+    };
+
+    context.scheduleCameraCompositionAdvice();
+    context.data.activeRoomId = "room-b";
+    await vi.advanceTimersByTimeAsync(500);
+    expect(context.data.cameraSuggestionVisible).toBe(false);
+  });
+
   it("迟到测量只更新初始构图，不能覆盖用户选定的视角", async () => {
     const context = realRoomContext(await capturePage());
     context.userAdjustedCameraRooms["room-a"] = true;

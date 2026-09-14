@@ -41,6 +41,7 @@ import {
   DEFAULT_USER_CAMERA_EYE_HEIGHT_MM,
   DEFAULT_USER_CAMERA_FOV_HORIZONTAL_DEG,
   DEFAULT_USER_CAMERA_TARGET_HEIGHT_MM,
+  cameraCompositionAssessment,
   foregroundWallCoverage,
   foregroundOcclusionCoverage,
   defaultCameraFraming,
@@ -104,6 +105,30 @@ const FURNITURE_LOAD_TIMEOUT_MS = 15000;
 const FURNITURE_RESOURCE_TIMEOUT_MS = 20000;
 const FURNITURE_ARTIFACT_PROGRESS_TICK_MS = 450;
 const FURNITURE_PROGRESS_TICK_MS = 80;
+const CAMERA_COMPOSITION_ADVICE_DELAY_MS = 500;
+
+function compositionAdviceText(
+  assessment: ReturnType<typeof cameraCompositionAssessment>,
+): string {
+  const first = assessment.reasons[0];
+  if (first === "subject_too_small") return "主体在画面中偏小，可切换到更聚焦的安全视角";
+  if (first === "subject_off_center") return "主体偏离画面中心，可切换到更均衡的安全视角";
+  if (first === "subject_cropped") return "主要家具存在裁切，可切换到保留主体的安全视角";
+  if (first === "excessive_ceiling") return "顶面留白较多，可切换到更紧凑的安全视角";
+  if (first === "excessive_floor") return "地面留白较多，可切换到更紧凑的安全视角";
+  if (first === "secondary_furniture_cropped") return "画面边缘有次要家具被裁切，可尝试更完整的视角";
+  return "近景墙体或家具干扰较多，可切换到更清晰的安全视角";
+}
+
+function compositionPenalty(
+  assessment: ReturnType<typeof cameraCompositionAssessment>,
+): number {
+  return assessment.framing.penalty
+    + Math.max(0, assessment.topSpaceRatio - 0.48)
+    + Math.max(0, assessment.floorSpaceRatio - 0.48)
+    + assessment.secondaryCropRatio * 0.4
+    + assessment.foregroundCoverage * 2;
+}
 
 interface SpaceItem extends SpaceCore {
   state: SpaceState;
@@ -178,6 +203,9 @@ Page({
     cameraGestureActive: false,
     cameraMoving: false,
     navigationNotice: "",
+    cameraSuggestionVisible: false,
+    cameraSuggestionText: "",
+    cameraSuggestionCanApply: false,
     joystickActive: false,
     joystickLeft: 30,
     joystickTop: 30,
@@ -282,6 +310,14 @@ Page({
   cameraMoveInput: { forward: 0, right: 0 } as CameraMoveVector,
   cameraThumbnailTimer: null as number | null,
   thumbnailDirtyRooms: {} as Record<string, true>,
+  cameraAdviceTimer: null as number | null,
+  cameraAdviceGeneration: 0,
+  suggestedCompositionCameras: {} as Record<string, {
+    camera: UserCamera;
+    sourceCameraKey: string;
+    furnitureLoadKey: number;
+  }>,
+  ignoredCompositionCameraKeys: {} as Record<string, string>,
 
   canAdjustCamera(): boolean {
     return this.pageAlive && this.pageVisible && this.data.showViewer && this.data.viewingThreeD
@@ -293,6 +329,119 @@ Page({
       && this.data.active?.state !== "rendering";
   },
 
+  clearCameraCompositionAdvice(hide = true): void {
+    this.cameraAdviceGeneration += 1;
+    if (this.cameraAdviceTimer !== null) clearTimeout(this.cameraAdviceTimer);
+    this.cameraAdviceTimer = null;
+    if (
+      hide
+      && this.pageAlive
+      && (
+        this.data.cameraSuggestionVisible
+        || this.data.cameraSuggestionText
+        || this.data.cameraSuggestionCanApply
+      )
+    ) {
+      this.setData({
+        cameraSuggestionVisible: false,
+        cameraSuggestionText: "",
+        cameraSuggestionCanApply: false,
+      });
+    }
+  },
+
+  scheduleCameraCompositionAdvice(): void {
+    this.clearCameraCompositionAdvice();
+    const roomId = this.data.activeRoomId;
+    const furnitureLoadKey = this.data.furnitureLoadKey;
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    const camera = space && selectedCameraForSpace(space, this.cameraByRoom);
+    if (!space || !camera || !this.canAdjustCamera() || this.data.cameraGestureActive) return;
+    const sourceCameraKey = cameraKeyOf(camera);
+    if (this.ignoredCompositionCameraKeys[roomId] === sourceCameraKey) return;
+    const generation = this.cameraAdviceGeneration;
+    this.cameraAdviceTimer = setTimeout(() => {
+      this.cameraAdviceTimer = null;
+      if (
+        !this.pageAlive
+        || generation !== this.cameraAdviceGeneration
+        || roomId !== this.data.activeRoomId
+        || furnitureLoadKey !== this.data.furnitureLoadKey
+        || sourceCameraKey !== cameraKeyOf(selectedCameraForSpace(space, this.cameraByRoom))
+        || !this.canAdjustCamera()
+      ) return;
+      const visibleFurniture = this.sceneCameraDiagnostics[roomId]?.measurements
+        ?? space.furniturePoints;
+      const current = cameraCompositionAssessment(
+        camera,
+        visibleFurniture,
+        space.cameraObstacles,
+      );
+      if (current.acceptable) return;
+      const suggested = roomDefaultRenderCamera(
+        space.worldPolygon,
+        space.furniturePoints,
+        space.cameraObstacles,
+        visibleFurniture,
+      );
+      const suggestedAssessment = suggested
+        ? cameraCompositionAssessment(suggested, visibleFurniture, space.cameraObstacles)
+        : null;
+      const improves = Boolean(
+        suggested
+        && cameraKeyOf(suggested) !== sourceCameraKey
+        && suggestedAssessment
+        && (
+          suggestedAssessment.acceptable
+          || compositionPenalty(suggestedAssessment) + 0.05 < compositionPenalty(current)
+        ),
+      );
+      if (improves && suggested) {
+        this.suggestedCompositionCameras[roomId] = {
+          camera: suggested,
+          sourceCameraKey,
+          furnitureLoadKey,
+        };
+      } else {
+        delete this.suggestedCompositionCameras[roomId];
+      }
+      this.setData({
+        cameraSuggestionVisible: true,
+        cameraSuggestionText: improves
+          ? compositionAdviceText(current)
+          : "当前视角构图可继续使用，暂未找到更优的安全视角",
+        cameraSuggestionCanApply: improves,
+      });
+    }, CAMERA_COMPOSITION_ADVICE_DELAY_MS) as unknown as number;
+  },
+
+  handleApplyCameraSuggestion(): void {
+    const roomId = this.data.activeRoomId;
+    const suggestion = this.suggestedCompositionCameras[roomId];
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    if (
+      !suggestion
+      || !space
+      || suggestion.furnitureLoadKey !== this.data.furnitureLoadKey
+      || suggestion.sourceCameraKey !== cameraKeyOf(selectedCameraForSpace(space, this.cameraByRoom))
+      || !isSpaceCameraSafe(space, suggestion.camera)
+    ) {
+      this.clearCameraCompositionAdvice();
+      return;
+    }
+    this.clearCameraCompositionAdvice();
+    this.handleCameraChange({ detail: suggestion.camera } as WechatMiniprogram.CustomEvent<UserCamera>);
+  },
+
+  handleDismissCameraSuggestion(): void {
+    const roomId = this.data.activeRoomId;
+    const space = this.data.spaces.find((item) => item.roomId === roomId);
+    const camera = space && selectedCameraForSpace(space, this.cameraByRoom);
+    if (roomId && camera) this.ignoredCompositionCameraKeys[roomId] = cameraKeyOf(camera);
+    delete this.suggestedCompositionCameras[roomId];
+    this.clearCameraCompositionAdvice();
+  },
+
   handleJoystickStart(event: WechatMiniprogram.CustomEvent<CameraControlTouchDetail>) {
     const touches = event.detail.touches;
     if (!this.canAdjustCamera() || touches.length !== 1 || !Number.isFinite(touches[0].identifier)) {
@@ -301,6 +450,7 @@ Page({
       return;
     }
     if (!this.takeCameraInteraction()) return;
+    this.clearCameraCompositionAdvice();
     const touch = touches[0];
     const session: JoystickSession = {
       sessionId: ++this.joystickSequence, touchId: touch.identifier,
@@ -499,6 +649,7 @@ Page({
       this.writeStoredCameras();
       if (this.pageAlive && this.pageVisible) this.scheduleCurrentCameraThumbnail();
       this.syncStage();
+      this.scheduleCameraCompositionAdvice();
     }
   },
 
@@ -515,6 +666,7 @@ Page({
   handleCameraGestureStart(): void {
     if (!this.canAdjustCamera()) return;
     this.stopCameraMove();
+    this.clearCameraCompositionAdvice();
     this.clearCameraThumbnailTimer();
     // 正在截取的旧画面也要失效，避免拖动途中发布旧机位缩略图。
     this.abortThumbnailWorkOnRoomChange();
@@ -528,6 +680,7 @@ Page({
     const camera = space && selectedCameraForSpace(space, this.cameraByRoom);
     if (space && camera) this.setData({ viewerCamera: { ...camera }, currentViewCameraSafe: isSpaceCameraSafe(space, camera) });
     this.syncStage();
+    this.scheduleCameraCompositionAdvice();
   },
 
   clearCameraThumbnailTimer(): void {
@@ -556,6 +709,7 @@ Page({
     this.prefetchPresentationGeneration = 0;
     this.clearTaskSummaryTimer();
     this.stopCameraMove();
+    this.clearCameraCompositionAdvice();
     this.clearCameraThumbnailTimer();
     this.abortThumbnailWorkOnRoomChange();
     this.setData({ cameraGestureActive: false });
@@ -636,6 +790,7 @@ Page({
     this.clearTaskSummaryTimer();
     this.taskSummaryRequestGeneration += 1;
     this.stopCameraMove();
+    this.clearCameraCompositionAdvice(false);
     this.clearCameraThumbnailTimer();
     this.pageAlive = false;
     this.lifecycleGeneration += 1;
@@ -879,6 +1034,7 @@ Page({
     this.clearTaskSummaryTimer();
     this.taskSummaryRequestGeneration += 1;
     this.stopCameraMove();
+    this.clearCameraCompositionAdvice();
     this.clearCameraThumbnailTimer();
     this.thumbnailDirtyRooms = {};
     this.setData({ cameraGestureActive: false, navigationNotice: "" });
@@ -1450,6 +1606,7 @@ Page({
     const roomChanged = roomId !== this.data.activeRoomId;
     if (roomChanged) {
       this.stopCameraMove();
+      this.clearCameraCompositionAdvice();
       this.clearCameraThumbnailTimer();
       this.setData({ cameraGestureActive: false, navigationNotice: "" });
       this.abortThumbnailWorkOnRoomChange();
@@ -2324,6 +2481,7 @@ Page({
   },
 
   handleCameraChange(e: WechatMiniprogram.CustomEvent<UserCamera>): void {
+    this.clearCameraCompositionAdvice();
     this.setData({ cameraGestureActive: false });
     if (!this.canAdjustCamera()) {
       this.syncStage();
@@ -2356,6 +2514,7 @@ Page({
     if (!this.data.cameraMoving) {
       this.scheduleCurrentCameraThumbnail();
       this.writeStoredCameras();
+      this.scheduleCameraCompositionAdvice();
     }
     this.syncStage();
   },

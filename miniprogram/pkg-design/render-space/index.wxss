@@ -732,3 +732,35 @@
   width: 224rpx;
   height: 346rpx;
 }
+
+.camera-suggestion {
+  position: absolute;
+  z-index: 15;
+  right: 132rpx;
+  bottom: 36rpx;
+  left: 230rpx;
+  box-sizing: border-box;
+  padding: 14rpx 16rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.36);
+  border-radius: 16rpx;
+  background: rgba(45, 42, 38, 0.82);
+  color: #ffffff;
+}
+
+.camera-suggestion-text {
+  font-size: 21rpx;
+  line-height: 1.4;
+}
+
+.camera-suggestion-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18rpx;
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.camera-suggestion-apply { color: #ffd6c5; }
+.camera-suggestion-dismiss { color: rgba(255, 255, 255, 0.76); }

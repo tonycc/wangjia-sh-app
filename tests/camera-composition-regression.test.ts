@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultCameraFraming, foregroundWallCoverage, furnitureViewportProjection, roomDefaultRenderCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
+import { cameraCompositionAssessment, defaultCameraFraming, foregroundWallCoverage, furnitureViewportProjection, roomDefaultRenderCamera } from "../miniprogram/pkg-design/lib/floorplan/camera-navigation";
 
 const polygon = [{ x: 0, y: 0 }, { x: 10000, y: 0 }, { x: 10000, y: 8000 }, { x: 0, y: 8000 }];
 const sofa = { name: "三人沙发", xMm: 9000, yMm: 6000, widthMm: 2400, depthMm: 900,
@@ -32,5 +32,27 @@ describe("主体突出程度", () => {
     expect(furnitureViewportProjection(far, sofa)?.fullyVisible).toBe(true);
     expect(defaultCameraFraming(far, items).acceptable).toBe(false);
     expect(defaultCameraFraming(far, items).subjectWidthRatio).toBeLessThan(0.6);
+  });
+
+  it("软评价将主体过小与安全可用分开，并记录顶地留白", () => {
+    const far = { eyeXMm: 1500, eyeYMm: 3000, eyeHeightMm: 1400,
+      targetXMm: sofa.xMm, targetYMm: sofa.yMm, targetHeightMm: 900, fovHorizontalDeg: 60 };
+    const assessment = cameraCompositionAssessment(far, items);
+    expect(assessment.acceptable).toBe(false);
+    expect(assessment.reasons).toContain("subject_too_small");
+    expect(assessment.topSpaceRatio).toBeGreaterThanOrEqual(0);
+    expect(assessment.floorSpaceRatio).toBeGreaterThanOrEqual(0);
+  });
+
+  it("边缘次要家具裁切单独记录，不改变主体身份", () => {
+    const camera = { eyeXMm: 0, eyeYMm: 0, eyeHeightMm: 1400,
+      targetXMm: 0, targetYMm: 3000, targetHeightMm: 850, fovHorizontalDeg: 60 };
+    const centeredSofa = { ...sofa, xMm: 0, yMm: 3000, frontDeg: -90 };
+    const edgeTable = { name: "餐桌", xMm: 2740, yMm: 5000, widthMm: 800,
+      depthMm: 1200, heightMm: 800, frontDeg: 0, areaMm2: 960000 };
+    expect(furnitureViewportProjection(camera, edgeTable)?.fullyVisible).toBe(false);
+    const assessment = cameraCompositionAssessment(camera, [centeredSofa, edgeTable]);
+    expect(assessment.secondaryCropRatio).toBe(1);
+    expect(assessment.reasons).toContain("secondary_furniture_cropped");
   });
 });

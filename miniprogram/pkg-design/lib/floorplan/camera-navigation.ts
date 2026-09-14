@@ -1763,6 +1763,80 @@ export function defaultCameraFraming(camera: UserCamera, furniture: FurniturePoi
   penalty, subjectWidthRatio, centerOffset };
 }
 
+export type CameraCompositionReason =
+  | "subject_too_small"
+  | "subject_off_center"
+  | "subject_cropped"
+  | "excessive_ceiling"
+  | "excessive_floor"
+  | "secondary_furniture_cropped"
+  | "foreground_occlusion";
+
+export type CameraCompositionAssessment = {
+  acceptable: boolean;
+  reasons: CameraCompositionReason[];
+  framing: ReturnType<typeof defaultCameraFraming>;
+  topSpaceRatio: number;
+  floorSpaceRatio: number;
+  secondaryCropRatio: number;
+  foregroundCoverage: number;
+};
+
+/**
+ * 用户机位的非阻断构图评价。安全性继续由 isUserCameraSafe 单独判断；这里仅提供
+ * 可忽略的取景建议，不能阻止提交，也不能把用户主动裁切解释成结构漂移。
+ */
+export function cameraCompositionAssessment(
+  camera: UserCamera,
+  furniture: FurniturePoint[],
+  obstacles: CameraObstacle[] = [],
+): CameraCompositionAssessment {
+  const subjects = framingFurniture(furniture);
+  const framing = defaultCameraFraming(camera, furniture);
+  const group = furnitureGroupViewportProjection(camera, subjects);
+  const topSpaceRatio = group ? clampNumber((1 - group.maxY) / 2, 0, 1) : 1;
+  const floorSpaceRatio = group ? clampNumber((group.minY + 1) / 2, 0, 1) : 1;
+  const secondary = furniture.filter((item) =>
+    !subjects.includes(item) && furnitureRenderWeight(item) >= 40,
+  );
+  const croppedSecondary = secondary.filter((item) => {
+    const projection = furnitureViewportProjection(camera, item);
+    return Boolean(
+      projection
+      && projection.maxX > -1
+      && projection.minX < 1
+      && projection.maxY > -1
+      && projection.minY < 1
+      && !projection.fullyVisible,
+    );
+  });
+  const secondaryCropRatio = secondary.length > 0
+    ? croppedSecondary.length / secondary.length
+    : 0;
+  const foregroundCoverage = foregroundOcclusionCoverage(
+    camera,
+    furniture,
+    obstacles,
+  );
+  const reasons: CameraCompositionReason[] = [];
+  if (framing.subjectWidthRatio < 0.6) reasons.push("subject_too_small");
+  if (framing.centerOffset > 0.2) reasons.push("subject_off_center");
+  if (group && !group.fullyVisible) reasons.push("subject_cropped");
+  if (topSpaceRatio > 0.48) reasons.push("excessive_ceiling");
+  if (floorSpaceRatio > 0.48) reasons.push("excessive_floor");
+  if (secondaryCropRatio > 0.5) reasons.push("secondary_furniture_cropped");
+  if (foregroundCoverage > 0.12) reasons.push("foreground_occlusion");
+  return {
+    acceptable: framing.acceptable && reasons.length === 0,
+    reasons,
+    framing,
+    topSpaceRatio,
+    floorSpaceRatio,
+    secondaryCropRatio,
+    foregroundCoverage,
+  };
+}
+
 function pickBestCamera(
   candidates: UserCamera[],
   score: (camera: UserCamera) => number,

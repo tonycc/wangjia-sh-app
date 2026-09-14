@@ -22,7 +22,7 @@ function captureViewer() {
     "miniprogram/pkg-design/components/structure-viewer-3d/index.ts",
     "utf8",
   );
-  const compiled = ts.transpileModule(`${source}\nexport { getState };`, {
+  const compiled = ts.transpileModule(`${source}\nexport { getState, OVERVIEW_CAMERA_PRESETS };`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
   const createScopedThreejs = vi.fn();
@@ -140,6 +140,7 @@ function captureViewer() {
     writeFileSync,
     readFile,
     makeWxLoadTexture,
+    overviewCameraPresets: sandbox.exports.OVERVIEW_CAMERA_PRESETS,
   };
 }
 
@@ -151,6 +152,39 @@ afterEach(() => {
 });
 
 describe("structure-viewer-3d 场景就绪与取消", () => {
+  it("布局页鸟瞰相机与2D户型轴线保持一致", () => {
+    const { overviewCameraPresets } = captureViewer();
+    expect(overviewCameraPresets.dollhouse.eye).toEqual([0, 10.8, 4]);
+    expect(overviewCameraPresets.default.eye[0]).not.toBe(0);
+  });
+
+  it("重新进入鸟瞰时清除用户旋转并结束残留手势", () => {
+    const { state, viewer } = captureViewer();
+    const finishGesture = vi.fn();
+    state.gesture = { handleTouchEnd: finishGesture };
+    state.gestureSceneIdentity = "room-a:7";
+    state.gestureTouchIds = [3];
+    state.rotationBaseX = 12;
+    state.rotationBaseY = 34;
+    state.rotationX = 12;
+    state.rotationY = 34;
+    viewer.properties.cameraMode = "overview";
+    viewer.renderFrame = vi.fn();
+
+    viewer.resetOverviewViewport();
+
+    expect(finishGesture).toHaveBeenCalledOnce();
+    expect(state).toMatchObject({
+      gestureSceneIdentity: "",
+      gestureTouchIds: [],
+      rotationBaseX: 0,
+      rotationBaseY: 0,
+      rotationX: 0,
+      rotationY: 0,
+    });
+    expect(viewer.renderFrame).toHaveBeenCalledOnce();
+  });
+
   it("两类地板贴图合并为一次重建，斜视采样遵循设备上限", async () => {
     const { viewer, runtime, readFile, makeWxLoadTexture } = captureViewer();
     const textures = [{ dispose: vi.fn() }, { dispose: vi.fn() }];

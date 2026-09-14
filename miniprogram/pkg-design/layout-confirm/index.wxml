@@ -51,6 +51,7 @@
            聚焦空间时只渲染该空间(与平面视角同口径) -->
       <view class="three-stage-wrap" hidden="{{viewMode !== '3d' || creating}}">
         <structure-viewer-3d
+          id="layoutThreeViewer"
           active="{{pageVisible && viewMode === '3d' && !creating}}"
           camera-mode="overview"
           overview-left-bias-ratio="0.04"

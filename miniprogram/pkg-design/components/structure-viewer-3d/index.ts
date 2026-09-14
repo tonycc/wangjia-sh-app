@@ -62,11 +62,12 @@ const INTERIOR_YAW_SENSITIVITY = 0.3; // 单指水平拖 → 视线偏转(度/px
 const INTERIOR_PITCH_SENSITIVITY = 0.12; // 单指竖向拖 → 俯仰偏转(度/px)
 
 // 俯视正交机位预设(overview 模式):default=户型确认页(略斜看结构);
-// dollhouse=布局页鸟瞰(更陡,减少近墙对小房间的遮挡,家具都看得到)。值经真机构图评审确定。
+// dollhouse=布局页鸟瞰：保持较陡俯角，同时沿平面 -Y 方向观察，使屏幕横纵轴
+// 与 2D 户型一致；家具在 2D 的“下方”切到 3D 后仍落在画面下方。
 // targetY 仅为初始瞄准高度,renderFrame 每帧按场景实际墙顶重算(半墙高)保证垂直居中
 const OVERVIEW_CAMERA_PRESETS = {
   default: { eye: [4.0, 9.15, 4.7] as const, targetY: 0.55 },
-  dollhouse: { eye: [3.4, 10.8, 4.0] as const, targetY: 0.46 },
+  dollhouse: { eye: [0, 10.8, 4.0] as const, targetY: 0.46 },
 };
 
 type ThreeRuntime = {
@@ -558,6 +559,20 @@ Component({
       const state = getState(this);
       state.rotationX = normalizeCanvasRotation(rotationX);
       state.rotationY = normalizeCanvasRotation(rotationY);
+      this.renderFrame();
+    },
+
+    /** 恢复与 2D 户型轴线一致的鸟瞰方向；缩放仍由页面状态单独控制。 */
+    resetOverviewViewport() {
+      if (this.properties.cameraMode !== "overview") return;
+      const state = getState(this);
+      state.gesture?.handleTouchEnd();
+      state.gestureSceneIdentity = "";
+      state.gestureTouchIds = [];
+      state.rotationBaseX = 0;
+      state.rotationBaseY = 0;
+      state.rotationX = 0;
+      state.rotationY = 0;
       this.renderFrame();
     },
 

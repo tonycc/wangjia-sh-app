@@ -1611,6 +1611,14 @@ Page({
       | { resetViewport?: () => void }
       | null;
     viewer?.resetViewport?.();
+    this.resetThreeOverviewViewport();
+  },
+
+  resetThreeOverviewViewport() {
+    const viewer = this.selectComponent("#layoutThreeViewer") as
+      | { resetOverviewViewport?: () => void }
+      | null;
+    viewer?.resetOverviewViewport?.();
   },
 
   applyFurnitureSnapshot(rooms: EditRoomState[]) {
@@ -1656,7 +1664,9 @@ Page({
     if (this.navigationPending) return;
     const mode = String(event.currentTarget.dataset.mode ?? "2d") === "3d" ? "3d" : "2d";
     if (mode !== this.data.viewMode) {
-      this.setData({ viewMode: mode });
+      this.setData({ viewMode: mode }, () => {
+        if (mode === "3d") this.resetThreeOverviewViewport();
+      });
     }
     if (mode === "3d" && (this.layoutDirty || this.savingLayout)) {
       const saved = await this.autoSaveLayout();

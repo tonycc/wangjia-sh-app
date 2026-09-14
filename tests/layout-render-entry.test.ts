@@ -10,6 +10,7 @@ function deferred<T>() {
 
 async function capturePage() {
   let definition!: PageContext;
+  const resetOverviewViewport = vi.fn();
   const runtime = {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: "develop" } }),
     getStorageSync: () => "",
@@ -38,12 +39,15 @@ async function capturePage() {
     layoutData: { structure_snapshot_id: "snapshot-1", layout_revision: 1, rooms: [] },
     autoSaveLayout: vi.fn(async () => true),
     loadThreePreviewFurniture: vi.fn(async () => undefined),
+    selectComponent: vi.fn((selector: string) => selector === "#layoutThreeViewer"
+      ? { resetOverviewViewport }
+      : null),
     setData(this: PageContext, patch: Record<string, unknown>, callback?: () => void) {
       Object.assign(this.data, patch);
       callback?.();
     },
   };
-  return { page, runtime };
+  return { page, resetOverviewViewport, runtime };
 }
 
 afterEach(() => {
@@ -53,6 +57,16 @@ afterEach(() => {
 });
 
 describe("布局页打开设计效果的过渡与恢复", () => {
+  it("从2D切到3D时恢复与平面图一致的鸟瞰方向", async () => {
+    const { page, resetOverviewViewport } = await capturePage();
+    page.data.viewMode = "2d";
+
+    await page.handleSwitchLayoutMode({ currentTarget: { dataset: { mode: "3d" } } });
+
+    expect(page.data.viewMode).toBe("3d");
+    expect(resetOverviewViewport).toHaveBeenCalledOnce();
+  });
+
   it("先提交隐藏画布的视图更新，完成保存后只跳转一次，跳转期间不恢复布局", async () => {
     const { page, runtime } = await capturePage();
     const saved = deferred<boolean>();

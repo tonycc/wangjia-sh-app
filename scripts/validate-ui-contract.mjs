@@ -739,11 +739,14 @@ for (const [file, source] of [
     }
   }
 }
-const furnitureCadSources = [
-  ...furnitureIconMap.matchAll(/"\/pkg-design\/assets\/furniture-cad\/([^"\n]+\.svg)"/g),
-].map((match) => match[1]);
-if (furnitureCadSources.length < 23) {
-  failures.push("2D 家具 CAD 符号未覆盖完整求解器品类");
+const furnitureCadSources = [...new Set([
+  ...[...furnitureIconMap.matchAll(/"\/pkg-design\/assets\/furniture-cad\/([^"\n]+\.svg)"/g)]
+    .map((match) => match[1]),
+  "dining-set.svg",
+  "refrigerator.svg",
+])];
+if (furnitureCadSources.length !== 26) {
+  failures.push("2D 家具 CAD 素材库必须覆盖 26 种固定符号");
 }
 for (const fileName of furnitureCadSources) {
   const assetPath = `miniprogram/pkg-design/assets/furniture-cad/${fileName}`;
@@ -761,11 +764,8 @@ for (const fileName of furnitureCadSources) {
       failures.push(`${assetPath} 缺少 CAD 线稿契约: ${snippet}`);
     }
   }
-  if (!/preserveAspectRatio="xMidY(?:Min|Mid) meet"/.test(source)) {
-    failures.push(`${assetPath} 必须等比缩放 CAD 线稿`);
-  }
-  if (source.includes('preserveAspectRatio="none"')) {
-    failures.push(`${assetPath} 不得非等比拉伸 CAD 线稿`);
+  if (!source.includes('preserveAspectRatio="none"')) {
+    failures.push(`${assetPath} 必须按布局给定的实际宽深填充固定符号`);
   }
   for (const forbidden of ["<image", "filter:"]) {
     if (source.includes(forbidden)) {
@@ -780,18 +780,22 @@ for (const fileName of ["bed.svg", "kids-bed.svg"]) {
   }
 }
 const sofaCad = readText("miniprogram/pkg-design/assets/furniture-cad/sofa.svg");
-if (!sofaCad.includes('preserveAspectRatio="xMidYMin meet"')) {
-  failures.push("沙发 CAD 必须保持品类比例并把后沿对齐墙面");
-}
 if (!/<rect class="outline"[^>]* y="0"/.test(sofaCad)) {
   failures.push("沙发后沿必须从 CAD 图标边界起画，避免贴墙后仍有视觉空隙");
 }
 const diningTableCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-table.svg");
-if (!diningTableCad.includes('viewBox="0 0 400 300"')) {
-  failures.push("餐桌 CAD 必须使用四人桌椅整组比例");
+if (!diningTableCad.includes('viewBox="0 0 400 240"')) {
+  failures.push("独立餐桌 CAD 必须使用桌体占地比例");
 }
-if (!diningTableCad.includes('id="dining-chairs"')) {
-  failures.push("餐桌 CAD 必须使用桌体与四把独立餐椅组合符号");
+if (diningTableCad.includes('id="dining-chairs"')) {
+  failures.push("独立餐桌 CAD 不得重复包含餐椅");
+}
+const diningSetCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-set.svg");
+if (!diningSetCad.includes('viewBox="0 0 400 300"')) {
+  failures.push("餐桌椅组合 CAD 必须使用四人桌椅整组比例");
+}
+if (!diningSetCad.includes('id="dining-chairs"')) {
+  failures.push("餐桌椅组合 CAD 必须包含桌体与四把独立餐椅");
 }
 for (const snippet of ["forest-button", "next-step-button", "下一步"]) {
   if (!floorplanConfirmMarkup.includes(snippet)) {

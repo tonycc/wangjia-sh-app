@@ -126,13 +126,12 @@ function wardrobe(g) {
 }
 
 function desk(g) {
+  // 书桌只表达桌体，座椅由独立家具槽位负责。
   return [
-    g.rect(2, 6, 96, 62, 3),
-    g.rect(6, 11, 88, 50, 2, "soft"),
-    g.line(68, 11, 68, 61),
-    g.line(81, 11, 81, 61),
-    g.rect(37, 70, 26, 25, 5, "detail-fill"),
-    g.line(41, 76, 59, 76),
+    g.rect(2, 2, 96, 96, 3),
+    g.rect(6, 8, 88, 84, 2, "soft"),
+    g.line(68, 8, 68, 92),
+    g.line(81, 8, 81, 92),
   ].join("");
 }
 
@@ -157,7 +156,7 @@ function chair(g) {
   ].join("");
 }
 
-function diningTable(g) {
+function diningSet(g) {
   const chairs = [
     [22, 1, 18, 25], [60, 1, 18, 25],
     [22, 74, 18, 25], [60, 74, 18, 25],
@@ -308,6 +307,10 @@ function storageCabinet(g) {
   ].join("");
 }
 
+function diningTable(g) {
+  return [g.rect(2, 2, 96, 96, 6), g.rect(7, 8, 86, 84, 4, "soft")].join("");
+}
+
 const iconSpecs = [
   ["sofa.svg", "沙发", 400, 164, sofa],
   ["coffee-table.svg", "茶几", 400, 200, coffeeTable],
@@ -319,7 +322,8 @@ const iconSpecs = [
   ["desk.svg", "书桌", 400, 200, desk],
   ["bookshelf.svg", "书架", 400, 150, bookshelf],
   ["chair.svg", "座椅", 256, 256, chair],
-  ["dining-table.svg", "餐桌", 400, 300, diningTable],
+  ["dining-table.svg", "餐桌", 400, 240, diningTable],
+  ["dining-set.svg", "餐桌椅组合", 400, 300, diningSet],
   ["sideboard.svg", "餐边柜", 400, 133, sideboard],
   ["kitchen-cabinet.svg", "橱柜", 400, 120, kitchenCabinet],
   ["stove.svg", "灶台", 350, 300, stove],
@@ -334,43 +338,22 @@ const iconSpecs = [
   ["shower.svg", "淋浴", 360, 360, shower],
   ["lounge-chair.svg", "休闲椅", 280, 280, loungeChair],
   ["washing-machine.svg", "洗衣机", 300, 300, washingMachine],
+  ["refrigerator.svg", "冰箱", 300, 350, (g) => [
+    g.rect(1, 0, 98, 99, 2), g.rect(6, 5, 88, 80, 1, "soft"),
+    g.line(1, 86, 99, 86), g.line(50, 86, 50, 99),
+    g.line(35, 92, 44, 92), g.line(56, 92, 65, 92),
+  ].join("")],
   ["shoe-cabinet.svg", "鞋柜", 400, 140, shoeCabinet],
   ["coat-rack.svg", "挂衣架", 400, 240, coatRack],
   ["storage-cabinet.svg", "储物柜", 400, 200, storageCabinet],
 ];
 
-// 靠墙家具的图纸上沿表示后沿；当绑定模型的真实宽深比与品类基准不同时，
-// SVG 必须保持品类比例并把后沿对齐容器上沿，不能纵向拉伸或居中造成假空隙。
-const rearAnchoredIcons = new Set([
-  "sofa.svg",
-  "tv-cabinet.svg",
-  "bed.svg",
-  "nightstand.svg",
-  "wardrobe.svg",
-  "kids-bed.svg",
-  "desk.svg",
-  "bookshelf.svg",
-  "dining-table.svg",
-  "sideboard.svg",
-  "kitchen-cabinet.svg",
-  "stove.svg",
-  "sink.svg",
-  "toilet.svg",
-  "washbasin.svg",
-  "shower.svg",
-  "washing-machine.svg",
-  "shoe-cabinet.svg",
-  "coat-rack.svg",
-  "storage-cabinet.svg",
-]);
-
+// 符号允许按布局宽深伸缩，所有品类使用同一坐标与方向约定。
 function svgDocument(fileName, label, width, height, draw) {
   const strokeWidth = number(Math.max(2.4, Math.min(width, height) * 0.025));
   const detailWidth = number(strokeWidth * 0.68);
   const body = draw(geometry(width, height));
-  const preserveAspectRatio = rearAnchoredIcons.has(fileName)
-    ? "xMidYMin meet"
-    : "xMidYMid meet";
+  const preserveAspectRatio = "none";
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="${preserveAspectRatio}">`,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="350" viewBox="0 0 300 350" preserveAspectRatio="none">
+<title>冰箱 CAD 俯视符号</title>
+<style>
+.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}
+.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.detail{fill:none;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect class="outline" x="3" y="0" width="294" height="346.5" rx="6"/><rect class="soft" x="18" y="17.5" width="264" height="280" rx="3"/><line class="detail" x1="3" y1="301" x2="297" y2="301"/><line class="detail" x1="150" y1="301" x2="150" y2="346.5"/><line class="detail" x1="105" y1="322" x2="132" y2="322"/><line class="detail" x1="168" y1="322" x2="195" y2="322"/>
+</svg>

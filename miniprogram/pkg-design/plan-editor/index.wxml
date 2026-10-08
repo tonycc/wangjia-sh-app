@@ -1,0 +1,48 @@
+<view class="editor">
+  <view class="toolbar">
+    <button size="mini" bindtap="switchMode">{{mode === '2d' ? '查看 3D' : '返回 2D'}}</button>
+<button wx:if="{{mode === '3d' && !transitioning}}" size="mini" bindtap="toggleWalk">{{walking ? '返回鸟瞰' : '进入漫游'}}</button>
+    <button size="mini" bindtap="fitView">适配</button>
+    <button size="mini" bindtap="undo" disabled="{{!canUndo || readonly}}">撤销</button>
+    <button size="mini" bindtap="redo" disabled="{{!canRedo || readonly}}">重做</button>
+  </view>
+  <view wx:if="{{mode === '2d'}}" class="toolbar tool-tabs">
+    <button size="mini" data-tool="furniture" bindtap="chooseTool">家具</button><button size="mini" data-tool="room" bindtap="chooseTool">房间与地面</button>
+  </view>
+  <view class="viewport">
+    <canvas id="plan2d" type="2d" style="opacity: {{transitioning ? 1 - viewOpacity : 1}}" class="canvas {{mode !== '2d' && !transitioning ? 'hidden-canvas' : ''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel"/>
+    <canvas id="plan3d" type="webgl" style="opacity: {{transitioning ? viewOpacity : 1}}" class="canvas {{mode !== '3d' && !transitioning ? 'hidden-canvas' : ''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel"/>
+    <view wx:if="{{mode === '2d' && tool === 'furniture' && selected && !transitioning}}" class="furniture-panel">
+      <view class="panel-heading">{{itemLabel}} · {{itemLocked ? '已锁定' : '编辑家具'}}</view>
+      <view class="panel-row">
+        <text>角度</text><input class="dimension" type="digit" value="{{angle}}" data-field="angle" bindinput="inputDimension" disabled="{{readonly || itemLocked}}" aria-label="家具角度"/>
+        <button size="mini" bindtap="rotateFurniture" disabled="{{readonly || itemLocked}}">应用</button>
+        <button size="mini" bindtap="rotateFurniture" data-delta="90" disabled="{{readonly || itemLocked}}">旋转 90°</button>
+      </view>
+      <view class="size-hint">尺寸 {{itemWidth}} × {{itemDepth}} mm</view>
+      <picker range="{{presetChoices}}" range-key="label" bindchange="changePreset" disabled="{{readonly || itemLocked}}"><view class="size-picker">替换同类款式</view></picker>
+
+    </view>
+    <view wx:if="{{mode === '2d' && tool === 'room' && !transitioning}}" class="furniture-panel room-panel">
+      <picker range="{{roomChoices}}" range-key="label" bindchange="chooseRoom"><view class="panel-heading">{{roomName || '点击房间选择'}} · 切换房间</view></picker>
+      <view class="panel-row"><text>名称</text><input value="{{roomName}}" data-field="roomName" bindinput="inputRoom" maxlength="128" disabled="{{readonly}}"/></view>
+      <view class="panel-row"><picker range="{{roomTypes}}" range-key="label" value="{{roomTypeIndex}}" data-field="roomTypeIndex" bindchange="chooseRoomValue" disabled="{{readonly}}"><view>用途：{{roomTypes[roomTypeIndex].label}}</view></picker><picker range="{{floorMaterials}}" range-key="label" value="{{floorIndex}}" data-field="floorIndex" bindchange="chooseRoomValue" disabled="{{readonly}}"><view>地面：{{floorMaterials[floorIndex].label}}</view></picker></view>
+      <view class="panel-row"><text>地面标高 mm</text><input class="dimension" value="{{elevation}}" data-field="elevation" bindinput="inputRoom" disabled="{{readonly}}"/><text>净高 mm</text><input class="dimension" type="digit" value="{{ceiling}}" data-field="ceiling" bindinput="inputRoom" disabled="{{readonly}}"/></view>
+      <view class="panel-row"><button size="mini" bindtap="applyRoom" disabled="{{readonly || !roomId}}">应用属性</button><button size="mini" bindtap="resetRoom" disabled="{{readonly || !roomId}}">重新布置房间</button></view>
+    </view>
+    <view wx:if="{{mode === '3d' && selected && !transitioning}}" class="furniture-panel"><view class="panel-heading">{{itemLabel}}</view><picker range="{{presetChoices}}" range-key="label" bindchange="changePreset" disabled="{{readonly || itemLocked}}"><view class="size-picker">替换同类款式</view></picker></view>
+    <view wx:if="{{mode === '3d' && walking}}" class="joystick" catchtouchstart="joystickStart" catchtouchmove="joystickMove" catchtouchend="stopJoystick" catchtouchcancel="stopJoystick"><view class="joystick-knob" style="transform: translate({{joystickX}}px,{{joystickY}}px)"></view><text>移动</text></view>
+    <view wx:if="{{loading}}" class="loading">正在打开方案…</view>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{readonly}}" class="error">此方案版本较新，请更新小程序后编辑。</view>
+  <view class="status">{{status}} · {{mode === '2d' ? '拖动家具或空白处，双指缩放' : '拖动旋转，双指缩放'}}</view>
+  <scroll-view wx:if="{{issues.length}}" scroll-y class="issues"><view wx:for="{{issues}}" wx:key="index">{{item}}</view></scroll-view>
+  <view wx:if="{{syncStatus === 'conflict' || syncStatus === 'competition'}}" class="conflict">
+    <button size="mini" data-action="cloud" bindtap="resolve">使用云端方案</button>
+    <button size="mini" data-action="overwrite" bindtap="resolve">用本机内容覆盖</button>
+    <button wx:if="{{syncStatus === 'competition'}}" size="mini" data-action="replace" bindtap="resolve">删除云端后另存</button>
+  </view>
+  <view wx:if="{{syncStatus === 'deleted'}}" class="conflict"><button size="mini" data-action="new" bindtap="resolve">另存为新方案</button></view>
+  <view class="actions"><button class="save" bindtap="save" disabled="{{loading || readonly}}">保存方案</button><button size="mini" bindtap="deletePlan" disabled="{{loading}}">删除</button></view>
+</view>

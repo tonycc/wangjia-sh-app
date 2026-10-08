@@ -1,0 +1,3729 @@
+{
+  "samples": [
+    {
+      "id": "kujiale-55adf2e971e2",
+      "file": "plan-editor-real/kujiale-55adf2e971e2.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "068bcde6d1a296ad97a7a861b87adaeb0f6c76da5ddc3ba6771915c1d1b49722",
+        "rooms": [
+          {
+            "room_id": "room-167",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-168",
+            "grade": "需调整",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "电视柜 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-169",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "橱柜 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-170",
+            "grade": "需调整",
+            "categories": {
+              "washbasin": 1
+            },
+            "reasons": [
+              "马桶 未找到可用标准位置",
+              "淋浴区 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-171",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-172",
+            "grade": "需调整",
+            "categories": {
+              "washbasin": 1
+            },
+            "reasons": [
+              "马桶 未找到可用标准位置",
+              "淋浴区 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-173",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-174",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-175",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-176",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-177",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-178",
+            "grade": "需调整",
+            "categories": {
+              "wardrobe": 1
+            },
+            "reasons": [
+              "床 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          },
+          {
+            "room_id": "room-179",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-167",
+            "basis": "源 3325×1045 mm 阳台，端部洗衣机，宽门中心留空。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-168",
+            "basis": "源 21.40 平方米穿行客餐厅，主卧门 687.82、次卧门 710.06/716.22 mm 都为真窄门；餐组沙发茶几存在但缺电视柜，且连续通路失败，需调整。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-169",
+            "basis": "源 1320×2169 mm 厨房，比最小一字链 2200 mm 还短，水槽灶台分墙保留、操作柜缺失，需调整。"
+          },
+          {
+            "source_room_id": "room-8",
+            "derived_room_id": "room-170",
+            "basis": "源 1087×2229 mm 极窄卫生间，仅洗手台，缺马桶不满足省淋浴合格条件，需调整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-171",
+            "basis": "源 3.33 平方米自定义入口区域有外门，未知用途保持空置提示，不擅自改作厅。"
+          },
+          {
+            "source_room_id": "room-9",
+            "derived_room_id": "room-172",
+            "basis": "源 1731×933 mm 极小卫生间，仅 600 洗手台；缺马桶、淋浴并降档，需调整。"
+          },
+          {
+            "source_room_id": "room-11",
+            "derived_room_id": "room-173",
+            "basis": "源 0.03 平方米自定义小区域无门，保留源缺陷和未分级，不删除以改善整户连通统计。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-174",
+            "basis": "源 2561×2229 mm 次卧，900 床与 1200 柜为标准极小档，使用面通过、减配。"
+          },
+          {
+            "source_room_id": "room-10",
+            "derived_room_id": "room-175",
+            "basis": "源 0.08 平方米自定义小区域无可用入口，保留不分级并在整户报告中不可达。"
+          },
+          {
+            "source_room_id": "room-12",
+            "derived_room_id": "room-176",
+            "basis": "源 0.01 平方米极薄自定义区域，来源本身存在，保留未知用途及整户不可达。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-177",
+            "basis": "源 2089×2236 mm 次卧，单床和最小衣柜、无床头柜，减配。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-178",
+            "basis": "源主卧仅 6.22 平方米且通往阳台和卫浴，多门净空下缺床、仅 1200 柜，687.82 mm 门窄，需调整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-179",
+            "basis": "源 5.19 平方米不规则阳台，端部标准洗衣机及使用面保留，完整。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-174 单床换到对侧靠墙，床柜标准规格与数量未变。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-f4bd0bd2a2a6",
+      "file": "plan-editor-real/kujiale-f4bd0bd2a2a6.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "1a5595ef6b096811e2f4cadf8b8b215ed34466f46985ba850bfead9f6e411cbf",
+        "rooms": [
+          {
+            "room_id": "room-229",
+            "grade": "需调整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-230",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-231",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-232",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-233",
+            "grade": "需调整",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "未识别可验证的房间入口",
+              "餐桌椅组的使用空间无法从入口到达",
+              "沙发的使用空间无法从入口到达",
+              "电视柜的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-234",
+            "grade": "需调整",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "未识别可验证的房间入口",
+              "餐桌椅组的使用空间无法从入口到达",
+              "沙发的使用空间无法从入口到达",
+              "电视柜的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-235",
+            "grade": "需调整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-236",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-237",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-238",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "无法从推定入户门到达此房间"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-229",
+            "basis": "源 5759×4660 mm 次卧位于与主轮廓分离的区域；1800 床和 2400 衣柜、两床头柜齐全，但只连本区域卫生间，不能从推定主入口到达。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-230",
+            "basis": "源用途确实为厨房、331.49 平方米；不擅自更正用途，保留标准一字链和冰箱。仅此区域有外墙入口可达，不能把局部完整当整户合格。"
+          },
+          {
+            "source_room_id": "room-9",
+            "derived_room_id": "room-231",
+            "basis": "源未命名 0.07 平方米细小区域，保持未知用途空置，不能删除以提高连通率。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-232",
+            "basis": "源未命名 0.08 平方米细小区域，同样保留未知用途。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-233",
+            "basis": "源 2240×9477 mm 长条客餐厅，餐组与小沙发会客组沿长度分开，但原始开口无法关联该区域，必须保留无入口、使用面不可达及整户不可达。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-234",
+            "basis": "源 2760×9477 mm 相邻长条客餐厅，同样没有可验证入口；家具齐全也不能标完整。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-235",
+            "basis": "源 1960×10860 mm 狭长卫生间，连接分离区卧室及三客餐厅，三件可以靠长墙布置，但此连通分量不通主入口。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-236",
+            "basis": "源 3560×3460 mm 客餐厅，通过卫生间出入；保留小沙发会客三件，四座餐组缺失，且整个分离区不可达。"
+          },
+          {
+            "source_room_id": "room-8",
+            "derived_room_id": "room-237",
+            "basis": "源与相邻房同尺寸及用途，独立房间门仍通分离区卫生间；相同缺餐区和整户不可达诊断。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-238",
+            "basis": "源第三间同尺寸客餐厅，不能仅凭重复形态合并房间；同样缺餐区及主入口不可达。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-801152d384e3",
+      "file": "plan-editor-real/kujiale-801152d384e3.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "04c39e12c0f62afc12a8914eba6b08d226ee40e580c83d285913da43334e1385",
+        "rooms": [
+          {
+            "room_id": "room-96",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-97",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-98",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-99",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-100",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-101",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-96",
+            "basis": "源 8.05 平方米卧室约 3145×2560 mm，右侧单床、上侧 1800 衣柜和一床头柜，门前留空；不按面积缩床长，减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-97",
+            "basis": "源 21.35 平方米客餐厅带长入户通道，主体位于两卧室之间；微信画布可见小档沙发及对向电视柜、茶几，餐组未取得可行组合。需调整而非因 800 mm 门的浮点误差判窄。餐区缺失仍待进一步优化，非全局无解证据。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-98",
+            "basis": "源 2054×1670 mm 卫浴，右下入口，上侧保留马桶洗手台，依紧凑淋浴省略规则减配。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-99",
+            "basis": "源 3748×3355 mm 卧室，1800 床和 2400 衣柜分置上下墙，门边床头柜降到 400 方档，因此即使核心主档齐全也减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-100",
+            "basis": "源 3365×1365 mm 阳台，端部 600 洗衣机，1800 宽门前留空。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-101",
+            "basis": "源约 3265×1560 mm 厨房，门所在段不能放柜。沿可用墙放 800+600+800 一字链，600 操作柜减配。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-4cd16cf8a880",
+      "file": "plan-editor-real/kujiale-4cd16cf8a880.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "dac21a39f83463af5296cc5fed689d90a33490d8e5afa1ae192cde603819d3d0",
+        "rooms": [
+          {
+            "room_id": "room-311",
+            "grade": "减配",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-312",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-313",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-314",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-315",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-316",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-317",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-318",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-319",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-320",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-321",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-9",
+            "derived_room_id": "room-311",
+            "basis": "源 41.22 平方米客餐厅有折转通道，四座餐区与沙发茶几电视柜位于右侧主区，不跨卧室入口；2000 沙发及 1200 电视柜属于小档，分级减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-312",
+            "basis": "源 2657×858 mm 窄阳台，洗衣机向长方向留使用面，宽门中心不被占用。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-313",
+            "basis": "源 1777×3237 mm 厨房，上侧入口，沿左长墙 800+1200+800 连续柜链完整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-314",
+            "basis": "源近 1820 方卫浴，右上门区占空间，沿右墙错开洗手台与马桶，淋浴按有界规则省略。"
+          },
+          {
+            "source_room_id": "room-10",
+            "derived_room_id": "room-315",
+            "basis": "源带飘出窗边的 12.44 平方米次卧，1500 床在右墙、1200 衣柜在上墙，门边只留 400 方床头柜；减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-316",
+            "basis": "源 2234×2340 mm 卫浴，东侧门，900 淋浴在西北角、马桶洗手台在南侧，三件完整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-317",
+            "basis": "源主卧 15.69 平方米，有上侧窗凹口；核心放矩形主区，1800 床和 2400 衣柜相对、两床头柜，完整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-318",
+            "basis": "源 1.23 平方米储物间，没有当前用途模板，保留空白并提示选择用途。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-319",
+            "basis": "源 2.69 平方米储物间，连接主卧，保持未知用途提示，不补床或卫浴。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-320",
+            "basis": "源次卧 11.56 平方米，保留 1500 床和 2400 衣柜、两床头柜，因床降档减配。"
+          },
+          {
+            "source_room_id": "room-8",
+            "derived_room_id": "room-321",
+            "basis": "源 3834×1475 mm 阳台，洗衣机在右侧端部，保留 2140 mm 门前空间。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-0caac021f49a",
+      "file": "plan-editor-real/kujiale-0caac021f49a.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "cc6ec2714b6c617fee4598ee87817530ae353a8fda67abc51d17b10870f0533a",
+        "rooms": [
+          {
+            "room_id": "room-127",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-128",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-129",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-130",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-131",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-132",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-133",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-127",
+            "basis": "源 37.92 平方米客餐厅具有较长穿行分支，主档会客组齐全但餐区缺失、连续 800 通道失败，仍需调整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-128",
+            "basis": "源 2049×2655 mm 厨房，沿长墙 800+600+800 连续链，操作柜降档。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-129",
+            "basis": "源约 2265×1982 mm 阳台，洗衣机端部靠墙，使用面完整。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-130",
+            "basis": "源 3450×1110 mm 窄阳台，洗衣机转向长边方向留使用面。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-131",
+            "basis": "源 3288×830 mm 极窄阳台，洗衣机向长方向留净空，不能沿窄向硬放。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-132",
+            "basis": "源 2102×2372 mm 卫浴，三件主档在左右墙错置，入口留空，完整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-133",
+            "basis": "源 3288×3865 mm 主卧，独立标准候选核验得到 1200×2000 床和北侧 1800 衣柜的通路合格见证；新筛选保留床与北侧衣柜这一不同墙面组合，最终衣柜为 1200 标准档；优先睡眠规格，减配且床长不缩短。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-d7465b77dac8",
+      "file": "plan-editor-real/kujiale-d7465b77dac8.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "angled_or_curved_wall",
+        "curved_wall"
+      ],
+      "tag_evidence": {
+        "previous_review": "源墙 ARC2 与微信 2D 弧形阳台画布一致。",
+        "curved_wall": "源墙数据有 1 段 ARC2；此前已对照微信弧形阳台画布。 类型覆盖不表示布局期望或验收已通过。"
+      },
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "7fffecc2f2ebd08e2b922f03bdcbbec7dee440ecd19b2a612febccc3b1b47675",
+        "rooms": [
+          {
+            "room_id": "room-123",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          },
+          {
+            "room_id": "room-124",
+            "grade": "完整",
+            "categories": {
+              "desk": 1,
+              "bookshelf": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-125",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-126",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-127",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-128",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-129",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1
+            },
+            "reasons": [
+              "灶台柜 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-123",
+            "basis": "源 30.35 平方米带穿行区域的客餐厅，连接六个房间；书房门真实宽 776.60 mm。会客主档齐全，餐区仍缺，需调整；不能因总面积较大就判四座餐区已具备。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-124",
+            "basis": "源 2216×2790 mm 书房，1400 桌和 1200 书架沿可用实墙，核心两件完整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-125",
+            "basis": "源次卧 3128×3448 mm，1500 床、1200 衣柜、一床头柜保留，减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-126",
+            "basis": "源约 2395×2112 mm 卫浴但宽入口约 1857 mm 占一侧，保留马桶洗手台；当前淋浴候选耗尽，明确减配。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-127",
+            "basis": "源主卧 3508×4040 mm，1800 床、2400 衣柜分两侧，一床头柜，核心主档完整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-128",
+            "basis": "源弧形阳台 6.57 平方米，洗衣机靠端部直墙，不能按弧墙细段摆柜，完整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-129",
+            "basis": "源约 2427×1370 mm 狭长厨房，2150 宽入口限制连续可用墙；水槽与 600 操作柜保留、灶台缺失，需调整，不以两件代替三件厨房。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-d961ad38fe0d",
+      "file": "plan-editor-real/kujiale-d961ad38fe0d.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "12edcf713f9182b4fcf1955e171d634d5d3d7f1c4ebb813abf16a97bbbf57235",
+        "rooms": [
+          {
+            "room_id": "room-126",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-127",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-128",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-129",
+            "grade": "完整",
+            "categories": {},
+            "reasons": []
+          },
+          {
+            "room_id": "room-130",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-131",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-132",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-133",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-134",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-126",
+            "basis": "源主卧 32.96 平方米、6160×5740 mm，1800 床和 2400 衣柜分置对墙，两个床头柜保留，门前净空充足；不能因衣柜候选重复把大床挤出。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-127",
+            "basis": "源步入式衣柜约 1339×3347 mm，目前用途无对应模板，保留为空并提示选择用途，不猜作卧室或卫生间。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-128",
+            "basis": "源卫生间约 2701×3347 mm，三件主档均可置于墙边并保留中部及右侧门前通行。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-129",
+            "basis": "源为折转走廊，保持空置；相关门宽 799.999969 mm 为 800 mm 的浮点表达，不能据此判窄门。整户没有明确外墙入户门，仍保留推定入口提示。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-130",
+            "basis": "源阳台 1200×5740 mm，洗衣机设端部，使用面沿长向，门前留空。"
+          },
+          {
+            "source_room_id": "room-8",
+            "derived_room_id": "room-131",
+            "basis": "源窄阳台 3760×907 mm，洗衣机转向短墙，使用面沿长向，不按全局方向缩小机身。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-132",
+            "basis": "源次卧 3760×3999 mm，1800 床保留、衣柜为 1200 标准小档，两个床头柜；800 mm 门仅存在浮点误差，故为减配而非结构需调整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-133",
+            "basis": "源卫生间 2443×1864 mm，保留马桶洗手台和 800 方淋浴，降档诊断成立。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-134",
+            "basis": "源次卧 3614×4228 mm，1800 床与 2400 衣柜分墙，门在左侧下部，只留不挡门的一个可选床头柜；核心主档完整。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-126 床柜重新选墙，仍为 1800 床、2400 衣柜和双床头柜；room-132 的 1800 床回归保持。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-e10ffcbb1fc2",
+      "file": "plan-editor-real/kujiale-e10ffcbb1fc2.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "pillar"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "pillar": "源 element-0 为闭合柱轮廓，约 454×454 mm，标高 0–2800 mm；标签依据输入结构。 类型覆盖不表示布局期望或验收已通过。"
+      },
+      "expectations": {
+        "source_sha256": "7b1e3196389fad9741992a702e6596f0f79ae836fa3f045328bc137eb8b16fbf",
+        "rooms": [
+          {
+            "room_id": "room-160",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-161",
+            "grade": "完整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1,
+              "dining-set": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-162",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-163",
+            "grade": "完整",
+            "categories": {
+              "desk": 1,
+              "bookshelf": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-164",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-165",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-166",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-167",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-160",
+            "basis": "源 17.74 平方米带长向扩展的次卧，床 1800 与柜 2400 分墙，两个床头柜，主档完整。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-161",
+            "basis": "源 45.07 平方米客餐厅有独立柱轮廓，餐组与主档会客三件分区避柱。卫浴门 799.999939 mm 按已有数值精度为 800，不误报窄门。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-162",
+            "basis": "源 1329×3834 mm 阳台，洗衣机放长向端部，2738 宽门保留。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-163",
+            "basis": "源 3406×2796 mm 书房，桌 1400、书架 1200 为主档，避开 800 门。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-164",
+            "basis": "源 2110×1721 mm 卫浴，马桶洗手台保留，淋浴按紧凑规则省略，减配。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-165",
+            "basis": "源主卧 20.95 平方米，1800 床、2400 柜、两床头柜放主区，完整。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-166",
+            "basis": "源厨房 3346×2276 mm，主档 800+1200+800 连续台面沿墙，900 冰箱在端侧，完整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-167",
+            "basis": "源主卧内卫 2088×2147 mm，三件主档分墙、入口留空，完整。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-a467a1fe08fe",
+      "file": "plan-editor-real/kujiale-a467a1fe08fe.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "l_shape",
+        "angled_or_curved_wall"
+      ],
+      "tag_evidence": "源厨房轮廓及微信 2D 画布确认 L 形房间；阳台源墙为 ARC2。L 形标签指房间，不表示整户外轮廓。",
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "9f7119de803c9cd1a86400aad88e2a4c196e97d92ede29f25ee78adc4fee444f",
+        "rooms": [
+          {
+            "room_id": "room-177",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-178",
+            "grade": "完整",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "coffee-table": 1,
+              "tv-cabinet": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-179",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-180",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-181",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-182",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐项对照源用途、轮廓、通行开口、标准尺寸与微信实际画布，手工列出期望，不从生成结果导出",
+        "rooms": [
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-177",
+            "basis": "源 10.04 平方米 L 形厨房，短肢净深约 2487 mm；沿短肢实墙布置 800+600+800 柜链，保持转角和宽入口可通行。图面保留窄档冰箱，按较小操作柜和冰箱减配，不强填长条侧翼。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-178",
+            "basis": "源 33.07 平方米客餐厅，通往厨房、两卧室、卫生间和弧形阳台。四座餐组放近厨房的下部，会客三件分置上部对向墙，标准主档齐全；图面确认通道分离。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-179",
+            "basis": "源卧室约 3057×2860 mm，8.74 平方米，入口在上侧、下侧有长窗。采用 900×2000 床、1800 衣柜和一个床头柜，标准尺寸与使用面通过；同池较宽床与衣柜组合的独立核验未取得可行见证，维持减配，不声明全局最优。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-180",
+            "basis": "源 3.96 平方米卫生间约 1879×2110 mm，左侧马桶、下侧洗手台与右侧门分开；当前标准淋浴候选耗尽，依已确认规则省略并减配。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-181",
+            "basis": "源主卧约 3280×4005 mm，床和衣柜分沿两侧实墙，保留 1800 标准床与 2400 衣柜、两个床头柜，床尾至门区通路可达。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-182",
+            "basis": "源 5.16 平方米弧形阳台，进深约 1442 mm；洗衣机放直墙一端，弧形窗前及与客餐厅宽门之间留空。不把弧墙折线碎段当成长实墙。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-179 单床与衣柜换侧，900 床、1800 衣柜和一床头柜保留。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-813663ada415",
+      "file": "plan-editor-real/kujiale-813663ada415.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "large_open_space",
+        "unknown_room",
+        "concave",
+        "full_height_window"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "large_open_space": "源 room-0 明确为客餐厅，源面积 75.22 ㎡；已查看微信 2D 画布，中央与右上区域连续开放。仅确认类型覆盖，不代表布局期望已审核。",
+        "unknown_room": "源 room-1、room-2、room-5 明确为自定义用途；微信画布保留为空房，未按图形猜测成卧室。仅确认类型覆盖，不代表布局期望已审核。",
+        "concave": "源 room-0 客餐厅有厨房凸入及多个凹转角；微信画布已核对其非矩形边界。仅确认类型覆盖，不代表布局期望已审核。",
+        "full_height_window": "源 opening-3 窗下沿 0.644 mm、上沿 1999.356 mm，近地面窗；此标签依据源标高，不把普通 900 mm 窗台记为落地窗。仅确认类型覆盖，不代表布局期望已审核。"
+      },
+      "expectations": {
+        "source_sha256": "f47b25caaca2fcd3c40cd839075e507157f790dd80502dc08beb0297806f363d",
+        "rooms": [
+          {
+            "room_id": "room-136",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-137",
+            "grade": "减配",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-138",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-139",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-140",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-141",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐项对照源用途、轮廓、通行开口、标准尺寸与微信实际画布，手工列出期望，不从生成结果导出",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-136",
+            "basis": "源为自定义用途 17.33 平方米，虽似卧室轮廓也不能猜测用途；保留空置及请选择房间用途提示。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-137",
+            "basis": "源为 75.22 平方米客餐厅，厨房凸入形成凹形，多处出入口和右上斜墙窗。微信画布确认四座餐区与下方对向会客区分开且走廊保持畅通；2400 沙发、1100 茶几及 1200 电视柜组成完整类别，电视柜标准降档使分级为减配。该复核不证明餐桌与厨房的距离或全部摆法全局最优。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-138",
+            "basis": "源卫生间 4.44 平方米，约 2149×2064 mm，入口位于上侧。图面马桶与洗手台分别沿下墙，使用面和入门区保持可达；按当前标准候选耗尽的紧凑卫浴规则省略淋浴并减配，不证明全局放不下淋浴。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-139",
+            "basis": "源明确为自定义用途 20.13 平方米，不能因面积较大自行布置床；保留空置及用途提示。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-140",
+            "basis": "源明确为自定义用途 3.34 平方米，不能因位置和尺寸擅自判成卫生间或阳台；保留空置及用途提示。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-141",
+            "basis": "源厨房 8.75 平方米，约 3563×2455 mm，左右开口保留。上侧长实墙的 800 水槽柜、1200 备餐柜、800 灶台柜连续相邻，微信图面核验柜链及门前通道；三项核心完整，可选冰箱没有作为验收必要项。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-7aebb299f586",
+      "file": "plan-editor-real/kujiale-7aebb299f586.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "a8239f6ce27561d089914bdf8b64fcd371f724c05b902d01e73fee66b9673a1b",
+        "rooms": [
+          {
+            "room_id": "room-58",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-59",
+            "grade": "完整",
+            "categories": {
+              "sofa": 1,
+              "coffee-table": 1,
+              "tv-cabinet": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-60",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1
+            },
+            "reasons": [
+              "灶台柜 未找到可用标准位置",
+              "橱柜 未找到可用标准位置",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "method": "源结构、标准尺寸及微信画布逐房间复核；手工编写期望，不由质量脚本生成",
+        "date": "2026-10-08",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-58",
+            "basis": "源用途为卫生间，约 3.64 平方米，北侧斜墙。图面与几何核对马桶 700×800、洗手台 800×500 均有独立占地与使用面；保留两项核心功能，按已批准紧凑卫浴规则省略独立淋浴。只接受当前布置下标准淋浴候选耗尽的减配，不声称全局无解。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-59",
+            "basis": "源用途为起居室而非客餐厅，约 25.50 平方米，不凭名称增加餐区需求。两侧长墙可以容纳 2400×950 沙发、1100×600 茶几和 1800×400 对向电视柜，图面确认三件完整且保留通道。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-60",
+            "basis": "源厨房约 4.48 平方米，横向净尺寸约 1789 mm、纵向约 2689 mm，东北角约 441×735 mm 墙垛。三处通行口连接外部、卫生间和起居室；卫生间门净宽 750 mm，小于穿行空间 800 mm 口径，空房阶段也应保留结构提示。右侧水槽柜可用，现有门区、净空与墙垛约束下没有取得完整连续柜链；本轮接受需调整的保守结果，不批准厨房完整，也不证明其他位置或标准组合全局不可行。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-c09246f91ec1",
+      "file": "plan-editor-real/kujiale-c09246f91ec1.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "0405254c79134123b7b3422356ca763142ba0391294a62fb3ea65c2f3dd27456",
+        "rooms": [
+          {
+            "room_id": "room-87",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-88",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "电视柜 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-89",
+            "grade": "需调整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-90",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-91",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-92",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐项对照源用途、轮廓、通行开口、标准尺寸与微信实际画布，手工列出期望，不从生成结果导出",
+        "rooms": [
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-87",
+            "basis": "源 13.62 平方米卧室，3000×4540 mm，1800 床居中靠上墙，1800 衣柜靠右侧下段，两个床头柜有使用侧净空。衣柜降档，标为减配。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-88",
+            "basis": "源为 8.38 平方米客厅而非客餐厅，带狭长穿行部分，连接外门、厨房及卧卫通道。保留沙发茶几的有界部分结果；相对墙受门洞和通道占用，未取得电视柜对向组。源卧室门 760 mm、卫浴门 780 mm，且家具后未通过连续 800 mm 通道，画布标红，必须需调整，不接受完整客厅。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-89",
+            "basis": "源 10.35 平方米穿行卧室，3000×3450 mm，北侧宽口去阳台、南侧 760 mm 房门。保留标准单人床与衣柜但不批准布局：当前仅较窄路径可达，连续 800 mm 通路仍失败，图面标红和两条诊断必须保留。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-90",
+            "basis": "源 3000×1200 mm 阳台，洗衣机沿短侧墙，使用面沿阳台长度方向展开，保留宽门，不放休闲椅。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-91",
+            "basis": "源 3.07 平方米凹形卫生间，马桶与洗手台分墙布置，缺独立淋浴按当前有界减配规则明确提示；不能与穿行客厅的窄门问题混为家具缺件。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-92",
+            "basis": "源 1440×2330 mm 狭长厨房，800+600+800 mm 连续柜链沿长墙，入口另一侧保留通路；600 操作柜为标准降档，减配。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-f872d2563a15",
+      "file": "plan-editor-real/kujiale-f872d2563a15.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "c666136f7482471f722dbc579a5e35bca525abcbb2aebc492a65f6a334546bfc",
+        "rooms": [
+          {
+            "room_id": "room-96",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-97",
+            "grade": "需调整",
+            "categories": {},
+            "reasons": [
+              "洗衣机 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-98",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-99",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "橱柜 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-100",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-101",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-96",
+            "basis": "源主卧 3069×3534 mm，独立候选见证确认 1500 床与 1200 衣柜可共存且通路通过；修复后微信画布保留双人床和一个床头柜，均为标准尺寸，减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-97",
+            "basis": "源小阳台约 1584×999 mm，门窗与短墙限制洗衣机和使用面。当前有界候选无可用位置，必须标缺洗衣机，不能按空阳台完整验收。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-98",
+            "basis": "源卫生间 1246×2724 mm，保留沿两侧错置的马桶与洗手台；独立淋浴候选耗尽，按已确认紧凑规则减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-99",
+            "basis": "源厨房约 1854×1720 mm；最小一字链 800+600+800 大于墙长，转角亦受净深限制。现有水槽灶台不能冒充连续完整操作台，保留缺橱柜、需调整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-100",
+            "basis": "源次卧为带穿行窄肢的不规则区域，不能按 2996×4800 外包框估算；900 床、1800 衣柜及一个床头柜使用侧通过，减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-101",
+            "basis": "源 14.97 平方米客餐厅连接多间房，沙发电视柜对向但四座餐区未找到，且连续 800 mm 通道失败；需要调整。原约 800 mm 门不再误判窄门，真实通路错误必须保留。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-100 单床沿同墙内移，900 床、1800 衣柜和一床头柜保留；room-96 的 1500 床回归保持。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-ba51ae597dcd",
+      "file": "plan-editor-real/kujiale-ba51ae597dcd.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "beam"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "beam": "源 element-0 为闭合梁轮廓，约 285×2812 mm，下沿 2700、上沿 3000 mm；标签依据输入结构。 类型覆盖不表示布局期望或验收已通过。"
+      },
+      "expectations": {
+        "source_sha256": "d3ef51a46b76a413b060e95d351fae574a6cea35468c54c78e265c5c6e2258a5",
+        "rooms": [
+          {
+            "room_id": "room-67",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-68",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-69",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "电视柜 未找到可用标准位置",
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-70",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-71",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-67",
+            "basis": "源卧室保持 900×2000 单床与 2400 衣柜，床头换向后从室内一侧使用。当前候选排序不再放可选床头柜，核心类别、标准档和通路未退步，仍按减配；该可选件变化明确记录，不算核心覆盖改善。微信实际画布已复核。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-68",
+            "basis": "源步入式衣柜 1485×1676 mm，未支持用途模板，空置并提示选择用途。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-69",
+            "basis": "源客餐厅 22.76 平方米被宽开口贯穿，可用实墙受限；现有小沙发茶几不能形成对向电视柜及四座餐区，连续 800 通道也失败，需调整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-70",
+            "basis": "源狭长卫浴 2927×1580 mm，三件错开沿墙，800 淋浴降档。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-71",
+            "basis": "源 4572×1580 mm 厨房，沿长墙主档柜链，冰箱靠端墙，完整，不占 4147 宽入口中心。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-67 单床换向，核心床柜保留，可选床头柜由一件变为零件；未把可选件减少隐瞒成全部不变。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-c767c7e2b8e0",
+      "file": "plan-editor-real/kujiale-c767c7e2b8e0.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "610af0a204df25499d3f427632023b6154209a28fad86ed129d77ff239f213a8",
+        "rooms": [
+          {
+            "room_id": "room-97",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-98",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-99",
+            "grade": "需调整",
+            "categories": {
+              "dining-set": 1
+            },
+            "reasons": [
+              "沙发 未找到可用标准位置",
+              "茶几 未找到可用标准位置",
+              "电视柜 未找到可用标准位置",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-100",
+            "grade": "需调整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-101",
+            "grade": "需调整",
+            "categories": {},
+            "reasons": [
+              "洗衣机 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-102",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-97",
+            "basis": "源 1422×2885 mm 厨房，800+1200+800 主档连续链沿长墙，入口侧保留。单门窄宽仍在连接客餐厅的结构诊断显示，不误算家具缺失。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-98",
+            "basis": "源 1252×2885 mm 卫浴，标准马桶洗手台放端部及侧墙，淋浴省略、减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-99",
+            "basis": "源 12.93 平方米折转客餐厅，入户及四扇房门约 729.52 mm，是真窄门；只获得四座餐组，会客三件缺失且连续通路不满足，需调整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-100",
+            "basis": "源 2889×3152 mm 穿行卧室连阳台，900 床与 1200 柜，但 729.52 mm 房门和连续通路失败；不能因两件齐全降为减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-101",
+            "basis": "源 2889×1140 mm 阳台和 1945 宽门，既定整门净空与使用面下未取得标准洗衣机候选，需调整，非全局无解。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-102",
+            "basis": "源 3115×2231 mm 紧凑卧室，900 床与 1800 柜，无可选床头柜，按标准尺寸减配。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-100 单床靠左移动、room-102 换侧；床柜规格不变，前者原有窄门及 800 通路失败继续保留需调整。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-867eb7791007",
+      "file": "plan-editor-real/kujiale-867eb7791007.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "bee7483e53955975ebc8f821b8d81e8c602817a45442dfa0d0d9ea04623f9652",
+        "rooms": [
+          {
+            "room_id": "room-64",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-65",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-66",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-67",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1
+            },
+            "reasons": [
+              "茶几 未找到可用标准位置",
+              "电视柜 未找到可用标准位置",
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-68",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-64",
+            "basis": "源 2960×1060 mm 阳台，洗衣机转向长边，保留 1902 宽门。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-65",
+            "basis": "源 2960×3420 mm 穿行次卧，连阳台和客厅，标准单床与 1200 衣柜同侧分段，床头柜保留；约 800 mm 门为浮点值，不判真窄门。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-66",
+            "basis": "源 1700×1670 mm 紧凑卫浴，保留马桶和洗手台，淋浴省略减配。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-67",
+            "basis": "源用途为客餐厅但净区仅 4220×1670 mm，只有小档沙发；对向茶几电视柜及四座餐组缺失必须需调整，不能改成客厅抹掉餐区要求。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-68",
+            "basis": "源主卧 2960×4090 mm，1800 床保留，1800 柜及一个 400 床头柜降档，另一床头柜 500，减配。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-935580daff9b",
+      "file": "plan-editor-real/kujiale-935580daff9b.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "a805d6d20119d2b8403432028821a3805dae01c59bbe213a8b66e6f999403c2a",
+        "rooms": [
+          {
+            "room_id": "room-131",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-132",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-133",
+            "grade": "需调整",
+            "categories": {},
+            "reasons": [
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-134",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-135",
+            "grade": "需调整",
+            "categories": {},
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-136",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "厨房柜体未形成连续台面",
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-131",
+            "basis": "源阳台 976×3209 mm，洗衣机沿长方向留使用空间，完整。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-132",
+            "basis": "源卧室 5126×3209 mm，有宽阳台口；1800 床、1200 柜，两床头柜其中一件 400 方档，减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-133",
+            "basis": "源 1474×1149 mm 小走廊，有两道 670.86 mm 门，保持空置也无法满足连续 800 mm 通道；应提示结构限制而非家具堵塞。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-134",
+            "basis": "源 1474×1820 mm 卫浴，保留马桶洗手台，紧凑淋浴省略减配。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-135",
+            "basis": "源餐厅宽仅 1416 mm，小于当前最小四座餐组 1600×1800 的较短边，不用二座降格冒充四座，缺餐组、需调整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-136",
+            "basis": "源厨房 2999×1647 mm，多门含 723.27 mm 外门，三件虽存在但分墙不连续，必须保留连续性错误和窄门提示。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-132 保留 1800 床和 1200 衣柜，床头换墙后两个床头柜均为 500 标准宽，原一件为 400。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-19de68f69628",
+      "file": "plan-editor-real/kujiale-19de68f69628.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "source_defect"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "source_defect": "源 room-3/4/5 三间卫生间为闭合实墙边界，源 opening-0 为客厅—阳台通行口、opening-1 为外门、opening-7 为卧室—客厅门，其余 opening-2 至 6 均为窗；源数据未提供任何卫生间入口。已核对源轮廓、门宿主与空户型图，空房时三间已不可达；保留需调整诊断，不补造门。类型覆盖不表示家具期望已审核。"
+      },
+      "expectations": {
+        "source_sha256": "e8aa31a3595664623293fbf628324cf005d76ef074269f3c3a042209ed007fc9",
+        "rooms": [
+          {
+            "room_id": "room-105",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-106",
+            "grade": "需调整",
+            "categories": {
+              "washbasin": 1
+            },
+            "reasons": [
+              "马桶 未找到可用标准位置",
+              "淋浴区 未找到可用标准位置",
+              "未识别可验证的房间入口",
+              "洗手台的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-107",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-108",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-109",
+            "grade": "需调整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "未识别可验证的房间入口",
+              "马桶的使用空间无法从入口到达",
+              "洗手台的使用空间无法从入口到达",
+              "淋浴区的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-110",
+            "grade": "需调整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "未识别可验证的房间入口",
+              "马桶的使用空间无法从入口到达",
+              "洗手台的使用空间无法从入口到达",
+              "淋浴区的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-105",
+            "basis": "源斜墙卧室 11.53 平方米，900 床和 1200 衣柜沿斜墙朝向，床长 2000 不缩短，一个床头柜，减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-106",
+            "basis": "源 2.56 平方米楔形卫生间且无门，仅洗手台；缺马桶不满足允许省略淋浴的前提，必须保留两项缺件及无入口、不可达诊断。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-107",
+            "basis": "源 3330×4357 mm 客餐厅，会客三件主档对向通过，但四座餐组未取得合格组合，需调整；不把缺门卫生间的错误套到客厅。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-108",
+            "basis": "源斜边阳台 6.18 平方米，约 1380 mm 进深，端部标准洗衣机保留中部 2200 mm 宽门。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-109",
+            "basis": "源仅有阳台门、入户门和卧室门，三间卫生间都无开口。此间即使三件摆齐，也必须无入口和三件使用面不可达，整户不通过。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-110",
+            "basis": "源第二间 4.54 平方米斜墙卫生间同样缺门。沿斜墙摆齐三件不等于完整；保留源缺陷诊断，不能自动凿门。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-fa6616f240ba",
+      "file": "plan-editor-real/kujiale-fa6616f240ba.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "6e5d36846d77aaad80f611d63b8f53ede7ee2c233fc4c1b9f283e0fda6b7047e",
+        "rooms": [
+          {
+            "room_id": "room-108",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-109",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "电视柜 未找到可用标准位置",
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-110",
+            "grade": "需调整",
+            "categories": {
+              "washbasin": 1
+            },
+            "reasons": [
+              "马桶 未找到可用标准位置",
+              "淋浴区 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-111",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-112",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-113",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐项对照源用途、轮廓、通行开口、标准尺寸与微信实际画布，手工列出期望，不从生成结果导出",
+        "rooms": [
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-108",
+            "basis": "源 4.96 平方米卫浴约 1930×2570 mm，入口在右侧下部，三件沿上侧和左下角错开，使用区互相共享但不与本体重叠；实际图面三件完整。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-109",
+            "basis": "源 15.71 平方米客餐厅为折转穿行区域，49 段轮廓并非 6530×5070 mm 的实心矩形。下部会客区窄，保留 2000 沙发与 800 茶几，但对向电视柜和四座餐区未获得合格组；不按外包框强塞。保留两条缺件；源约 800 mm 门仅为浮点表达误差，不应保留结构净宽提示，需调整；本例不证明全局无解。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-110",
+            "basis": "源 2.53 平方米狭长卫生间，约 2301×1100 mm，门在上侧靠左，右侧窗。仅洗手台通过现有标准组合；马桶仍是必需项，因此不能按允许省略淋浴的规则掩盖缺马桶，必须同时保留缺马桶与缺淋浴、需调整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-111",
+            "basis": "源 9.40 平方米主卧约 3321×2835 mm，右侧实墙床头、左侧 1200 衣柜，1500×2000 床及两个床头柜可保留；标准降档为减配，床长不缩短。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-112",
+            "basis": "源 3.75 平方米阳台，约 1290 mm 进深，洗衣机放角部并保留门和使用面；完整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-113",
+            "basis": "源 4.88 平方米卫生间有东北凹角，马桶、洗手台与 900 淋浴分置实际可用墙角，保留下侧门前通道，图面与硬检查均支持三件完整。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-e7ef13260a7a",
+      "file": "plan-editor-real/kujiale-e7ef13260a7a.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "fba0cc0be0c6ffe618ac7550116cdd5db62eb059614d9d6343d405823d377ef3",
+        "rooms": [
+          {
+            "room_id": "room-54",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-55",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "请选择房间用途"
+            ]
+          },
+          {
+            "room_id": "room-56",
+            "grade": "需调整",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "coffee-table": 1,
+              "tv-cabinet": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          },
+          {
+            "room_id": "room-57",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐项对照源用途、轮廓、通行开口、标准尺寸与微信实际画布，手工列出期望，不从生成结果导出",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-54",
+            "basis": "源卫生间 4.90 平方米，约 2480×1977 mm；左侧马桶和洗手台、右上 900 方形淋浴组成三件，使用面与下侧宽门可达。真实画布和几何检查一致。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-55",
+            "basis": "源自定义房间 0.37 平方米，约 504×744 mm，全部五处源开口均不在其边界：外门、卧室门、卫生间门及两处外窗。空户型已不可达；用途仍未知，不删除此区域、不擅自变成飘窗或管井，不新增门。整户不可达提示保留，本例不接受整户通过。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-56",
+            "basis": "源 18.01 平方米客餐厅，左侧长窗、右上入户门。四座餐组在右侧，会客组三件在左侧对向摆放，图面和家具使用面无冲突；源 opening-2 卧室门实际仅 750 mm，因此即使家具四类完整，穿行客餐厅仍必须需调整并提示结构净宽。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-57",
+            "basis": "源主卧 8.23 平方米，约 2780×2961 mm，上侧实墙、左侧长窗、下侧 750 mm 单门。图面采用 900×2000 床和 1200×600 衣柜以及一个可选床头柜；保留标准长度和使用侧净空，按标准降档减配，不按主卧名称强放双人床。单门房间与穿行客餐厅的净宽诊断口径不同，不删除源窄门。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-57 单床靠左，衣柜由 1200 改善至 1800，一床头柜保留；微信画布已复核。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-feb996a6f4ce",
+      "file": "plan-editor-real/kujiale-feb996a6f4ce.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "open_kitchen",
+        "narrow_room"
+      ],
+      "open_kitchen_candidate": {
+        "kitchen_room": 3,
+        "adjacent_room": 0,
+        "adjacent_type": "客餐厅",
+        "shared_open_boundary_mm": 3685.3
+      },
+      "tag_evidence": {
+        "open_kitchen": "源 room-3 明确标注厨房，面积3.23㎡；与 room-0 客餐厅之间两条相邻边界无实体墙，扣除墙厚和10mm容差后连续净边界为1397.5mm、2287.8mm；已查看源结构绘图确认开放厨房位于东南角。",
+        "narrow_room": "导入卧室 room-59 的边界约 1.96×5.65 m，长宽比大于 2.5；此前已查看对应微信画布。 类型覆盖不表示布局期望或验收已通过。"
+      },
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "050cfe97f95976555533df9438f51e2285f3221722dbf5296c3de2f99731a455",
+        "rooms": [
+          {
+            "room_id": "room-56",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-57",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "餐桌椅组 未找到可用标准位置",
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-58",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-59",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-60",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-56",
+            "basis": "源约 2058×2377 mm 卫生间，三件沿门外侧墙分布，800 淋浴降档且门扇留空，减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-57",
+            "basis": "源客餐厅 15.48 平方米与卧室、厨房以虚拟分区相连；会客三件保留，但四座餐组在开放组通路外未取得合格方案，需调整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-58",
+            "basis": "源厨房 2298×1407 mm，沿上墙放 800+600+800 连续柜链，600 操作柜降档，开放组通行保留。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-59",
+            "basis": "源细长卧室 1963×5650 mm，一侧为约 5559 mm 宽推拉门。当前优先整门净空，900 床和 2400 衣柜分端保留使用面；不以面积推导双人床，也不声明放弃整门净空后仍无较宽床。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-60",
+            "basis": "源阳台 1460×5650 mm，标准洗衣机靠上端实墙，沿长向留使用面；完整。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-59 单床位置不变，衣柜由 1800 改善至 2400，保留开放分区通路和床头柜；微信画布已复核。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-fec276dcb30f",
+      "file": "plan-editor-real/kujiale-fec276dcb30f.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "bay_window"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "bay_window": "源 room-0、room-3 卧室轮廓各有三面窗凹口：前者内宽约 1756 mm、进深约 553 mm，opening-13/14/15 窗台约 900 mm；后者内宽约 1395 mm、进深约 553 mm，opening-10/11/12 窗台 900 mm。已核对源结构空户型图和窗标高。源房间重叠、浅凹口、三面窗与低墙共同支持附属飘窗语义；2026-10-08 新导入已保留两处凹口并归属主卧室，不再重复要求床和衣柜。已核对修复后微信 2D/3D；仅确认此项语义，不代表逐房间家具期望或 M2 整体验收通过。"
+      },
+      "expectations": {
+        "source_sha256": "41d2fad1fcdcb43312d1db692195a0da00730166b9061738db959bb466becbed",
+        "rooms": [
+          {
+            "room_id": "room-277",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-278",
+            "grade": "需调整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "未识别可验证的房间入口",
+              "马桶的使用空间无法从入口到达",
+              "洗手台的使用空间无法从入口到达",
+              "淋浴区的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-279",
+            "grade": "需调整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴",
+              "未识别可验证的房间入口",
+              "马桶的使用空间无法从入口到达",
+              "洗手台的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-280",
+            "grade": "需调整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "未识别可验证的房间入口",
+              "床的使用空间无法从入口到达",
+              "衣柜的使用空间无法从入口到达",
+              "无法从推定入户门到达此房间"
+            ]
+          },
+          {
+            "room_id": "room-281",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-283",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-285",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1,
+              "dining-set": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格",
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
+          },
+          {
+            "room_id": "room-286",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-282",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "附属飘窗区域，默认留空"
+            ]
+          },
+          {
+            "room_id": "room-284",
+            "grade": "未分级",
+            "categories": {},
+            "reasons": [
+              "附属飘窗区域，默认留空"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-277",
+            "basis": "源厨房 3302×2221 mm，800+600+800 柜链与冰箱沿墙，操作柜降档。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-278",
+            "basis": "源卫生间 1653×2427 mm，三件含 800 淋浴可放，但原始开口只有两卧室、厨房、阳台及外门，此间无门，保持不可达和需调整。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-279",
+            "basis": "源卫生间 2000×1504 mm，双核心保留且省淋浴，但无门错误优先，不能按减配验收。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-280",
+            "basis": "源卧室约 3637×2621 mm，1500 床与 1200 柜，原始数据无房门，使用面和整户均不可达，需调整。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-281",
+            "basis": "源主卧主区 3555×4539 mm，1800 床、2400 柜及两床头柜完整。派生附属 room-284 为约 1756×553 mm 三面窗浅凹口，只附属于本房，不独立布置或分级。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-283",
+            "basis": "源卧室主区 3196×4168 mm，1800 床与 1200 柜，两床头柜，减配。room-282 为约 1395×553 mm 附属飘窗，单列附属区域核验，不伪造卧室用途。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-285",
+            "basis": "源 45.38 平方米折转客餐厅，四座餐区和小档沙发电视柜组合齐全，但连接主卧的原门 780 mm，确属结构窄门，需调整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-286",
+            "basis": "源 8.28 平方米阳台，端部标准洗衣机、2863 宽门留空，完整。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-282",
+            "basis": "源卧室三面窗浅凹口约 1395×553 mm，归属 room-283，不放家具，明确附属飘窗默认留空。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-284",
+            "basis": "源主卧三面窗浅凹口约 1756×553 mm，归属 room-281，不放家具，明确附属飘窗默认留空。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-1c0fb87da159",
+      "file": "plan-editor-real/kujiale-1c0fb87da159.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "tiny_room"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "tiny_room": "源 room-6 卫生间面积 2.08 ㎡；导入净边界约 1600×1300 mm，微信画布已核对。门前净空使当前标准卫浴件无法放入，仍保持需调整。仅确认类型覆盖，不批准该布局。"
+      },
+      "expectations": {
+        "source_sha256": "e1d1f83fe3e8c39e6590a2dc317acc3a5882443217127249e917a07ca595650d",
+        "rooms": [
+          {
+            "room_id": "room-198",
+            "grade": "完整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1,
+              "dining-set": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-199",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-200",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-201",
+            "grade": "需调整",
+            "categories": {},
+            "reasons": [
+              "马桶 未找到可用标准位置",
+              "洗手台 未找到可用标准位置",
+              "淋浴区 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-202",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-203",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-204",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "橱柜 未找到可用标准位置"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-198",
+            "basis": "源 38.06 平方米客餐厅带多段通道，餐组与主档会客组合放主区，保留各卧室入口，完整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-199",
+            "basis": "源 3000×3770 mm 次卧，1800 床、1200 柜及一床头柜，收纳降档减配。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-200",
+            "basis": "源 3200×3800 mm 次卧内含通往卫浴的 1499 宽开口，单床、1800 柜及一床头柜，减配。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-201",
+            "basis": "源极小内卫 1600×1300 mm，1499 宽门及使用净空消耗可放区；三件均未取得有效标准位置，必须需调整，不能仅取消淋浴就判合格。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-202",
+            "basis": "源次卧约 2770×3400 mm，1500 床、1200 柜及一床头柜，减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-203",
+            "basis": "源狭长卫浴约 1605×3385 mm，三件含 800 淋浴沿侧墙，淋浴降档。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-204",
+            "basis": "源厨房约 2599×2000 mm，2600 宽入口及实际墙段限制连续柜链；水槽灶台保留而操作柜缺失，应需调整，不能用三件总宽小于外包框推定组合已存在。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-200 单床与衣柜换到对侧，900 床、1800 衣柜和一床头柜保留。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-f356182aa45c",
+      "file": "plan-editor-real/kujiale-f356182aa45c.json",
+      "source_kind": "real_redacted",
+      "tags": [],
+      "expectation_review": "reviewed",
+      "expectations": {
+        "source_sha256": "117fcb867d45d252d540b36150e3a0e7973efba9fdae01cfc91ac77d58ab95ec",
+        "rooms": [
+          {
+            "room_id": "room-100",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-101",
+            "grade": "需调整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-102",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-103",
+            "grade": "需调整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "原有门洞净宽不足 800 mm，需核对结构尺寸",
+              "房门或开放分区之间未找到连续 800 mm 通道"
+            ]
+          },
+          {
+            "room_id": "room-104",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-105",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-106",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-100",
+            "basis": "源次卧 3291×4065 mm，主档床柜与两床头柜齐全。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-101",
+            "basis": "源用途为客厅而非客餐厅，只要求会客三件；主卧门 678.33 mm 为真窄门，且连续 800 通路失败，即使会客主档完整也需调整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-102",
+            "basis": "源次卧 3606×5130 mm，1800 床、2400 柜和两床头柜分墙完整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-103",
+            "basis": "源主卧连内卫，为多门穿行区域；1800 床及 2400 衣柜保留，去掉可选床头柜仍未通过 800 通路，并保留原 678.33 mm 房门结构提示。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-104",
+            "basis": "源卫浴 1815×2081 mm，保留马桶洗手台并省略独立淋浴，减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-105",
+            "basis": "源厨房 2565×2081 mm，800+600+800 连续链、600 冰箱，标准小档减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-106",
+            "basis": "源内卫 2952×1573 mm，门侧净空保留、双核心沿不同墙布置，省淋浴减配。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-08bc5d98f112",
+      "file": "plan-editor-real/kujiale-08bc5d98f112.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "angled_wall",
+        "multiple_doors"
+      ],
+      "expectation_review": "reviewed",
+      "tag_evidence": {
+        "angled_wall": "源墙、空户型图和微信画布显示右侧斜墙与斜向阳台；客餐厅连接多扇门，入口为两道约 955 mm 门间的约 391 mm 浅门厅。 类型覆盖不表示布局期望或验收已通过。",
+        "multiple_doors": "源墙、空户型图和微信画布显示右侧斜墙与斜向阳台；客餐厅连接多扇门，入口为两道约 955 mm 门间的约 391 mm 浅门厅。 类型覆盖不表示布局期望或验收已通过。"
+      },
+      "expectations": {
+        "source_sha256": "991134e717bb0a1bdd9d2d346240bdf8694607f01977f76dd293a9b13e4c6157",
+        "rooms": [
+          {
+            "room_id": "room-106",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-107",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-108",
+            "grade": "减配",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "coffee-table": 1,
+              "tv-cabinet": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-109",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-110",
+            "grade": "完整",
+            "categories": {},
+            "reasons": []
+          },
+          {
+            "room_id": "room-111",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-112",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-113",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "method": "源房间用途及轮廓、标准尺寸、候选见证与微信 2D/3D 画布逐房间复核；人工编写期望，不由报告反填",
+        "date": "2026-10-08",
+        "rooms": [
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-106",
+            "basis": "源用途为 3.08 平方米斜墙阳台，图面确认与客餐厅有门连接；600×650 洗衣机顺斜墙放置，保持出入口和使用面。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-107",
+            "basis": "源用途为 10.92 平方米次卧，约 3817×2955 mm，东北角斜墙。本轮独立候选见证及硬检查确认 1200×2000 床与 1800×600 衣柜可共存并保持通路；不能为了 2400 衣柜退到 900 床。图面保留一个 500 床头柜，按标准降档标为减配，不要求凑足两个可选柜。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-108",
+            "basis": "源用途为 30.62 平方米客餐厅，包含通往三个卧室、厨房和卫生间的走廊。图面确认四座餐组和完整对向会客组均在主区域；2000 沙发使用较小标准档，必须标为减配，不按有四类家具标完整。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-109",
+            "basis": "源主卧 13.60 平方米，约 3817×3562 mm；床头侧与对面完整墙可容纳 1800×2000 床及 2400×600 衣柜，门区和窗前留空，图面确认一个可选床头柜。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-110",
+            "basis": "源明确为约 983×391 mm 的浅门厅，位于外门和客餐厅门之间。保持过渡通路和空地，不凭小面积删除房间，也不要求家具。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-111",
+            "basis": "源厨房 4.44 平方米，约 1997×2224 mm，右侧入口、左侧窗。800 水槽柜、600 操作柜、800 灶台柜沿同墙相邻组成 2200 mm 柜链，图面保留独立冰箱和入口；操作柜降档，应为减配。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-112",
+            "basis": "源卫生间 3.63 平方米，约 1997×1817 mm，右侧门、左侧窗；保留 700×800 马桶与 800×500 洗手台。仅按已批准的紧凑卫浴有界候选耗尽规则接受省略独立淋浴，不声称全局无解。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-113",
+            "basis": "源儿童房 7.46 平方米，约 3166×2356 mm，上侧门和下侧长窗。图面 900×2000 单人床、1800×600 衣柜有各自使用面；保持标准长度及通路，允许无可选床头柜，按较小标准档减配。当前有界候选探查未取得更宽床的床柜完整组，不声明全局最大容量。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kujiale-250c13a82903",
+      "file": "plan-editor-real/kujiale-250c13a82903.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "regular"
+      ],
+      "tag_evidence": {
+        "regular": "依据输入结构先分类：普通三卧两卫一厅一厨一阳台住宅，全部同一平面、轴向实体墙，卧室主区约 3.35×4.41、2.86×3.46、2.72×3.15 m；房门约 954 mm，开口均能关联房间；无柱、洞、弧墙、斜墙或未知用途。客厅含日常通道及墙垛，不因布局生成后降档或缺件改归特殊样本。源结构没有明确多层标识，不以搜索关键词作为楼层证据。"
+      },
+      "expectation_review": "reviewed",
+      "source_evidence": {
+        "provider": "kujiale_real_api",
+        "fetched_at": "2026-10-08T16:38:04+0800",
+        "acquisition_flow": "search -> create_design -> get_structure_mesh(design_id)",
+        "redaction": "白名单结构数据，重新编号，移除户型名称、地址、图片链接和真实户型标识"
+      },
+      "expectations": {
+        "source_sha256": "b2cfa97dc30e0e407e16cf3daa3ce8cf561e12b6690ae74688d921b476214c90",
+        "rooms": [
+          {
+            "room_id": "room-122",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-123",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-124",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-125",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 2
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-126",
+            "grade": "减配",
+            "categories": {
+              "dining-set": 1,
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-127",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-128",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-129",
+            "grade": "减配",
+            "categories": {
+              "sink": 1,
+              "kitchen-cabinet": 1,
+              "stove": 1,
+              "refrigerator": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "独立核对源用途、净尺寸、开口、标准家具与微信画布；手工列出预期。需调整代表未通过布局验收，不代表全局无解。",
+        "rooms": [
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-122",
+            "basis": "源主卧内卫 1536×2885 mm，三件主档沿长墙分段，门前保留，完整。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-123",
+            "basis": "源次卧约 2856×3459 mm，900×2000 床转至下侧，2400 衣柜在对面，一床头柜；允许单床靠墙从朝室内的一側使用，衣柜从 1800 提升到 2400，床尺寸不变，仍减配。微信实际画布已复核。"
+          },
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-124",
+            "basis": "源阳台有 1791 和 2647 mm 两道推拉门，空房 800 通路可通过。洗衣机改到能保留连续通路的端部，核心齐全且通路通过才完整；先前家具齐全但挡路的方案不能接受。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-125",
+            "basis": "源主卧 3351×4414 mm，1800 床、2400 衣柜、两床头柜为主档，完整。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-126",
+            "basis": "源常规客餐厅 35.21 平方米，主区连通走廊，四座餐区与会客三件齐全，但沙发使用 2000 小档，明确减配。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-127",
+            "basis": "源次卧 2724×3148 mm，同时有 954 房门和 1791 阳台门。900×2000 mm 单床靠左，1200×600 mm 衣柜在右，400 床头柜靠床头；从床朝室内的完整长侧上下床，门间 800 mm 通路保留。旧右侧固定规则误排除此组合；小档仍减配，核心齐全。微信实际画布已复核。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-128",
+            "basis": "源公共卫浴 1624×2158 mm，马桶洗手台保留，独立淋浴当前候选耗尽按用户确认规则减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-129",
+            "basis": "源厨房约 2347×3525 mm，800+600+800 连续柜链与 600 冰箱；操作柜和冰箱为小档，减配。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-127 补齐衣柜并增加一可选床头柜，room-123 衣柜扩大；源边界、开口和标准床长均未改变；微信画布已复核。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    },
+    {
+      "id": "kujiale-20d664ef6d86",
+      "file": "plan-editor-real/kujiale-20d664ef6d86.json",
+      "source_kind": "real_redacted",
+      "tags": [
+        "concave",
+        "narrow_room",
+        "multiple_doors"
+      ],
+      "tag_evidence": {
+        "concave": "源客厅 28.11 平方米，净轮廓有 12 个拐点，左侧长走廊与上方内凹通道连成多分支空间。",
+        "narrow_room": "源阳台净轮廓约 3871×1086 mm，长宽比约 3.56；厨房约 1387×2853 mm。",
+        "multiple_doors": "客厅有 7 个相连门洞，卫浴与主卧之间为约 2585 mm 推拉门。"
+      },
+      "expectation_review": "reviewed",
+      "source_evidence": {
+        "provider": "kujiale_real_api",
+        "fetched_at": "2026-10-08T16:38:04+0800",
+        "acquisition_flow": "search -> create_design -> get_structure_mesh(design_id)",
+        "redaction": "白名单结构数据，重新编号，移除户型名称、地址、图片链接和真实户型标识"
+      },
+      "expectations": {
+        "source_sha256": "997be182b3e2caa42318e69dbec2a0fc0cffbb9cc4e2cd3cd53f4dba0994d71c",
+        "rooms": [
+          {
+            "room_id": "room-116",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-117",
+            "grade": "减配",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1
+            },
+            "reasons": [
+              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+            ]
+          },
+          {
+            "room_id": "room-118",
+            "grade": "完整",
+            "categories": {
+              "washing-machine": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-119",
+            "grade": "完整",
+            "categories": {
+              "desk": 1,
+              "bookshelf": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-120",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-121",
+            "grade": "完整",
+            "categories": {
+              "sofa": 1,
+              "tv-cabinet": 1,
+              "coffee-table": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-122",
+            "grade": "需调整",
+            "categories": {
+              "sink": 1,
+              "stove": 1
+            },
+            "reasons": [
+              "橱柜 未找到可用标准位置"
+            ]
+          },
+          {
+            "room_id": "room-123",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "wardrobe": 1,
+              "nightstand": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
+            "room_id": "room-124",
+            "grade": "完整",
+            "categories": {
+              "toilet": 1,
+              "washbasin": 1,
+              "shower": 1
+            },
+            "reasons": []
+          }
+        ]
+      },
+      "expectation_review_evidence": {
+        "reviewer": "Codex",
+        "date": "2026-10-08",
+        "method": "逐房间核对原始用途、净轮廓、门洞和标准规格，并检查微信实际 2D 画布；手工列出期望。需调整不是全局无解证明。",
+        "rooms": [
+          {
+            "source_room_id": "room-5",
+            "derived_room_id": "room-116",
+            "basis": "3871×1086 mm 狭长阳台，洗衣机端部横放，保留使用净空。"
+          },
+          {
+            "source_room_id": "room-7",
+            "derived_room_id": "room-117",
+            "basis": "1345×2853 mm 紧凑卫浴，保留马桶、洗手台；独立淋浴当前候选无法补入，按已确认省略规则减配。"
+          },
+          {
+            "source_room_id": "room-8",
+            "derived_room_id": "room-118",
+            "basis": "2712×1191 mm 阳台，600×650 mm 洗衣机沿端墙放置。"
+          },
+          {
+            "source_room_id": "room-3",
+            "derived_room_id": "room-119",
+            "basis": "源书房 2517×3659 mm，1400 mm 书桌与 1200 mm 书架分置两侧。"
+          },
+          {
+            "source_room_id": "room-2",
+            "derived_room_id": "room-120",
+            "basis": "源次卧 2712×3396 mm，900×2000 mm 床与 1200 mm 衣柜、400 mm 床头柜，标准降档仍应减配。"
+          },
+          {
+            "source_room_id": "room-0",
+            "derived_room_id": "room-121",
+            "basis": "源用途为客厅，凹形多门轮廓；2400 沙发、1100 茶几与 1800 电视柜形成对向会客组，源未声明餐厅，不额外要求餐组。"
+          },
+          {
+            "source_room_id": "room-6",
+            "derived_room_id": "room-122",
+            "basis": "1387×2853 mm 狭长厨房，800 平开门前留空，当前只有水槽与灶台，缺备餐柜必须需调整；不以完整通路掩盖核心缺件。"
+          },
+          {
+            "source_room_id": "room-1",
+            "derived_room_id": "room-123",
+            "basis": "2852×4707 mm 主卧，1800×2000 mm 床配 1200 mm 衣柜及一床头柜，衣柜降档应减配。"
+          },
+          {
+            "source_room_id": "room-4",
+            "derived_room_id": "room-124",
+            "basis": "2852×1729 mm 卫浴，2585 mm 推拉门；对面墙可沿边排 700 马桶、800 洗手台、900 淋浴，完整门宽净空阶段无淋浴候选，但保留中央 800 mm 的既定回退可实现三件齐全。"
+          }
+        ],
+        "single_bed_revision": {
+          "date": "2026-10-08",
+          "basis": "room-123 衣柜换墙，1800 床、1200 衣柜和一床头柜保留；卫浴三件齐全修复仍成立。",
+          "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "provider": "kujiale_real_api",
+    "fetched_at": "2026-10-07T19:14:51+0800",
+    "redaction": "只保留结构白名单，移除小区、户型名称、地址、图片 URL 及真实户型 ID；结构 ID 重新编号",
+    "tags_review": "部分已核验；开放厨房见 kujiale-feb996a6f4ce；已核验类型均附源数据或画布依据，逐房间布局期望仍待审核。",
+    "acquisition_flow": "search -> create_design -> get_structure_mesh(design_id)",
+    "previous_batch": {
+      "provider": "kujiale_real_api",
+      "fetched_at": "2026-10-07T19:07:49+0800",
+      "redaction": "只保留结构白名单，移除小区、户型名称、地址、图片 URL 及真实户型 ID；结构 ID 重新编号",
+      "tags_review": "pending",
+      "acquisition_flow": "search -> create_design -> get_structure_mesh(design_id)",
+      "previous_batch": {
+        "provider": "kujiale_real_api",
+        "fetched_at": "2026-10-07T18:12:40+0800",
+        "redaction": "只保留结构白名单，移除小区、户型名称、地址、图片 URL 及真实户型 ID；结构 ID 重新编号",
+        "tags_review": "pending",
+        "acquisition_flow": "search -> create_design -> get_structure_mesh(design_id)"
+      }
+    }
+  },
+  "failed_attempts": [],
+  "open_kitchen_search": {
+    "scanned": 24,
+    "failures": [],
+    "found": null,
+    "method": "源厨房和起居/餐区边界相距30mm内，扣除实墙占地后连续/累计开放边界至少1000mm；仍须人工图面复核"
+  },
+  "open_kitchen_search_diverse": {
+    "scanned": 24,
+    "failures": [],
+    "found": null,
+    "method": "源厨房和起居/餐区边界相距30mm内，扣除实墙占地后连续/累计开放边界至少1000mm；仍须人工图面复核"
+  },
+  "open_kitchen_search_keyword": {
+    "scanned": 10,
+    "failures": [],
+    "found": "kujiale-feb996a6f4ce",
+    "method": "源厨房和起居/餐区边界相距30mm内，扣除实墙占地后连续/累计开放边界至少1000mm；仍须人工图面复核"
+  }
+}

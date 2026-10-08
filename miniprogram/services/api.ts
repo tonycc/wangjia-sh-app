@@ -95,7 +95,7 @@ type RoomPreviewArtifactPost =
 type ScenePreviewArtifactPut =
   paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/preview-artifact"]["put"];
 
-type HttpMethod = "GET" | "POST" | "PUT";
+type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 const FRIENDLY_STATUS_MESSAGES: Record<number, string> = {
   400: "提交内容有误，请检查后再试。",
@@ -415,7 +415,7 @@ function performRequest<TResponse>(options: ApiRequestOptions): Promise<TRespons
   });
 }
 
-async function request<TResponse>(options: ApiRequestOptions): Promise<TResponse> {
+export async function request<TResponse>(options: ApiRequestOptions): Promise<TResponse> {
   try {
     return await performRequest<TResponse>(options);
   } catch (error) {

@@ -6,8 +6,15 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["miniprogram-api-typings"],
-    "baseUrl": "."
+    "types": [
+      "miniprogram-api-typings"
+    ],
+    "baseUrl": ".",
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true
   },
-  "include": ["miniprogram/**/*.ts", "tests/**/*.ts"]
+  "include": [
+    "miniprogram/**/*.ts",
+    "tests/**/*.ts"
+  ]
 }

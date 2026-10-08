@@ -1,0 +1,149 @@
+{
+  "baseline_id": "m2-ordinary-flat-v1",
+  "approved_date": "2026-10-08",
+  "approval": "用户明确确认采用完整 M2 快照替代缺失的 M1 最终源码对照",
+  "snapshot_file": "m2-ordinary-flat-v1.source.json",
+  "source_sha256": "2cddcc100cb3252f09e3051cdc5d3c3b9e5cc193ac939208abbea876ad994df2",
+  "snapshot_file_sha256": "31e5db31b39d11d594b9ce76ef5798c09625e29703925c3d3875329c59539c3e",
+  "maximum_regression_ratio": 1.2,
+  "measurement": "相同输入、同进程预热、三轮交错、逐样本纯布局耗时中位数求和；不混入导入与画布耗时",
+  "scope": "ordinary-flat-v1",
+  "inputs": [
+    {
+      "id": "kujiale-55adf2e971e2",
+      "file": "tests/fixtures/plan-editor-real/kujiale-55adf2e971e2.json",
+      "sha256": "b701f928ad77b21b4afb63783a64a65d25d1ff6263038ed3f4500a2df8493664"
+    },
+    {
+      "id": "kujiale-f4bd0bd2a2a6",
+      "file": "tests/fixtures/plan-editor-real/kujiale-f4bd0bd2a2a6.json",
+      "sha256": "42503682cfc559233e76bbb364ae5618848a0d5c4e863c8da75b0b6a3b06800a"
+    },
+    {
+      "id": "kujiale-801152d384e3",
+      "file": "tests/fixtures/plan-editor-real/kujiale-801152d384e3.json",
+      "sha256": "12cd8097d88851fb1c968a14a2246981646b3d198877aae142d8a49561c8517c"
+    },
+    {
+      "id": "kujiale-4cd16cf8a880",
+      "file": "tests/fixtures/plan-editor-real/kujiale-4cd16cf8a880.json",
+      "sha256": "5b62317a765cec3eb8c82b4f8e8b427dcab484269d46c4aa6793841785290437"
+    },
+    {
+      "id": "kujiale-0caac021f49a",
+      "file": "tests/fixtures/plan-editor-real/kujiale-0caac021f49a.json",
+      "sha256": "da5ea6d94e9ae24fb5b991e20542d7ad28237bf8e6d5480120dea40db8c762af"
+    },
+    {
+      "id": "kujiale-d7465b77dac8",
+      "file": "tests/fixtures/plan-editor-real/kujiale-d7465b77dac8.json",
+      "sha256": "66b27160c8e38e5d934f614e5878b3ea535701055b15fedeb56275388aff094c"
+    },
+    {
+      "id": "kujiale-d961ad38fe0d",
+      "file": "tests/fixtures/plan-editor-real/kujiale-d961ad38fe0d.json",
+      "sha256": "60c95cc165d8e357bf512c8dbb962306689a79a918a37d15d4ac7fa20b99b782"
+    },
+    {
+      "id": "kujiale-e10ffcbb1fc2",
+      "file": "tests/fixtures/plan-editor-real/kujiale-e10ffcbb1fc2.json",
+      "sha256": "e1e897742d59ca03d944d9fc95ca35db13b40419c34299a913aeed5ca41426b4"
+    },
+    {
+      "id": "kujiale-a467a1fe08fe",
+      "file": "tests/fixtures/plan-editor-real/kujiale-a467a1fe08fe.json",
+      "sha256": "f2f9fa5754c720052d0196bbc96d7a6192aa5eaab1ae6fd4a7254b71e7d8db2e"
+    },
+    {
+      "id": "kujiale-813663ada415",
+      "file": "tests/fixtures/plan-editor-real/kujiale-813663ada415.json",
+      "sha256": "c22c1dbb1ba0faf31f53a56d17a1426fa7aa3b875d1d7e17ef80438d1a0cf977"
+    },
+    {
+      "id": "kujiale-7aebb299f586",
+      "file": "tests/fixtures/plan-editor-real/kujiale-7aebb299f586.json",
+      "sha256": "407bfb85f2b71554ba5f54ecd081fafeb9336c2862786d14a2e5de10ee3ca748"
+    },
+    {
+      "id": "kujiale-c09246f91ec1",
+      "file": "tests/fixtures/plan-editor-real/kujiale-c09246f91ec1.json",
+      "sha256": "afe60f35a0ef225b4583849cc5073f929166543795fbe3be3448e18d8f93fc69"
+    },
+    {
+      "id": "kujiale-f872d2563a15",
+      "file": "tests/fixtures/plan-editor-real/kujiale-f872d2563a15.json",
+      "sha256": "bfc5ec6ec1d0b068dcadc079ec0ad13cfedf8343730739645704aa6134fbe2d7"
+    },
+    {
+      "id": "kujiale-ba51ae597dcd",
+      "file": "tests/fixtures/plan-editor-real/kujiale-ba51ae597dcd.json",
+      "sha256": "9925473713def80524c9b252555d4411aac473cd8b46c7aff4854ee7598c2ae8"
+    },
+    {
+      "id": "kujiale-c767c7e2b8e0",
+      "file": "tests/fixtures/plan-editor-real/kujiale-c767c7e2b8e0.json",
+      "sha256": "192ea977dfe38becdb79372968dbeb47644c3cc3b564bf3a3cdd5869ab315d31"
+    },
+    {
+      "id": "kujiale-867eb7791007",
+      "file": "tests/fixtures/plan-editor-real/kujiale-867eb7791007.json",
+      "sha256": "779cf2025831f8da6b4948b875da29164831dad8c73dd60fe025d1e6ca828c19"
+    },
+    {
+      "id": "kujiale-935580daff9b",
+      "file": "tests/fixtures/plan-editor-real/kujiale-935580daff9b.json",
+      "sha256": "4e9b918bd95eba2821c914f76e34e775c940e710a81e4f233ab508dcd8cbb724"
+    },
+    {
+      "id": "kujiale-19de68f69628",
+      "file": "tests/fixtures/plan-editor-real/kujiale-19de68f69628.json",
+      "sha256": "ece21b6f61c71fc67dbd9cebdf743556346122a9f4bc3ba50b22c9039d660d67"
+    },
+    {
+      "id": "kujiale-fa6616f240ba",
+      "file": "tests/fixtures/plan-editor-real/kujiale-fa6616f240ba.json",
+      "sha256": "abed9f44868cad44176febb4f3fa93c4c3ca83b5245e44234da3c5a817b0f23e"
+    },
+    {
+      "id": "kujiale-e7ef13260a7a",
+      "file": "tests/fixtures/plan-editor-real/kujiale-e7ef13260a7a.json",
+      "sha256": "b5ebf5f2359bbe6b0e99c0786c44e74e31ce2ddc44a473f8c9d8728d8fd8260d"
+    },
+    {
+      "id": "kujiale-feb996a6f4ce",
+      "file": "tests/fixtures/plan-editor-real/kujiale-feb996a6f4ce.json",
+      "sha256": "a219b486aaa3c48dedb259f2e706f35893769d80eaa24157f8014824a2624878"
+    },
+    {
+      "id": "kujiale-fec276dcb30f",
+      "file": "tests/fixtures/plan-editor-real/kujiale-fec276dcb30f.json",
+      "sha256": "8fb6a51ce6a4444ee8e47f5a1db0522754f5bd24b022c252e9b1c1b842dd0a45"
+    },
+    {
+      "id": "kujiale-1c0fb87da159",
+      "file": "tests/fixtures/plan-editor-real/kujiale-1c0fb87da159.json",
+      "sha256": "35d84b762df85311738ac325ae3d0b3b4eac734f14ed8c2e9027db916cae5cea"
+    },
+    {
+      "id": "kujiale-f356182aa45c",
+      "file": "tests/fixtures/plan-editor-real/kujiale-f356182aa45c.json",
+      "sha256": "6391ba79381e221bbdec3c3d2364fb5c9c34fd1634b1eeb2b29bbbfa79864122"
+    },
+    {
+      "id": "kujiale-08bc5d98f112",
+      "file": "tests/fixtures/plan-editor-real/kujiale-08bc5d98f112.json",
+      "sha256": "aaa58dadaad7115e07b365df5b6fcbd8db02ffc51e5856b7cb0d57e29b4b799e"
+    },
+    {
+      "id": "kujiale-250c13a82903",
+      "file": "tests/fixtures/plan-editor-real/kujiale-250c13a82903.json",
+      "sha256": "59d9683e41d80a49663d5775961f8bc5b6e510e40542eebf9edc47f58e5eb2b2"
+    },
+    {
+      "id": "kujiale-20d664ef6d86",
+      "file": "tests/fixtures/plan-editor-real/kujiale-20d664ef6d86.json",
+      "sha256": "1281621a0e9e88b3ee831d7582745e7a3bc6db774719b3510e79cfe67dc1c484"
+    }
+  ],
+  "limits": "仅作为后续 Node 性能回归起点；不是恢复的 M1 源码、真机性能或阶段评审批准"
+}

@@ -530,14 +530,14 @@ Page({
     const handleFailure = () => {
       this.navigationPending = false;
       if (this.pageAlive) {
-        this.setData({ navigating: false, errorMessage: "确认户型图页面打开失败，请重试" });
+        this.setData({ navigating: false, errorMessage: "户型编辑页面打开失败，请重试" });
       }
     };
     try {
       saveSelectedPlan(plan);
       // 成功后保持锁定，返回本页时由 onShow 解锁。
       wx.navigateTo({
-        url: "/pkg-design/floorplan-confirm/index",
+        url: "/pkg-design/plan-editor/index",
         fail: handleFailure,
       });
     } catch {

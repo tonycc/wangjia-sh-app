@@ -22,3 +22,9 @@ if (existsSync(npmThree)) {
 }
 console.log("已写入 pkg-design/vendor/threejs-miniprogram.min.js");
 console.log("已移除 miniprogram_npm/threejs-miniprogram，避免计入主包");
+
+// 任意多边形地面裁剪只在设计分包使用，固定依赖版本并保留许可证。
+copyFileSync(path.join(root, "node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js"),
+  path.join(vendorDir, "polygon-clipping.min.js"));
+copyFileSync(path.join(root, "node_modules/polygon-clipping/LICENSE.md"),
+  path.join(vendorDir, "polygon-clipping.LICENSE.md"));

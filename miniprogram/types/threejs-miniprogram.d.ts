@@ -10,6 +10,7 @@ declare module "threejs-miniprogram" {
   export type ThreeObject = {
     add(object: ThreeObject): void;
     castShadow?: boolean;
+    frustumCulled?: boolean;
     children?: ThreeObject[];
     clone(): ThreeObject;
     geometry?: ThreeGeometry;
@@ -39,7 +40,7 @@ declare module "threejs-miniprogram" {
     multiplyMatrices(a: ThreeMatrix4, b: ThreeMatrix4): ThreeMatrix4;
   };
 
-  export type ThreeBufferAttribute = { readonly isBufferAttribute: true };
+  export type ThreeBufferAttribute = { readonly isBufferAttribute: true; needsUpdate?: boolean };
 
   export type ThreeBox3 = {
     getCenter(target: ThreeVector): ThreeVector;
@@ -54,6 +55,8 @@ declare module "threejs-miniprogram" {
     addAttribute?(name: string, attribute: ThreeBufferAttribute): void;
     setAttribute?(name: string, attribute: ThreeBufferAttribute): void;
     setIndex(attribute: ThreeBufferAttribute): void;
+    copy(source: ThreeBufferGeometry): ThreeBufferGeometry;
+    maxInstancedCount?: number;
   };
 
   export type ThreeTexture = {
@@ -135,7 +138,8 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeRenderer = {
-    capabilities: { getMaxAnisotropy(): number };
+    capabilities: { getMaxAnisotropy(): number; isWebGL2?: boolean };
+    extensions?: { get(name:string): unknown };
     clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
     dispose(): void;
     outputEncoding: number;
@@ -153,16 +157,20 @@ declare module "threejs-miniprogram" {
 
   export type ThreeGeometry = {
     computeBoundingBox?(): void;
+    computeVertexNormals(): void;
     dispose(): void;
   };
 
   export type ThreeMaterial = {
+    map?: ThreeTexture;
     dispose(): void;
     opacity?: number;
+    onBeforeCompile?: (shader:{vertexShader:string;fragmentShader:string;uniforms:Record<string,{value:unknown}>})=>void;
     visible?: boolean;
   };
 
   type ThreeShape = {
+    holes: ThreeShape[];
     lineTo(x: number, y: number): void;
     moveTo(x: number, y: number): void;
   };
@@ -180,11 +188,17 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeNamespace = {
+    Vector2:new(x:number,y:number)=>{x:number;y:number};
+    ShapeUtils: { triangulateShape(contour:{x:number;y:number}[],holes:{x:number;y:number}[][]):number[][] };
+    DataTexture: new(data:Uint8Array,width:number,height:number,format:number)=>ThreeTexture;
+    RGBFormat:number;
     AmbientLight: new (color: number, intensity?: number) => ThreeObject;
     BoxGeometry: new (width: number, height: number, depth: number) => ThreeGeometry;
     Box3: new () => ThreeBox3;
     BufferAttribute: new (array: ArrayLike<number>, itemSize: number) => ThreeBufferAttribute;
     BufferGeometry: new () => ThreeBufferGeometry;
+    InstancedBufferGeometry?: new () => ThreeBufferGeometry;
+    InstancedBufferAttribute?: new (array:Float32Array,itemSize:number) => ThreeBufferAttribute;
     CanvasTexture: new (canvas: unknown) => ThreeTexture;
     DirectionalLight: new (color: number, intensity?: number) => ThreeDirectionalLight;
     DoubleSide: number;

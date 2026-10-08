@@ -31,6 +31,7 @@ describe("选择户型页跳转保护", () => {
     page.handleNext();
     page.handleNext();
     expect(navigateTo).toHaveBeenCalledTimes(1);
+    expect(navigateTo.mock.calls[0][0].url).toBe("/pkg-design/plan-editor/index");
     expect(save).toHaveBeenCalledTimes(1);
     expect(page.data.navigating).toBe(true);
     page.onShow();

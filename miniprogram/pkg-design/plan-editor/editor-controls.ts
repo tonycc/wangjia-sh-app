@@ -1,0 +1,61 @@
+import type { EditorStore } from "../lib/plan-editor/core/store";
+import type { Point } from "../lib/plan-editor/core/model";
+import { roomTypes, floorMaterials } from "../lib/plan-editor/core/materials";
+import { presets } from "../lib/plan-editor/core/presets";
+import { regions } from "../lib/plan-editor/core/projection";
+import { contains } from "../lib/plan-editor/core/geometry";
+export const controlData = { tool: "furniture", roomId: "", roomName: "", roomTypeIndex: 0, floorIndex: 0,
+  elevation: "0", ceiling: "2800", roomTypes, floorMaterials, roomChoices: [] as { id: string; label: string }[],
+  presetChoices: [] as { id: string; label: string; color: number }[] };
+interface Host {
+  data: typeof controlData & { mode: string; readonly: boolean; transitioning?:boolean }; store: EditorStore | null; viewport: { scale: number } | null;
+  setData(patch: Record<string, unknown>): void; redraw(): void; reportError(e: unknown): void; touchCancel(): void;
+  controlsKey: string; roomFormKey:string; refreshControls(): void; loadRoom(id: string): void;
+}
+function edit(host: Host, action: (store: EditorStore) => void) {
+  if (!host.store || host.data.readonly || host.data.transitioning) return;
+  try { action(host.store); host.setData({ error: "" }); host.refreshControls(); host.redraw(); } catch (e) { host.reportError(e); }
+}
+export const editorControls = {
+  controlsKey: "", roomFormKey:"",
+  refreshControls(this: Host) {
+    if (!this.store) return;
+    const d = this.store.document, item = this.store.selected ? d.furniture[this.store.selected] : undefined;
+    const roomId=d.rooms[this.data.roomId]?this.data.roomId:Object.keys(d.rooms)[0],roomKey=JSON.stringify([roomId,d.rooms[roomId]]);
+    if(roomKey!==this.roomFormKey){this.roomFormKey=roomKey;if(roomId)this.loadRoom(roomId);}
+    const key=JSON.stringify([d.rooms,this.store.selected,item?.categoryId]);if(key===this.controlsKey)return;this.controlsKey=key;
+    this.setData({ roomChoices: Object.entries(d.rooms).map(([id, r]) => ({ id, label: r.name })),
+      presetChoices: item ? presets(item.categoryId) : [] });
+  },
+  chooseTool(this: Host, e: WechatMiniprogram.TouchEvent) {
+    if (this.data.mode !== "2d") return;
+    const tool = String(e.currentTarget.dataset.tool);
+    if (!["furniture", "room"].includes(tool)) return;
+    this.touchCancel(); this.setData({ tool });
+    this.refreshControls();
+    if (this.data.tool === "room" && this.store) this.loadRoom(this.data.roomId || Object.keys(this.store.document.rooms)[0]);
+  },
+  toolTap(this: Host, p: Point) {
+    if (!this.store) return;
+    if (this.data.tool === "room") { const r = regions(this.store.document).find(r => contains(r.polygon, p)); if (r) this.loadRoom(r.id); }
+
+  },
+  loadRoom(this: Host, id: string) {
+    const r = this.store?.document.rooms[id]; if (!r) return;
+    this.roomFormKey=JSON.stringify([id,r]);
+    this.setData({ roomId: id, roomName: r.name, roomTypeIndex: Math.max(0, roomTypes.findIndex(t => t.id === r.type)), floorIndex: Math.max(0, floorMaterials.findIndex(m => m.id === r.floorMaterialId)), elevation: String(r.floorElevation), ceiling: String(r.ceilingHeight) });
+  },
+  chooseRoom(this: Host, e: WechatMiniprogram.PickerChange) { const r = this.data.roomChoices[Number(e.detail.value)]; if (r) this.loadRoom(r.id); },
+  inputRoom(this: Host, e: WechatMiniprogram.Input) { const field = String(e.currentTarget.dataset.field); if (["roomName", "elevation", "ceiling"].includes(field)) this.setData({ [field]: e.detail.value }); },
+  chooseRoomValue(this: Host, e: WechatMiniprogram.PickerChange) { const field = String(e.currentTarget.dataset.field); if (["roomTypeIndex", "floorIndex"].includes(field)) this.setData({ [field]: Number(e.detail.value) }); },
+  applyRoom(this: Host) {
+    edit(this, s => s.updateRoom(this.data.roomId, { name: this.data.roomName.trim(), type: roomTypes[this.data.roomTypeIndex].id,
+      floorMaterialId: floorMaterials[this.data.floorIndex].id, floorElevation: Number(this.data.elevation), ceilingHeight: Number(this.data.ceiling) }));
+  },
+  async resetRoom(this: Host) {
+    if (!this.data.roomId || this.data.readonly) return;
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新布置房间", content: "将替换此房间的家具，可通过撤销恢复。其他房间保持原样。", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    if (confirmed) edit(this, s => { s.resetRoom(this.data.roomId); });
+  },
+  changePreset(this: Host, e: WechatMiniprogram.PickerChange) { const preset = this.data.presetChoices[Number(e.detail.value)]; if (preset) edit(this, s => { if (s.selected) s.changePreset(s.selected, preset.id); }); },
+};

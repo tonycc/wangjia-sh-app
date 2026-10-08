@@ -25,18 +25,23 @@
       "pages": [
         "floorplan-confirm/index",
         "layout-confirm/index",
-        "render-space/index"
+        "render-space/index",
+        "plan-editor/index"
       ]
     }
   ],
   "preloadRule": {
     "pages/plan-search/index": {
       "network": "all",
-      "packages": ["design"]
+      "packages": [
+        "design"
+      ]
     },
     "pages/style-select/index": {
       "network": "all",
-      "packages": ["design"]
+      "packages": [
+        "design"
+      ]
     }
   },
   "window": {

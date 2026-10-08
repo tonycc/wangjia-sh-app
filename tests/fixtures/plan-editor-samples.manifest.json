@@ -1,0 +1,10 @@
+{
+  "samples": [
+    {
+      "id": "repository-structure",
+      "file": "plan-editor-structure-sample.json",
+      "source_kind": "repository_fixture",
+      "tags": []
+    }
+  ]
+}

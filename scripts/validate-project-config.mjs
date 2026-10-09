@@ -41,6 +41,7 @@ const expectedPages = [
   "pages/product-detail/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
+  "pkg-design/plan-confirm/index",
   "pkg-design/plan-editor/index",
 ];
 const publicPages = [
@@ -56,6 +57,7 @@ const protectedPages = [
   "pages/home/index",
   "pages/plan-search/index",
   "pages/style-select/index",
+  "pkg-design/plan-confirm/index",
   "pkg-design/plan-editor/index",
   "pages/render-wait/index",
   "pages/render-result/index",
@@ -84,6 +86,7 @@ const bottomTabPages = [
 ];
 const noBottomTabPages = [
   "pages/plan-search/index",
+  "pkg-design/plan-confirm/index",
   "pkg-design/plan-editor/index",
   "pages/style-select/index",
   "pages/render-wait/index",

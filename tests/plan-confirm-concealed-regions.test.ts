@@ -1,0 +1,20 @@
+import { afterEach, expect, it, vi } from "vitest";
+import sample from "./fixtures/kujiale-structure-edge-cases.json";
+import { importStructure } from "../miniprogram/pkg-design/lib/plan-editor/core/import";
+import { isConcealedRegion, regions } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
+import { fit, screen } from "../miniprogram/pkg-design/lib/plan-editor/view2d/render";
+const imported = () => importStructure(sample, "concealed", "脱敏结构").document;
+afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+it.each(["2d", "3d"])("确认页 %s 点击封闭区不会打开修改名称", async mode => {
+  let page!: Record<string, any>;
+  vi.stubGlobal("Page", (p: Record<string, any>) => { page = p; });
+  await import("../miniprogram/pkg-design/plan-confirm/index");
+  const d = imported(), rs = regions(d), hidden = rs.find(isConcealedRegion)!;
+  page.store = { document: d }; page.roomRegions = rs; page.viewport = fit(d, 400, 600);
+  page.data = { ...page.data, mode }; page.setData = vi.fn(); page.redraw = vi.fn();
+  const tap = screen(page.viewport, hidden.room.anchor);
+  page.gesture = { moved: false, last: tap };
+  page.three = { ray: () => ({ origin: { x: hidden.room.anchor.x, y: 4000, z: hidden.room.anchor.y }, direction: { x: 0, y: -1, z: 0 } }) };
+  page.touchEnd({ touches: [], changedTouches: [tap] });
+  expect(page.setData).not.toHaveBeenCalled(); expect(page.redraw).not.toHaveBeenCalled();
+});

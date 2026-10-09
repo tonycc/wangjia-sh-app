@@ -537,7 +537,7 @@ Page({
       saveSelectedPlan(plan);
       // 成功后保持锁定，返回本页时由 onShow 解锁。
       wx.navigateTo({
-        url: "/pkg-design/plan-editor/index",
+        url: "/pkg-design/plan-confirm/index",
         fail: handleFailure,
       });
     } catch {

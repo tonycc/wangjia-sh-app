@@ -23,6 +23,7 @@
       "root": "pkg-design",
       "name": "design",
       "pages": [
+        "plan-confirm/index",
         "plan-editor/index"
       ]
     }

@@ -1,0 +1,32 @@
+<view class="confirmation">
+  <view class="heading">
+    <view class="view-switch">
+      <button class="view-mode {{mode === '2d' ? 'active' : ''}}" aria-label="切换到 2D 平面视角" disabled="{{loading || !!loadError || busy || switching || !!selectedRoom}}" data-mode="2d" bindtap="switchMode">2D</button>
+      <button class="view-mode {{mode === '3d' ? 'active' : ''}}" aria-label="切换到 3D 鸟瞰视角" disabled="{{loading || !!loadError || busy || switching || !!selectedRoom}}" data-mode="3d" bindtap="switchMode">鸟瞰</button>
+    </view>
+    <text class="hint"><text class="info">i</text> {{mode === '2d' ? '准确的空间名称，让家具布局更合理' : '拖动旋转，双指缩放；改名请返回 2D'}}</text>
+  </view>
+  <view class="viewport">
+    <canvas id="confirmationCanvas" type="2d" hidden="{{mode !== '2d' || !!selectedRoom}}" class="canvas" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel" />
+    <canvas id="confirmation3d" type="webgl" hidden="{{mode !== '3d' || !!selectedRoom}}" class="canvas" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel" />
+    <image wx:if="{{selectedRoom && sheetPreview}}" class="canvas sheet-preview" src="{{sheetPreview}}" mode="scaleToFill" />
+    <view wx:if="{{loading}}" class="overlay">正在加载户型…</view>
+    <view wx:elif="{{loadError}}" class="overlay"><text>{{loadError}}</text><button bindtap="retry">重新加载</button></view>
+    <view wx:if="{{mode === '2d' && !loading && !loadError}}" class="history">
+      <button aria-label="撤销空间名称修改" disabled="{{!canUndo || busy}}" bindtap="undo">↶</button>
+      <button aria-label="重做空间名称修改" disabled="{{!canRedo || busy}}" bindtap="redo">↷</button>
+    </view>
+  </view>
+  <view class="footer">
+    <text wx:if="{{directionNote}}" class="direction-note">{{directionNote}}</text>
+    <text wx:if="{{error}}" class="{{error}}">{{error}}</text>
+    <view class="footer-actions"><button class="secondary-button back" disabled="{{busy}}" bindtap="back" aria-label="返回选择户型">←</button><button class="forest-button confirm {{loading || !!loadError || busy ? 'is-disabled' : ''}}" disabled="{{loading || !!loadError || busy}}" loading="{{busy}}" bindtap="confirm">确定</button></view>
+  </view>
+  <view wx:if="{{selectedRoom}}" class="sheet-mask" catchtap="closeSheet" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-heading"><button aria-label="关闭修改名称" class="close" bindtap="closeSheet">×</button><text>修改名称</text></view>
+      <view class="room-options"><button wx:for="{{roomOptions}}" wx:key="name" class="room-option {{selectedName === item.name ? 'active' : ''}}" data-name="{{item.name}}" bindtap="chooseName">{{item.name}}</button></view>
+      <text wx:if="{{sheetError}}" class="{{error}}">{{sheetError}}</text>
+    </view>
+  </view>
+</view>

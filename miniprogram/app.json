@@ -23,9 +23,6 @@
       "root": "pkg-design",
       "name": "design",
       "pages": [
-        "floorplan-confirm/index",
-        "layout-confirm/index",
-        "render-space/index",
         "plan-editor/index"
       ]
     }

@@ -16,7 +16,7 @@
   </view>
 
   <view class="style-heading">选择您喜欢的装修风格</view>
-  <view class="style-note">系统将根据所选风格自动生成空间效果图</view>
+  <view class="style-note">浏览装修风格，进入户型编辑器调整家具布局</view>
 
   <view wx:if="{{loading}}" class="style-skeleton-list">
     <view class="style-skeleton-card" wx:for="{{[1, 2, 3]}}" wx:key="*this">

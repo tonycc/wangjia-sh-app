@@ -45,7 +45,7 @@ describe("墙图与投影", () => {
 it("已有结构接口样本导入柱、弧墙和楼板洞，不丢弃结构元素",async()=>{
   const sample=(await import("./fixtures/plan-editor-structure-sample.json")).default;
   const infos=sample.d.structureInfos;
-  const result=importStructure({id:source,floor_plan_snapshot_id:source,edit_revision:0,
+  const result=importStructure({id:source,floor_plan_snapshot_id:source,
     walls:infos.filter(v=>v.tp==="wall"),rooms:infos.filter(v=>v.tp==="room"),
     openings:infos.filter(v=>["door","window","opening"].includes(v.tp)),
     element_mesh_summary:infos.filter(v=>["pillar","beam","floorHole"].includes(v.tp))},"p","结构接口样本");

@@ -52,10 +52,6 @@
         <text class="room-sub">我的设计 · {{areaText}} · {{counterText}}</text>
         <text class="quality-sub">{{activeRoom.qualityText}}</text>
       </view>
-      <view class="regen-btn" bindtap="handleRegenerate">
-        <text class="regen-ico">↻</text>
-        <text class="regen-text">重新生成</text>
-      </view>
     </view>
   </view>
 

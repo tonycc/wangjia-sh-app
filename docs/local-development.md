@@ -60,3 +60,10 @@ npm run check:ai-render-retired-paths  # AI 旧路径/敏感信息静态扫描
 - 上传私钥、AppSecret 等发布凭据只保存在发布管理员本机或受保护 CI Secret 中。
 - **每次全新 clone 后首次打开项目，必须执行“工具 → 构建 npm”**：3D 空间预览组件
   依赖 `threejs-miniprogram`，未构建 npm 时空间预览画布会空白（页面其他区域正常）。
+
+
+## M3 旧链路清理（2026-10-08）
+
+开发入口统一为 `pkg-design/plan-editor/index`；原户型确认、布局确认与渲染空间页面及其组件已删除。风格选择进入编辑器，历史渲染结果保留查看与失败重试，取消“重新生成”的旧页面跳转。没有恢复改墙、导出、我的方案或手动测量。
+
+本地契约包精确升级为 `vendor/tonycc-api-client-0.22.0.tgz`，匹配平台 M3。该版本移除旧布局、prepare、预览产物和建单合同；请勿搭配旧客户端发布。旧缓存键不再读取，云端方案文档不受影响。微信开发者工具重新编译前需执行 `npm ci`、`npm run prepare:wechat-npm`。发布、主数据库迁移与 M4 真机验收尚未执行。

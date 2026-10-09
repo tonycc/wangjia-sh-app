@@ -278,28 +278,8 @@
   text-shadow: 0 1rpx 6rpx rgba(0, 0, 0, 0.3);
 }
 
-.regen-btn {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  flex-shrink: 0;
-  padding: 16rpx 24rpx;
-  background: #D06E44;
-  border-radius: 30rpx;
-  box-shadow: 0 10rpx 22rpx -8rpx rgba(208, 110, 68, 0.6);
-}
 
-.regen-ico {
-  color: #FFFFFF;
-  font-size: 28rpx;
-  line-height: 1;
-}
 
-.regen-text {
-  color: #FFFFFF;
-  font-size: 26rpx;
-  font-weight: 700;
-}
 
 /* ── Error Banner ── */
 .error-banner {

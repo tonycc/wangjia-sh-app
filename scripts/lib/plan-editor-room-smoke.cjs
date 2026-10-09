@@ -1,3 +1,4 @@
+const tapEditorControl = require('./plan-editor-control-smoke.cjs');
 // 补齐普通平层的房间名称、换地面与撤销闭环；仅供未同步临时样本。
 module.exports=async(app,page,report,captureCanvas)=>{
   const check=(value,message)=>{if(!value)throw new Error(message);};
@@ -23,10 +24,10 @@ module.exports=async(app,page,report,captureCanvas)=>{
     return{only_requested_fields:JSON.stringify(expected)===JSON.stringify(d),document:JSON.stringify(d)};
   },{id:selection.id,before});
   check(changed.only_requested_fields,'换地面或名称编辑改动了家具或几何');
-  await captureCanvas('2d');await page.callMethod('switchMode');
+  await captureCanvas('2d');await tapEditorControl(page, 'switchMode');
   await until(async()=>await page.data('mode')==='3d'&&!await page.data('transitioning'));
   check(await app.evaluate(color=>{const p=getCurrentPages().slice(-1)[0];return p.three.group.children.some(m=>m.material?.map&&m.material.color?.getHex()===color);},target.color3d),'3D 地面材质没有同步');
-  await captureCanvas('3d');await page.callMethod('switchMode');
+  await captureCanvas('3d');await tapEditorControl(page, 'switchMode');
   await until(async()=>await page.data('mode')==='2d'&&!await page.data('transitioning'));
   const history=await app.evaluate(({before,changed,id,original})=>{
     const p=getCurrentPages().slice(-1)[0];p.undo();

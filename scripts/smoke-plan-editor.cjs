@@ -1,3 +1,4 @@
+const tapEditorControl = require('./lib/plan-editor-control-smoke.cjs');
 // 微信开发者工具运行态检查；不会登录、修改方案或发送发布请求。
 const fs = require('node:fs');
 const path = require('node:path');
@@ -145,7 +146,7 @@ const watchdog = setTimeout(() => {
   if (!canvas.ready || !canvas.roomCount) throw new Error('2D 画布或房间未就绪');
   report.stages.push('editor_2d_ready');
   originalMode = state.mode;
-  if (state.mode !== '3d') await page.callMethod('switchMode');
+  if (state.mode !== '3d') await tapEditorControl(page, 'switchMode');
   for(let i=0;i<80;i++){if(!await page.data('transitioning'))break;await page.waitFor(100);}
   const projection = await app.evaluate(() => {
     const page = getCurrentPages().slice(-1)[0];
@@ -176,7 +177,7 @@ const watchdog = setTimeout(() => {
   }
   if (performanceEnabled) await measure('3d');
   await captureCanvas('3d');
-  await page.callMethod('switchMode');
+  await tapEditorControl(page, 'switchMode');
   for(let i=0;i<80;i++){if(!await page.data('transitioning'))break;await page.waitFor(100);}
   if (performanceEnabled) await measure('2d');
   await captureCanvas('2d');
@@ -198,7 +199,7 @@ const watchdog = setTimeout(() => {
     await require("./lib/plan-editor-room-smoke.cjs")(app, page, report, captureCanvas);
   }
   if (instancesEnabled) {
-    if(await page.data('mode')!=='3d')await page.callMethod('switchMode');
+    if(await page.data('mode')!=='3d')await tapEditorControl(page, 'switchMode');
     for(let i=0;i<80;i++){if(!await page.data('transitioning'))break;await page.waitFor(100);}
     if(await page.data('transitioning')||await page.data('mode')!=='3d')throw new Error('实例验收需要完整 3D 视角');
     await require("./lib/plan-editor-instancing-smoke.cjs")(app, report, output);
@@ -214,7 +215,7 @@ const watchdog = setTimeout(() => {
   process.exitCode = 1;
 }).finally(async () => {
   if (app && originalMode) {
-    try { const page = await app.currentPage(); if (page?.path === 'pkg-design/plan-editor/index' && await page.data('mode') !== originalMode) await page.callMethod('switchMode'); } catch { /* 页面退出时不再恢复视角。 */ }
+    try { const page = await app.currentPage(); if (page?.path === 'pkg-design/plan-editor/index' && await page.data('mode') !== originalMode) await tapEditorControl(page, 'switchMode'); } catch { /* 页面退出时不再恢复视角。 */ }
   }
   if (app && syntheticAttached) {
     try {

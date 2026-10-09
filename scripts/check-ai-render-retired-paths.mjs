@@ -8,6 +8,7 @@ const defaultRoot = resolve(dirname(scriptPath), "..");
 const defaultAllowlist = resolve(defaultRoot, "scripts/ai-render-retired-path-allowlist.json");
 
 const TERM_DEFINITIONS = [
+  { id: "retired_floorplan_editor", pattern: "(?:structure-snapshots/[^\\s\"\\x27`]+/(?:layout|wall-edits|wall-edit-capabilities|render-bindings/prepare)|preview-artifact|pkg-design/(?:floorplan-confirm|layout-confirm|render-space)/|lib/(?:floorplan|gltf|render-space)/)", flags: "", sourcePattern: "^(?:miniprogram/|apps/admin-web/src/|packages/api-client/(?:src/|openapi\\.json))" },
   { id: "liblib", pattern: "\\bliblib(?:ai|_ultra)?\\b", flags: "i" },
   { id: "legacy_refiner_config", pattern: "\\brender_refiner_model_name\\b", flags: "i" },
   { id: "legacy_refiner_method", pattern: "\\b_maybe_refine\\b", flags: "i" },
@@ -208,6 +209,7 @@ function scanFile(root, file, rules) {
   const lines = readFileSync(fullPath, "utf8").split(/\r?\n/);
   const failures = scanNpmrcCredentials(file, lines);
   for (const definition of TERM_DEFINITIONS) {
+    if (definition.sourcePattern && !new RegExp(definition.sourcePattern).test(file)) continue;
     const regex = new RegExp(definition.pattern, definition.flags);
     for (let index = 0; index < lines.length; index += 1) {
       if (!regex.test(lines[index])) {

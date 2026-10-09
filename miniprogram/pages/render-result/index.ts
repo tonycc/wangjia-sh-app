@@ -15,9 +15,6 @@ import {
   getRenderJob,
   listUserRenderJobs,
   saveLatestRenderJob,
-  saveSelectedPlan,
-  saveSelectedStructureSnapshot,
-  saveSelectedStyleTemplate,
 } from "../../services/api";
 
 interface RoomView {
@@ -69,20 +66,6 @@ function getShortName(scene: RenderScene, roomName: string): string {
 
 function isDisplayableImageUrl(imageUrl: string): boolean {
   return imageUrl.startsWith("http://") || imageUrl.startsWith("https://");
-}
-
-function confirmRegeneration(): Promise<boolean> {
-  return new Promise((resolve) => {
-    wx.showModal({
-      cancelText: "保留当前结果",
-      confirmColor: "#E8663A",
-      confirmText: "选择新视角",
-      content: "将返回空间页重新选择视角，并在确认后创建新的渲染任务。当前结果会保留。",
-      fail: () => resolve(false),
-      success: (result) => resolve(result.confirm),
-      title: "重新生成效果图",
-    });
-  });
 }
 
 function toRooms(
@@ -295,58 +278,6 @@ Page({
       wx.hideLoading();
       wx.showToast({ title: "保存失败，请检查相册权限", icon: "none" });
     }
-  },
-
-  // ── Regenerate ──
-
-  // 与主流程同构:恢复该任务的户型/风格上下文,进逐空间渲染页重渲
-  // (旧逻辑:创建整户旧式任务 → render-wait——丢房间名覆盖、无 room_cameras、
-  // 构图与 render-space 不同源,且 UI 写死「2点」与后端每任务扣 1 次额度不符)
-  async handleRegenerate() {
-    const job = this.data.job;
-
-    if (!job) {
-      return;
-    }
-
-    const snapshot = job.floor_plan_snapshot;
-    const structureSnapshotId = job.structure_snapshot?.id;
-
-    if (!snapshot?.source_plan_id || !job.style_template?.id || !structureSnapshotId) {
-      this.setData({ errorMessage: "缺少户型或风格信息，请重新选择后再生成" });
-      return;
-    }
-
-    if (!(await confirmRegeneration())) {
-      return;
-    }
-
-    saveSelectedPlan({
-      plan_id: snapshot.source_plan_id,
-      city: snapshot.city,
-      community_name: snapshot.community_name,
-      name: snapshot.name,
-      area_square_meters: snapshot.area_square_meters,
-      room_summary: snapshot.room_summary,
-      source: "kujiale",
-    });
-    if (job.structure_snapshot) {
-      saveSelectedStructureSnapshot(snapshot.source_plan_id, job.structure_snapshot);
-    }
-    if (job.style_template) {
-      // 任务详情里的 StyleTemplate 含内部字段；本地只保留 C 端公开子集
-      saveSelectedStyleTemplate({
-        id: job.style_template.id,
-        code: job.style_template.code,
-        name: job.style_template.name,
-        description: job.style_template.description,
-        cover_image_url: job.style_template.cover_image_url,
-        cover_content_hash: job.style_template.cover_content_hash,
-      });
-    }
-    wx.navigateTo({
-      url: `/pkg-design/render-space/index?snapshotId=${encodeURIComponent(structureSnapshotId)}`,
-    });
   },
 
   // ── Data loading ──

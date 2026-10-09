@@ -167,7 +167,7 @@ Page({
     this.navigationPending = true;
     this.setData({ errorMessage: "", navigating: true });
     wx.navigateTo({
-      url: "/pkg-design/layout-confirm/index",
+      url: "/pkg-design/plan-editor/index",
       fail: () => {
         this.navigationPending = false;
         if (!this.pageAlive) {

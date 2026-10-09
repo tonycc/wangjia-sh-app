@@ -12,8 +12,6 @@ export const MINIAPP_STORAGE_KEYS = {
   selectedPlan: "ai-interior-selected-plan",
   // v2 只记录用户点击“下一步”确认过的户型，不混入搜索结果。
   selectedPlanHistory: "ai-interior-selected-plan-history:v2",
-  selectedRoomNameOverrides: "ai-interior-selected-room-name-overrides",
-  selectedStructureSnapshot: "ai-interior-selected-structure-snapshot:v1",
   selectedStyleTemplate: "ai-interior-selected-style-template",
 } as const;
 
@@ -25,39 +23,13 @@ export type FloorPlanSearchResult = components["schemas"]["FloorPlanSearchResult
 export type FloorPlanSearchResponse = components["schemas"]["FloorPlanSearchResponse"];
 export type CreateSnapshotResponse = components["schemas"]["CreateSnapshotResponse"];
 export type StructureSnapshot = components["schemas"]["StructureSnapshot"];
-export type WallEditCapability = components["schemas"]["WallEditCapability"];
-export type WallEditBlockedReason = components["schemas"]["WallEditBlockedReason"];
-export type MoveWallOperation = components["schemas"]["MoveWallOperation"];
-export type DeleteWallOperation = components["schemas"]["DeleteWallOperation"];
-export type WallEditOperation = MoveWallOperation | DeleteWallOperation;
-export type WallEditCapabilitiesResponse = components["schemas"]["WallEditCapabilitiesResponse"];
-export type ApplyWallEditsRequest = components["schemas"]["ApplyWallEditsRequest"];
-export type ApplyWallEditsResponse = components["schemas"]["ApplyWallEditsResponse"];
-export type LayoutSolverErrorDetail = components["schemas"]["LayoutSolverErrorDetail"];
 /** C 端风格模板（公开契约，不含 prompt/enabled）。 */
 export type StyleTemplate = components["schemas"]["PublicStyleTemplate"];
 export type RenderJob = components["schemas"]["RenderJob"];
 export type RenderJobListItem = components["schemas"]["RenderJobListItem"];
 export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
 export type RenderSpaceTaskSummary = components["schemas"]["RenderSpaceTaskSummary"];
-export type StructureLayoutVersion = components["schemas"]["StructureLayoutVersion"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
-export type PrepareRenderRequest = components["schemas"]["PrepareRenderRequest"];
-export type PrepareRenderResponse = components["schemas"]["PrepareRenderResponse"];
-export type CreateRenderJobRequest =
-  paths["/api/v1/render-jobs"]["post"]["requestBody"]["content"]["application/json"];
-
-export interface SelectedRoomNameOverride {
-  name: string;
-  room_id: string;
-}
-
-export interface SelectedStructureSnapshot {
-  edit_revision: number;
-  plan_id: string;
-  source_structure_snapshot_id: string | null;
-  structure_snapshot_id: string;
-}
 
 export type FloorPlanSearchQuery =
   paths["/api/v1/floorplans/search"]["get"]["parameters"]["query"];
@@ -74,10 +46,6 @@ type StyleTemplatesResponse =
   paths["/api/v1/style-templates"]["get"]["responses"][200]["content"]["application/json"];
 type CreateFloorplanSnapshotResponse =
   paths["/api/v1/floorplans/{plan_id}/snapshots"]["post"]["responses"][200]["content"]["application/json"];
-type CreateRenderJobResponse =
-  paths["/api/v1/render-jobs"]["post"]["responses"][201]["content"]["application/json"];
-type PrepareRenderBindingsResponse =
-  paths["/api/v1/structure-snapshots/{snapshot_id}/render-bindings/prepare"]["post"]["responses"][201]["content"]["application/json"];
 type GetRenderJobResponse =
   paths["/api/v1/render-jobs/{job_id}"]["get"]["responses"][200]["content"]["application/json"];
 type ListUserRenderJobsResponse =
@@ -90,10 +58,6 @@ type GetStructureSnapshotResponse =
   paths["/api/v1/structure-snapshots/{snapshot_id}"]["get"]["responses"][200]["content"]["application/json"];
 type CreateConsultLeadResponse =
   paths["/api/v1/leads"]["post"]["responses"][201]["content"]["application/json"];
-type RoomPreviewArtifactPost =
-  paths["/api/v1/structure-snapshots/{structure_snapshot_id}/preview-artifact"]["post"];
-type ScenePreviewArtifactPut =
-  paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/preview-artifact"]["put"];
 
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
@@ -117,16 +81,6 @@ interface ApiRequestOptions {
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean | null | undefined>;
   timeoutMs?: number;
-}
-
-// 服务端会在 105 秒主动终止整户型求解；客户端多留 10 秒接收结构化错误，
-// 但必须早于生产代理之外的长时间悬挂。
-const LAYOUT_SOLVER_REQUEST_TIMEOUT_MS = 115_000;
-// 与页面资源准备预算一致；超时不自动重试。服务端以输入版本合并仍在执行的编译。
-const PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS = 20_000;
-
-interface CreateRenderJobOptions {
-  idempotencyKey?: string;
 }
 
 function readStorage<TValue>(key: string): TValue | null {
@@ -187,57 +141,11 @@ export function saveSelectedPlan(plan: FloorPlanSearchResult): void {
   writeStorage(MINIAPP_STORAGE_KEYS.selectedPlan, plan);
   saveSelectedPlanHistory([plan]);
   // 换户型后清空下游流程残留，避免旧流程的空间命名/风格模板污染新流程
-  wx.removeStorageSync(MINIAPP_STORAGE_KEYS.selectedRoomNameOverrides);
-  wx.removeStorageSync(MINIAPP_STORAGE_KEYS.selectedStructureSnapshot);
   wx.removeStorageSync(MINIAPP_STORAGE_KEYS.selectedStyleTemplate);
 }
 
 export function getSelectedPlan(): FloorPlanSearchResult | null {
   return readStorage<FloorPlanSearchResult>(MINIAPP_STORAGE_KEYS.selectedPlan);
-}
-
-export function saveSelectedRoomNameOverrides(overrides: SelectedRoomNameOverride[]): void {
-  writeStorage(MINIAPP_STORAGE_KEYS.selectedRoomNameOverrides, overrides);
-}
-
-export function getSelectedRoomNameOverrides(): SelectedRoomNameOverride[] {
-  return readStorage<SelectedRoomNameOverride[]>(
-    MINIAPP_STORAGE_KEYS.selectedRoomNameOverrides,
-  ) ?? [];
-}
-
-export function saveSelectedStructureSnapshot(
-  planId: string,
-  snapshot: StructureSnapshot,
-): void {
-  writeStorage<SelectedStructureSnapshot>(MINIAPP_STORAGE_KEYS.selectedStructureSnapshot, {
-    edit_revision: snapshot.edit_revision,
-    plan_id: planId,
-    source_structure_snapshot_id: snapshot.source_structure_snapshot_id ?? null,
-    structure_snapshot_id: snapshot.id,
-  });
-}
-
-export function getSelectedStructureSnapshot(
-  planId?: string,
-): SelectedStructureSnapshot | null {
-  const selected = readStorage<SelectedStructureSnapshot>(
-    MINIAPP_STORAGE_KEYS.selectedStructureSnapshot,
-  );
-  if (
-    !selected
-    || typeof selected.plan_id !== "string"
-    || typeof selected.structure_snapshot_id !== "string"
-    || !selected.structure_snapshot_id
-    || (planId && selected.plan_id !== planId)
-  ) {
-    return null;
-  }
-  return selected;
-}
-
-export function clearSelectedStructureSnapshot(): void {
-  wx.removeStorageSync(MINIAPP_STORAGE_KEYS.selectedStructureSnapshot);
 }
 
 export function saveSelectedStyleTemplate(style: StyleTemplate): void {
@@ -266,27 +174,6 @@ export function getApiErrorCode(error: unknown): string | null {
   }
   const code = (error.detail as { code?: unknown }).code;
   return typeof code === "string" && code ? code : null;
-}
-
-export function isLayoutSolverError(
-  error: unknown,
-): error is ApiError & { detail: LayoutSolverErrorDetail } {
-  if (!(error instanceof ApiError) || typeof error.detail !== "object" || error.detail === null) {
-    return false;
-  }
-  const detail = error.detail as Partial<LayoutSolverErrorDetail>;
-  const hasSolverCode = typeof detail.code === "string"
-    && (detail.code.startsWith("LAYOUT_SOLVER_")
-      || detail.code.startsWith("LAYOUT_GEOMETRY_"));
-  return hasSolverCode
-    && typeof detail.message === "string"
-    && typeof detail.retryable === "boolean"
-    && (detail.room_id === null
-      || typeof detail.room_id === "string");
-}
-
-export function getWallEditErrorCode(error: unknown): string | null {
-  return getApiErrorCode(error);
 }
 
 export function createIdempotencyKey(scope: string): string {
@@ -588,19 +475,6 @@ export function createFloorplanSnapshot(
   });
 }
 
-// 布局读取/覆盖(LI-1/LI-2/LI-3):结构快照家具布局 + 用户拖拽覆盖
-export type StructureLayout =
-  paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["get"]["responses"][200]["content"]["application/json"];
-export type StructureRoomLayout = StructureLayout["rooms"][number];
-export type FurnitureItemView = StructureRoomLayout["items"][number];
-export type LayoutAssetBinding = components["schemas"]["LayoutAssetBinding"];
-export type RoomLayoutFailure = components["schemas"]["RoomLayoutFailureView"];
-type GetStructureLayoutQuery = NonNullable<
-  paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["get"]["parameters"]["query"]
->;
-export type SaveLayoutOverrideRequest =
-  paths["/api/v1/structure-snapshots/{snapshot_id}/layout"]["put"]["requestBody"]["content"]["application/json"];
-
 export async function getStructureSnapshot(
   snapshotId: string,
 ): Promise<GetStructureSnapshotResponse> {
@@ -611,97 +485,10 @@ export async function getStructureSnapshot(
   });
 }
 
-export function getWallEditCapabilities(
-  snapshotId: string,
-): Promise<WallEditCapabilitiesResponse> {
-  return request<WallEditCapabilitiesResponse>({
-    auth: true,
-    method: "GET",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/wall-edit-capabilities`,
-  });
-}
-
-export function applyWallEdits(
-  snapshotId: string,
-  body: ApplyWallEditsRequest,
-  idempotencyKey: string,
-): Promise<ApplyWallEditsResponse> {
-  return request<ApplyWallEditsResponse>({
-    auth: true,
-    body,
-    headers: { "Idempotency-Key": idempotencyKey },
-    method: "POST",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/wall-edits`,
-  });
-}
-
-export async function getStructureLayout(snapshotId: string): Promise<StructureLayout> {
-  const query: GetStructureLayoutQuery = { allow_partial: true };
-  return request<StructureLayout>({
-    auth: true,
-    method: "GET",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout`,
-    // 新版页面会消费 failed_rooms，并在部分布局下切换为只读；显式 opt-in，
-    // 避免服务端按旧客户端的整户失败语义返回 422。
-    query,
-    timeoutMs: LAYOUT_SOLVER_REQUEST_TIMEOUT_MS,
-  });
-}
-
-/** 只读取布局依赖版本，不运行布局求解器。 */
-export function getStructureLayoutVersion(snapshotId: string): Promise<StructureLayoutVersion> {
-  return request<StructureLayoutVersion>({
-    auth: true,
-    method: "GET",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout-version`,
-  });
-}
-
-export async function saveLayoutOverride(
-  snapshotId: string,
-  body: SaveLayoutOverrideRequest,
-): Promise<StructureLayout> {
-  return request<StructureLayout>({
-    auth: true,
-    method: "PUT",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/layout`,
-    body,
-    timeoutMs: LAYOUT_SOLVER_REQUEST_TIMEOUT_MS,
-  });
-}
-
 export function listStyleTemplates(): Promise<StyleTemplatesResponse> {
   return request<StyleTemplatesResponse>({
     method: "GET",
     path: "/api/v1/style-templates",
-  });
-}
-
-/** 渲染绑定 prepare：签发短期 binding_preparation_token，不建任务、不扣额度。 */
-export function prepareRenderBindings(
-  snapshotId: string,
-  body: PrepareRenderRequest,
-): Promise<PrepareRenderBindingsResponse> {
-  return request<PrepareRenderBindingsResponse>({
-    auth: true,
-    body,
-    method: "POST",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}/render-bindings/prepare`,
-  });
-}
-
-export function createRenderJob(
-  body: CreateRenderJobRequest,
-  options?: CreateRenderJobOptions,
-): Promise<CreateRenderJobResponse> {
-  return request<CreateRenderJobResponse>({
-    auth: true,
-    body,
-    headers: options?.idempotencyKey
-      ? { "Idempotency-Key": options.idempotencyKey }
-      : undefined,
-    method: "POST",
-    path: "/api/v1/render-jobs",
   });
 }
 
@@ -710,47 +497,6 @@ export function getRenderJob(jobId: string): Promise<GetRenderJobResponse> {
     auth: true,
     method: "GET",
     path: `/api/v1/render-jobs/${jobId}`,
-  });
-}
-
-/** 场景 / 免费房间 3D preview artifact 响应（两端点共用 CompiledPreviewArtifactResponse schema）。 */
-export type CompiledPreviewArtifactResponse =
-  RoomPreviewArtifactPost["responses"][200]["content"]["application/json"];
-export type RoomPreviewArtifactRequest =
-  RoomPreviewArtifactPost["requestBody"]["content"]["application/json"];
-export type PreviewManifestV1 = components["schemas"]["PreviewManifestV1"];
-
-/**
- * 免费 3D 预览：不建 RenderJob、不扣额度、不触发 AI。
- */
-export function postRoomPreviewArtifact(
-  structureSnapshotId: string,
-  roomId: string,
-  expectedDependencyHash?: string | null,
-): Promise<CompiledPreviewArtifactResponse> {
-  const body: RoomPreviewArtifactRequest = {
-    room_id: roomId,
-    ...(expectedDependencyHash ? { expected_dependency_hash: expectedDependencyHash } : {}),
-  };
-  return request<CompiledPreviewArtifactResponse>({
-    auth: true,
-    body,
-    method: "POST",
-    path: `/api/v1/structure-snapshots/${encodeURIComponent(structureSnapshotId)}/preview-artifact`,
-    timeoutMs: PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS,
-  });
-}
-
-/** 已建渲染任务后的场景 3D 资产（幂等编译/复用）。 */
-export function putScenePreviewArtifact(
-  jobId: string,
-  sceneId: string,
-): Promise<ScenePreviewArtifactPut["responses"][200]["content"]["application/json"]> {
-  return request<ScenePreviewArtifactPut["responses"][200]["content"]["application/json"]>({
-    auth: true,
-    method: "PUT",
-    path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}/preview-artifact`,
-    timeoutMs: PREVIEW_ARTIFACT_REQUEST_TIMEOUT_MS,
   });
 }
 

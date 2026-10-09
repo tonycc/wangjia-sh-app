@@ -1,3 +1,4 @@
+const tapEditorControl = require('./plan-editor-control-smoke.cjs');
 // 实际微信控件验收，仅在脚本创建的临时合成方案运行，不创建同步器。
 module.exports=async(app,page,report,captureCanvas)=>{
   const check=(value,message)=>{if(!value)throw new Error(message);};
@@ -17,14 +18,14 @@ module.exports=async(app,page,report,captureCanvas)=>{
   report.stages.push('preset_control_passed');
   const edited=await app.evaluate(id=>{const p=getCurrentPages().slice(-1)[0],f=p.store.document.furniture[id],v=p.viewport;const pixel=(x,y)=>({x:(x-v.x)*v.scale+v.width/2,y:(y-v.y)*v.scale+v.height/2});p.touchStart({touches:[pixel(f.x,f.y)]});p.touchMove({touches:[pixel(f.x+500,f.y+200)]});p.touchEnd();const after=JSON.stringify(p.store.document);p.undo();const undo=JSON.stringify(p.store.document)!==after;p.redo();return {item:p.store.document.furniture[id],undo,redo:JSON.stringify(p.store.document)===after,sync:!!p.sync};},before.id);
   check(edited.undo&&edited.redo&&!edited.sync,'拖动或撤销重做失败');check(edited.item.width===before.item.width&&edited.item.depth===before.item.depth,'操作意外修改了尺寸');
-  await captureCanvas('2d');await page.callMethod('switchMode');await ready();
+  await captureCanvas('2d');await tapEditorControl(page, 'switchMode');await ready();
   check(await page.data('mode')==='3d','未进入 3D');
   await captureCanvas('3d');
-  await page.callMethod('toggleWalk');await until(()=>page.data('walking'));
+  await tapEditorControl(page, 'toggleWalk');await until(()=>page.data('walking'));
   await until(()=>app.evaluate(()=>!getCurrentPages().slice(-1)[0].three.busy));
   const walk=await app.evaluate(()=>{const p=getCurrentPages().slice(-1)[0],before=JSON.stringify(p.store.document);p.three.step(100,0);p.three.orbit(20,10);return {pose:p.three.walkPose,unchanged:before===JSON.stringify(p.store.document)};});
   check(walk.pose&&walk.unchanged,'漫游改动了方案');
-  await page.callMethod('switchMode');await ready();
+  await tapEditorControl(page, 'switchMode');await ready();
   await app.evaluate(()=>{const p=getCurrentPages().slice(-1)[0];p.undo();p.undo();p.undo();});
   check(await app.evaluate(text=>JSON.stringify(getCurrentPages().slice(-1)[0].store.document)===text,before.document),'三个编辑命令未精确撤销');
   report.editing={move:true,rotate:true,replace:true,size_preserved:true,undo_redo:true,cancelled_controls_absent:true,walk_without_document_changes:true};

@@ -41,10 +41,7 @@ const expectedPages = [
   "pages/product-detail/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
-  "pkg-design/floorplan-confirm/index",
   "pkg-design/plan-editor/index",
-  "pkg-design/layout-confirm/index",
-  "pkg-design/render-space/index",
 ];
 const publicPages = [
   "pages/user-agreement/index",
@@ -59,12 +56,9 @@ const protectedPages = [
   "pages/home/index",
   "pages/plan-search/index",
   "pages/style-select/index",
-  "pkg-design/floorplan-confirm/index",
   "pkg-design/plan-editor/index",
-  "pkg-design/layout-confirm/index",
   "pages/render-wait/index",
   "pages/render-result/index",
-  "pkg-design/render-space/index",
   "pages/case-detail/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
@@ -90,10 +84,8 @@ const bottomTabPages = [
 ];
 const noBottomTabPages = [
   "pages/plan-search/index",
-  "pkg-design/floorplan-confirm/index",
   "pkg-design/plan-editor/index",
   "pages/style-select/index",
-  "pkg-design/layout-confirm/index",
   "pages/render-wait/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",

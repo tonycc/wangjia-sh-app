@@ -18,6 +18,7 @@ coverage/
 .superpowers/
 .claude/
 test-results/
+/tmp/
 
 # Environment and secrets
 .env

@@ -430,6 +430,7 @@ export function hasMoreFloorplanPages(
 
 export function searchFloorplans(query: FloorPlanSearchQuery): Promise<FloorPlanSearchResponse> {
   return request<FloorPlanSearchResponse>({
+    auth: true,
     method: "GET",
     path: "/api/v1/floorplans/search",
     query,
@@ -438,6 +439,7 @@ export function searchFloorplans(query: FloorPlanSearchQuery): Promise<FloorPlan
 
 export function listFloorplanAreas(): Promise<FloorPlanAreaCatalog> {
   return request<FloorPlanAreaCatalog>({
+    auth: true,
     method: "GET",
     path: "/api/v1/floorplans/areas",
   });
@@ -448,6 +450,7 @@ export function searchFloorplanCommunities(query: {
   keyword: string;
 }): Promise<FloorPlanCommunitySearchResult[]> {
   return request<FloorPlanCommunitySearchResult[]>({
+    auth: true,
     method: "GET",
     path: "/api/v1/floorplans/communities/search",
     query,
@@ -467,11 +470,13 @@ export function createFloorplanSnapshot(
     province?: string | null;
   },
 ): Promise<CreateFloorplanSnapshotResponse> {
+  const selected = getSelectedPlan();
+  const summary = metadata ?? (selected?.plan_id === planId ? selected : undefined);
   return request<CreateFloorplanSnapshotResponse>({
     auth: true,
     method: "POST",
     path: `/api/v1/floorplans/${encodeURIComponent(planId)}/snapshots`,
-    body: metadata ?? {},
+    body: summary,
   });
 }
 

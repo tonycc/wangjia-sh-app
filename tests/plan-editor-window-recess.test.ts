@@ -45,8 +45,8 @@ describe("带窗凹口的源语义与保存验收", () => {
     expect(rs.filter(r => r.parentRoomId)).toHaveLength(1);
     expect(rs.filter(r => r.room.type === "bedroom")).toHaveLength(4);
   });
-  it("缺少三面窗证据不推断为飘窗", () => {
-    const input = clone(sample);input.openings = input.openings.filter(o => !["opening-10","opening-14"].includes(o.id));
+  it("缺少窗证据不推断为飘窗", () => {
+    const input = clone(sample);input.openings = input.openings.filter(o => o.opening_kind !== "window");
     expect(regions(importStructure(input,"p","窗证据不足").document).filter(r => r.parentRoomId)).toEqual([]);
   });
   it("完整隔墙分出的房间不能按飘窗跳过入口校验", () => {

@@ -1,3 +1,4 @@
+import { doorDirectionNotes } from "./door-directions";
 import { RECESS_NOTE } from "./window-recess";
 // 分级由当前文档派生，重开和编辑后都重新计算，不保存过期的生成结论。
 import { roomRequirements } from "./room-requirements";
@@ -10,9 +11,9 @@ import { kitchenIssues } from "./kitchen-layout";
 import { placementProblems } from "./rules";
 export function layoutDiagnostics(d: Document, rs = regions(d)) {
   const analysis = analyzeCirculation(d, rs), problems = placementProblems(d, rs), problemIds = new Set(problems.map(p => p.id));
-  const issues = problems.map(p => p.message), results: { roomId: string; grade: string; reasons: string[] }[] = [];
+  const issues = [...problems.map(p => p.message), ...doorDirectionNotes(d)], results: { roomId: string; grade: string; reasons: string[] }[] = [];
   for (const r of rs) {
-    if (r.parentRoomId) { issues.push(`${r.room.name}：${RECESS_NOTE}`); continue; }
+    if (r.parentRoomId) { issues.push(`${r.room.name}：${r.room.type === "enclosed_recess" ? "附属封闭区域，默认留空" : RECESS_NOTE}`); continue; }
     const template = catalog.templates[r.room.type];
     if (!template) { issues.push(`${r.room.name}：请选择房间用途`); continue; }
     const entries = Object.entries(d.furniture).filter(([, f]) => contains(r.polygon, f));

@@ -1,0 +1,5518 @@
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "floor_plan_snapshot_id": "22222222-2222-4222-8222-222222222222",
+  "walls": [
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": -6368
+        },
+        "p1": {
+          "x": 7725,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-0",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 765,
+          "y": -7651
+        },
+        "p1": {
+          "x": 7725,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-1",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": 321
+        },
+        "p1": {
+          "x": -2641,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-2",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": -1382
+        },
+        "p1": {
+          "x": 864,
+          "y": -2492.887084375
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-3",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 4097
+        },
+        "p1": {
+          "x": 5479,
+          "y": 4097
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-4",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 4690,
+          "y": -1975
+        },
+        "p1": {
+          "x": 4690,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-5",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -2246
+        },
+        "p1": {
+          "x": 7725,
+          "y": -4062.406821372172
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-6",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": -1382
+        },
+        "p1": {
+          "x": 864,
+          "y": -1382
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-7",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 4097
+        },
+        "p1": {
+          "x": 864,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-8",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 3455
+        },
+        "p1": {
+          "x": -1826,
+          "y": 321
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-9",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 1456
+        },
+        "p1": {
+          "x": 3727,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-10",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 3455
+        },
+        "p1": {
+          "x": 864,
+          "y": 3455
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-11",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 251
+        },
+        "p1": {
+          "x": 864,
+          "y": 251
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-12",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 3727,
+          "y": 4097
+        },
+        "p1": {
+          "x": 3727,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-13",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": -2246
+        },
+        "p1": {
+          "x": 7725,
+          "y": -2246
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-14",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": 148
+        },
+        "p1": {
+          "x": 4097,
+          "y": -1975
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-15",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 3727,
+          "y": 2221
+        },
+        "p1": {
+          "x": 5479,
+          "y": 2221
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-16",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 321,
+          "y": 251
+        },
+        "p1": {
+          "x": 321,
+          "y": -1382
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-17",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": -296
+        },
+        "p1": {
+          "x": 5479,
+          "y": -296
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-18",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": -1975
+        },
+        "p1": {
+          "x": 5479,
+          "y": -1975
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-19",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 765,
+          "y": -6368
+        },
+        "p1": {
+          "x": 765,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-20",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": 321
+        },
+        "p1": {
+          "x": -1826,
+          "y": 321
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-21",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 120,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 330
+      },
+      "location": {
+        "p0": {
+          "x": 744,
+          "y": -5736.871299743652
+        },
+        "p1": {
+          "x": -2521,
+          "y": -5736.871299743652
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-22",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": -6368
+        },
+        "p1": {
+          "x": 7725,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-23",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 765,
+          "y": -7651
+        },
+        "p1": {
+          "x": 7725,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-24",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": 321
+        },
+        "p1": {
+          "x": -2641,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-25",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": -1382
+        },
+        "p1": {
+          "x": 864,
+          "y": -2492.887084375
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-26",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 4097
+        },
+        "p1": {
+          "x": 5479,
+          "y": 4097
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-27",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 4690,
+          "y": -1975
+        },
+        "p1": {
+          "x": 4690,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-28",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -2246
+        },
+        "p1": {
+          "x": 7725,
+          "y": -4062.406821372172
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-29",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": -1382
+        },
+        "p1": {
+          "x": 864,
+          "y": -1382
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-30",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 4097
+        },
+        "p1": {
+          "x": 864,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-31",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 3455
+        },
+        "p1": {
+          "x": -1826,
+          "y": 321
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-32",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 1456
+        },
+        "p1": {
+          "x": 3727,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-33",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 3455
+        },
+        "p1": {
+          "x": 864,
+          "y": 3455
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-34",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -1826,
+          "y": 251
+        },
+        "p1": {
+          "x": 864,
+          "y": 251
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-35",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 3727,
+          "y": 4097
+        },
+        "p1": {
+          "x": 3727,
+          "y": 1456
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-36",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": -2246
+        },
+        "p1": {
+          "x": 7725,
+          "y": -2246
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-37",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": 148
+        },
+        "p1": {
+          "x": 4097,
+          "y": -1975
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-38",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 3727,
+          "y": 2221
+        },
+        "p1": {
+          "x": 5479,
+          "y": 2221
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-39",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 321,
+          "y": 251
+        },
+        "p1": {
+          "x": 321,
+          "y": -1382
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-40",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": -296
+        },
+        "p1": {
+          "x": 5479,
+          "y": -296
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-41",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 100,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 4097,
+          "y": -1975
+        },
+        "p1": {
+          "x": 5479,
+          "y": -1975
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-42",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 765,
+          "y": -6368
+        },
+        "p1": {
+          "x": 765,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-43",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": -2641,
+          "y": 321
+        },
+        "p1": {
+          "x": -1826,
+          "y": 321
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-44",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": 4097
+        },
+        "p1": {
+          "x": 5479,
+          "y": 2933.0753486730455
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-45",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": 4097
+        },
+        "p1": {
+          "x": 5479,
+          "y": 2933.0753486730455
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-46",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": 2933.0753486730455
+        },
+        "p1": {
+          "x": 5479,
+          "y": -47.122957715760094
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-47",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": 2933.0753486730455
+        },
+        "p1": {
+          "x": 5479,
+          "y": -47.122957715760094
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-48",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 5012.682430203646,
+          "y": 3117.4821128717913
+        },
+        "p1": {
+          "x": 5358.9999961216145,
+          "y": 3117.4821128717913
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-49",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 4982.682430203646,
+          "y": 3976.9999961725725
+        },
+        "p1": {
+          "x": 4982.682430203646,
+          "y": 3087.4821128717913
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-50",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 1456
+        },
+        "p1": {
+          "x": 864,
+          "y": 251
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-51",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": 1456
+        },
+        "p1": {
+          "x": 864,
+          "y": 251
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-52",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": -47.122957715760094
+        },
+        "p1": {
+          "x": 5479,
+          "y": -2246
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-53",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 5479,
+          "y": -47.122957715760094
+        },
+        "p1": {
+          "x": 5479,
+          "y": -2246
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-54",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -6368
+        },
+        "p1": {
+          "x": 7725,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-55",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -6368
+        },
+        "p1": {
+          "x": 7725,
+          "y": -7651
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-56",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -4062.406821372172
+        },
+        "p1": {
+          "x": 7725,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-57",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 7725,
+          "y": -4062.406821372172
+        },
+        "p1": {
+          "x": 7725,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-58",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": -2492.887084375
+        },
+        "p1": {
+          "x": 864,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-59",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 240,
+      "bearing": true,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": {
+        "p0": {
+          "x": 864,
+          "y": -2492.887084375
+        },
+        "p1": {
+          "x": 864,
+          "y": -6368
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-60",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -86.08086646090659,
+          "y": -388.40422457391526
+        },
+        "p1": {
+          "x": 271.0000051211246,
+          "y": -388.40422457391526
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-61",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": -116.08086646090648,
+          "y": 201.00001126592852
+        },
+        "p1": {
+          "x": -116.08086646090659,
+          "y": -418.40422457391526
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-62",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 1726.0074219459048,
+          "y": 3737
+        },
+        "p1": {
+          "x": 1726.0074219459048,
+          "y": 3977
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-63",
+      "tp": "wall"
+    },
+    {
+      "modelingType": "sweep",
+      "geomLoop2d": null,
+      "thickness": 60,
+      "bearing": false,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": {
+        "p0": {
+          "x": 1521.0257019752016,
+          "y": 3707
+        },
+        "p1": {
+          "x": 1756.0074219459048,
+          "y": 3707
+        },
+        "tp": "LS2"
+      },
+      "id": "wall-64",
+      "tp": "wall"
+    }
+  ],
+  "rooms": [
+    {
+      "name": "卧室",
+      "roomType": "卧室",
+      "area": 15.720000267028809,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": -2521,
+              "y": -6248
+            },
+            "p1": {
+              "x": 271.5020000000004,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 271.5020000000004,
+              "y": -6248
+            },
+            "p1": {
+              "x": 744,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -6248
+            },
+            "p1": {
+              "x": 744,
+              "y": -5796.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -5796.871299743652
+            },
+            "p1": {
+              "x": 744,
+              "y": -5676.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -5676.871299743652
+            },
+            "p1": {
+              "x": 744,
+              "y": -2492.887084375
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -2492.887084375
+            },
+            "p1": {
+              "x": 744,
+              "y": -1554.9689999999998
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -1554.9689999999998
+            },
+            "p1": {
+              "x": 744,
+              "y": -1432
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -1432
+            },
+            "p1": {
+              "x": -641.7330000000002,
+              "y": -1432
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -641.7330000000002,
+              "y": -1432
+            },
+            "p1": {
+              "x": -1505.605,
+              "y": -1432
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1505.605,
+              "y": -1432
+            },
+            "p1": {
+              "x": -2521,
+              "y": -1432
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -1432
+            },
+            "p1": {
+              "x": -2521,
+              "y": -5676.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -5676.871299743652
+            },
+            "p1": {
+              "x": -2521,
+              "y": -5726.235
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -5726.235
+            },
+            "p1": {
+              "x": -2521,
+              "y": -5796.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -5796.871299743652
+            },
+            "p1": {
+              "x": -2521,
+              "y": -6248
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-0"
+    },
+    {
+      "name": "卧室",
+      "roomType": "卧室",
+      "area": 7.429999828338623,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 744,
+              "y": 407.2539999999999
+            },
+            "p1": {
+              "x": 744,
+              "y": 1308.1490000000003
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": 1308.1490000000003
+            },
+            "p1": {
+              "x": 744,
+              "y": 1406
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": 1406
+            },
+            "p1": {
+              "x": 744,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": 3335
+            },
+            "p1": {
+              "x": 296.18499999999995,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 296.18499999999995,
+              "y": 3335
+            },
+            "p1": {
+              "x": -1160.056,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1160.056,
+              "y": 3335
+            },
+            "p1": {
+              "x": -1706,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1706,
+              "y": 3335
+            },
+            "p1": {
+              "x": -1706,
+              "y": 301
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1706,
+              "y": 301
+            },
+            "p1": {
+              "x": 744,
+              "y": 301
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": 301
+            },
+            "p1": {
+              "x": 744,
+              "y": 407.2539999999999
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-1"
+    },
+    {
+      "name": "卧室",
+      "roomType": "卧室",
+      "area": 11.329999923706055,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 7605,
+              "y": -2366
+            },
+            "p1": {
+              "x": 5359,
+              "y": -2366
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -2366
+            },
+            "p1": {
+              "x": 5359,
+              "y": -2126
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -2126
+            },
+            "p1": {
+              "x": 5359,
+              "y": -2025
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -2025
+            },
+            "p1": {
+              "x": 4740,
+              "y": -2025
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4740,
+              "y": -2025
+            },
+            "p1": {
+              "x": 4740,
+              "y": -2566.933
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4740,
+              "y": -2566.933
+            },
+            "p1": {
+              "x": 4740,
+              "y": -3504.851
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4740,
+              "y": -3504.851
+            },
+            "p1": {
+              "x": 4740,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4740,
+              "y": -6248
+            },
+            "p1": {
+              "x": 5035.138,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5035.138,
+              "y": -6248
+            },
+            "p1": {
+              "x": 5948.374,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5948.374,
+              "y": -6248
+            },
+            "p1": {
+              "x": 7133.112000000001,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 7133.112000000001,
+              "y": -6248
+            },
+            "p1": {
+              "x": 7605,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 7605,
+              "y": -6248
+            },
+            "p1": {
+              "x": 7605,
+              "y": -4062.406821372172
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 7605,
+              "y": -4062.406821372172
+            },
+            "p1": {
+              "x": 7605,
+              "y": -2366
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-2"
+    },
+    {
+      "name": "厨房",
+      "roomType": "厨房",
+      "area": 6.309999942779541,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "p1": {
+              "x": 1521.0257019752016,
+              "y": 3737
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1521.0257019752016,
+              "y": 3737
+            },
+            "p1": {
+              "x": 1521.0257019752016,
+              "y": 3677
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1521.0257019752016,
+              "y": 3677
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "p1": {
+              "x": 984,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 3335
+            },
+            "p1": {
+              "x": 984,
+              "y": 1506
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 1506
+            },
+            "p1": {
+              "x": 987.282,
+              "y": 1506
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 987.282,
+              "y": 1506
+            },
+            "p1": {
+              "x": 3677,
+              "y": 1506
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3677,
+              "y": 1506
+            },
+            "p1": {
+              "x": 3677,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3677,
+              "y": 3977
+            },
+            "p1": {
+              "x": 3252.4256062724517,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3252.4256062724517,
+              "y": 3977
+            },
+            "p1": {
+              "x": 1771.5026326396392,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1771.5026326396392,
+              "y": 3977
+            },
+            "p1": {
+              "x": 1756.0074219459048,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1756.0074219459048,
+              "y": 3977
+            },
+            "p1": {
+              "x": 1696.0074219459048,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1696.0074219459048,
+              "y": 3977
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-3"
+    },
+    {
+      "name": "阳台",
+      "roomType": "阳台",
+      "area": 7.010000228881836,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 7605,
+              "y": -6488
+            },
+            "p1": {
+              "x": 7133.112000000001,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 7133.112000000001,
+              "y": -6488
+            },
+            "p1": {
+              "x": 5948.374,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5948.374,
+              "y": -6488
+            },
+            "p1": {
+              "x": 5035.138,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5035.138,
+              "y": -6488
+            },
+            "p1": {
+              "x": 4442.768,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4442.768,
+              "y": -6488
+            },
+            "p1": {
+              "x": 3554.215,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3554.215,
+              "y": -6488
+            },
+            "p1": {
+              "x": 1446.866316942981,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1446.866316942981,
+              "y": -6488
+            },
+            "p1": {
+              "x": 885,
+              "y": -6488
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 885,
+              "y": -6488
+            },
+            "p1": {
+              "x": 885,
+              "y": -6491.379
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 885,
+              "y": -6491.379
+            },
+            "p1": {
+              "x": 885,
+              "y": -7531
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 885,
+              "y": -7531
+            },
+            "p1": {
+              "x": 7605,
+              "y": -7531
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 7605,
+              "y": -7531
+            },
+            "p1": {
+              "x": 7605,
+              "y": -6488
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-4"
+    },
+    {
+      "name": "卫生间",
+      "roomType": "卫生间",
+      "area": 4.28000020980835,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 271.0000051211246,
+              "y": -358.40422457391526
+            },
+            "p1": {
+              "x": 271,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 271,
+              "y": 201
+            },
+            "p1": {
+              "x": -86.08086646090648,
+              "y": 201.00001126592852
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -86.08086646090648,
+              "y": 201.00001126592852
+            },
+            "p1": {
+              "x": -146.08086646090646,
+              "y": 201.00001126592852
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -146.08086646090646,
+              "y": 201.00001126592852
+            },
+            "p1": {
+              "x": -1706,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1706,
+              "y": 201
+            },
+            "p1": {
+              "x": -1826,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1826,
+              "y": 201
+            },
+            "p1": {
+              "x": -1946,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1946,
+              "y": 201
+            },
+            "p1": {
+              "x": -2521,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": 201
+            },
+            "p1": {
+              "x": -2521,
+              "y": -394.91299999999967
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -394.91299999999967
+            },
+            "p1": {
+              "x": -2521,
+              "y": -1036.6459999999997
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -1036.6459999999997
+            },
+            "p1": {
+              "x": -2521,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -1332
+            },
+            "p1": {
+              "x": -1505.605,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -1505.605,
+              "y": -1332
+            },
+            "p1": {
+              "x": -641.7330000000002,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -641.7330000000002,
+              "y": -1332
+            },
+            "p1": {
+              "x": 271,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 271,
+              "y": -1332
+            },
+            "p1": {
+              "x": 271.0000051211246,
+              "y": -418.40422457391526
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 271.0000051211246,
+              "y": -418.40422457391526
+            },
+            "p1": {
+              "x": 271.0000051211246,
+              "y": -358.40422457391526
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-5"
+    },
+    {
+      "name": "客餐厅",
+      "roomType": "客餐厅",
+      "area": 30.229999542236328,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 4640,
+              "y": -6248
+            },
+            "p1": {
+              "x": 4640,
+              "y": -3504.851
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4640,
+              "y": -3504.851
+            },
+            "p1": {
+              "x": 4640,
+              "y": -2566.933
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4640,
+              "y": -2566.933
+            },
+            "p1": {
+              "x": 4640,
+              "y": -2025
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4640,
+              "y": -2025
+            },
+            "p1": {
+              "x": 4147,
+              "y": -2025
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": -2025
+            },
+            "p1": {
+              "x": 4047,
+              "y": -2025
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4047,
+              "y": -2025
+            },
+            "p1": {
+              "x": 4047,
+              "y": -1826
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4047,
+              "y": -1826
+            },
+            "p1": {
+              "x": 4047,
+              "y": -963
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4047,
+              "y": -963
+            },
+            "p1": {
+              "x": 4047,
+              "y": 148
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4047,
+              "y": 148
+            },
+            "p1": {
+              "x": 4147,
+              "y": 148
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": 148
+            },
+            "p1": {
+              "x": 4147,
+              "y": -246
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": -246
+            },
+            "p1": {
+              "x": 5359,
+              "y": -246
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -246
+            },
+            "p1": {
+              "x": 5359,
+              "y": -47.122957715760094
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -47.122957715760094
+            },
+            "p1": {
+              "x": 5359,
+              "y": 151.7540845684798
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 151.7540845684798
+            },
+            "p1": {
+              "x": 5359,
+              "y": 1199.8230185382379
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 1199.8230185382379
+            },
+            "p1": {
+              "x": 5359,
+              "y": 2171
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 2171
+            },
+            "p1": {
+              "x": 4717.297569280944,
+              "y": 2171
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4717.297569280944,
+              "y": 2171
+            },
+            "p1": {
+              "x": 3828.7439804137566,
+              "y": 2171
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3828.7439804137566,
+              "y": 2171
+            },
+            "p1": {
+              "x": 3777,
+              "y": 2171
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3777,
+              "y": 2171
+            },
+            "p1": {
+              "x": 3777,
+              "y": 1506
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3777,
+              "y": 1506
+            },
+            "p1": {
+              "x": 3777,
+              "y": 1406
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3777,
+              "y": 1406
+            },
+            "p1": {
+              "x": 3677.625,
+              "y": 1406
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3677.625,
+              "y": 1406
+            },
+            "p1": {
+              "x": 987.282,
+              "y": 1406
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 987.282,
+              "y": 1406
+            },
+            "p1": {
+              "x": 984,
+              "y": 1406
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 1406
+            },
+            "p1": {
+              "x": 984,
+              "y": 1308.1490000000003
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 1308.1490000000003
+            },
+            "p1": {
+              "x": 984,
+              "y": 407.2539999999999
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 407.2539999999999
+            },
+            "p1": {
+              "x": 984,
+              "y": 301
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 301
+            },
+            "p1": {
+              "x": 984,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 201
+            },
+            "p1": {
+              "x": 371,
+              "y": 201
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 371,
+              "y": 201
+            },
+            "p1": {
+              "x": 371,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 371,
+              "y": -1332
+            },
+            "p1": {
+              "x": 744,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -1332
+            },
+            "p1": {
+              "x": 984,
+              "y": -1332
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": -1332
+            },
+            "p1": {
+              "x": 984,
+              "y": -1554.9689999999998
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": -1554.9689999999998
+            },
+            "p1": {
+              "x": 984,
+              "y": -2492.887084375
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": -2492.887084375
+            },
+            "p1": {
+              "x": 984,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": -6248
+            },
+            "p1": {
+              "x": 1446.866316942981,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1446.866316942981,
+              "y": -6248
+            },
+            "p1": {
+              "x": 3554.215,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3554.215,
+              "y": -6248
+            },
+            "p1": {
+              "x": 4442.768,
+              "y": -6248
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4442.768,
+              "y": -6248
+            },
+            "p1": {
+              "x": 4640,
+              "y": -6248
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-6"
+    },
+    {
+      "name": "卫生间",
+      "roomType": "卫生间",
+      "area": 2.700000047683716,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 4952.682430203646,
+              "y": 3976.9999961725725
+            },
+            "p1": {
+              "x": 4523.9913011895005,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4523.9913011895005,
+              "y": 3977
+            },
+            "p1": {
+              "x": 3882.2581468926255,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3882.2581468926255,
+              "y": 3977
+            },
+            "p1": {
+              "x": 3777,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3777,
+              "y": 3977
+            },
+            "p1": {
+              "x": 3777,
+              "y": 2271
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3777,
+              "y": 2271
+            },
+            "p1": {
+              "x": 3828.7439804137566,
+              "y": 2271
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 3828.7439804137566,
+              "y": 2271
+            },
+            "p1": {
+              "x": 4717.297569280944,
+              "y": 2271
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4717.297569280944,
+              "y": 2271
+            },
+            "p1": {
+              "x": 5359,
+              "y": 2271
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 2271
+            },
+            "p1": {
+              "x": 5359,
+              "y": 2933.0753486730455
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 2933.0753486730455
+            },
+            "p1": {
+              "x": 5358.9999961216145,
+              "y": 3087.4821128717913
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5358.9999961216145,
+              "y": 3087.4821128717913
+            },
+            "p1": {
+              "x": 5358.9999961216145,
+              "y": 3147.4821128717913
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5358.9999961216145,
+              "y": 3147.4821128717913
+            },
+            "p1": {
+              "x": 5359,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": 3977
+            },
+            "p1": {
+              "x": 5012.682430203646,
+              "y": 3976.9999961725725
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5012.682430203646,
+              "y": 3976.9999961725725
+            },
+            "p1": {
+              "x": 4952.682430203646,
+              "y": 3976.9999961725725
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-7"
+    },
+    {
+      "name": "洗衣房",
+      "roomType": "洗衣房",
+      "area": 1.909999966621399,
+      "roomContour": {
+        "curves": [
+          {
+            "p0": {
+              "x": 4147,
+              "y": -1826
+            },
+            "p1": {
+              "x": 4147,
+              "y": -1925
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": -1925
+            },
+            "p1": {
+              "x": 5359,
+              "y": -1925
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -1925
+            },
+            "p1": {
+              "x": 5359,
+              "y": -346
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 5359,
+              "y": -346
+            },
+            "p1": {
+              "x": 4147,
+              "y": -346
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": -346
+            },
+            "p1": {
+              "x": 4147,
+              "y": -963
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 4147,
+              "y": -963
+            },
+            "p1": {
+              "x": 4147,
+              "y": -1826
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "id": "rooms-8"
+    }
+  ],
+  "openings": [
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [],
+          "openSide": null,
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 4097,
+                  "y": -963,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 4097,
+                  "y": -1826,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4097,
+                  "y": -1826,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 4097,
+                  "y": -1826,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4097,
+                  "y": -1826,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 4097,
+                  "y": -963,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4097,
+                  "y": -963,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 4097,
+                  "y": -963,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": "20",
+      "interval": {
+        "s": 0,
+        "e": 2200
+      },
+      "location": null,
+      "id": "openings-0",
+      "tp": "opening",
+      "opening_kind": "opening",
+      "opening_subtype": "opening",
+      "raw_type": "opening",
+      "host_ids": [
+        "wall-15"
+      ],
+      "plan_span": [
+        {
+          "x": 4097,
+          "y": -963
+        },
+        {
+          "x": 4097,
+          "y": -1826
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-10"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 987.281982421875,
+                  "y": 1456,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 3677.625244140625,
+                  "y": 1456,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3677.625244140625,
+                  "y": 1456,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 3677.625244140625,
+                  "y": 1456,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3677.625244140625,
+                  "y": 1456,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 987.281982421875,
+                  "y": 1456,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 987.281982421875,
+                  "y": 1456,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 987.281982421875,
+                  "y": 1456,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 4,
+      "interval": null,
+      "location": {
+        "x": 2332.45361328125,
+        "y": 1456,
+        "z": 1100
+      },
+      "id": "openings-1",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:4",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-10"
+      ],
+      "plan_span": [
+        {
+          "x": 987.281982421875,
+          "y": 1456
+        },
+        {
+          "x": 3677.625244140625,
+          "y": 1456
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-3"
+          ],
+          "openSide": "right",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2491.3642578125,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2490.349365234375,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2490.349365234375,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2442.641357421875,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2442.641357421875,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2442.641357421875,
+                  "z": 2195.3125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2442.641357421875,
+                  "z": 2195.3125
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2441.626220703125,
+                  "z": 2194.270751953125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2441.626220703125,
+                  "z": 2194.270751953125
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -1606.229736328125,
+                  "z": 2194.270751953125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -1606.229736328125,
+                  "z": 2194.270751953125
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -1605.214599609375,
+                  "z": 2195.3125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -1605.214599609375,
+                  "z": 2195.3125
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -1605.214599609375,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -1605.214599609375,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -1555.4765625,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -1555.4765625,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -1555.4765625,
+                  "z": 0.5208740234375
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -1555.4765625,
+                  "z": 0.5208740234375
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2492.37939453125,
+                  "z": 0.5208740234375
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2492.37939453125,
+                  "z": 0.5208740234375
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2492.37939453125,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": -2492.37939453125,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 864,
+                  "y": -2491.3642578125,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 864,
+        "y": -2023.927978515625,
+        "z": 1100
+      },
+      "id": "openings-2",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-3"
+      ],
+      "plan_span": [
+        {
+          "x": 864,
+          "y": -1555.4765625
+        },
+        {
+          "x": 864,
+          "y": -2492.37939453125
+        }
+      ],
+      "sill_mm": 0.5208740234375,
+      "head_mm": 2199.47900390625
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-51"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 864,
+                  "y": 407.2540588378906,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 864,
+                  "y": 1308.14892578125,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": 1308.14892578125,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 864,
+                  "y": 1308.14892578125,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": 1308.14892578125,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 864,
+                  "y": 407.2540588378906,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 864,
+                  "y": 407.2540588378906,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 864,
+                  "y": 407.2540588378906,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 864,
+        "y": 857.7014770507812,
+        "z": 1100
+      },
+      "id": "openings-3",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-51"
+      ],
+      "plan_span": [
+        {
+          "x": 864,
+          "y": 407.2540588378906
+        },
+        {
+          "x": 864,
+          "y": 1308.14892578125
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-0"
+          ],
+          "openSide": "right",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 5948.37353515625,
+                  "y": -6368,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 5035.13818359375,
+                  "y": -6368,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5035.13818359375,
+                  "y": -6368,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 5035.13818359375,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5035.13818359375,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 5948.37353515625,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5948.37353515625,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 5948.37353515625,
+                  "y": -6368,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 5491.755859375,
+        "y": -6368,
+        "z": 1100
+      },
+      "id": "openings-4",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-0"
+      ],
+      "plan_span": [
+        {
+          "x": 5948.37353515625,
+          "y": -6368
+        },
+        {
+          "x": 5035.13818359375,
+          "y": -6368
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-0"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 4442.76806640625,
+                  "y": -6368,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 3554.214599609375,
+                  "y": -6368,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3554.214599609375,
+                  "y": -6368,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 3554.214599609375,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3554.214599609375,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 4442.76806640625,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4442.76806640625,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 4442.76806640625,
+                  "y": -6368,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 3998.491455078125,
+        "y": -6368,
+        "z": 1100
+      },
+      "id": "openings-5",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-0"
+      ],
+      "plan_span": [
+        {
+          "x": 4442.76806640625,
+          "y": -6368
+        },
+        {
+          "x": 3554.214599609375,
+          "y": -6368
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-5"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3504.343505859375,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3504.343505859375,
+                  "z": 0.5208740234375
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3504.343505859375,
+                  "z": 0.5208740234375
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -2567.440673828125,
+                  "z": 0.5208740234375
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -2567.440673828125,
+                  "z": 0.5208740234375
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -2567.440673828125,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -2567.440673828125,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -2617.1787109375,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -2617.1787109375,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -2617.1787109375,
+                  "z": 2195.3125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -2617.1787109375,
+                  "z": 2195.3125
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -2618.19384765625,
+                  "z": 2194.270751953125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -2618.19384765625,
+                  "z": 2194.270751953125
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3453.59033203125,
+                  "z": 2194.270751953125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3453.59033203125,
+                  "z": 2194.270751953125
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3454.60546875,
+                  "z": 2195.3125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3454.60546875,
+                  "z": 2195.3125
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3454.60546875,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3454.60546875,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3502.313232421875,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3502.313232421875,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3503.328369140625,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4690,
+                  "y": -3503.328369140625,
+                  "z": 2199.47900390625
+                },
+                "p1": {
+                  "x": 4690,
+                  "y": -3504.343505859375,
+                  "z": 2199.47900390625
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 4690,
+        "y": -3035.89208984375,
+        "z": 1100
+      },
+      "id": "openings-6",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-5"
+      ],
+      "plan_span": [
+        {
+          "x": 4690,
+          "y": -3504.343505859375
+        },
+        {
+          "x": 4690,
+          "y": -2567.440673828125
+        }
+      ],
+      "sill_mm": 0.5208740234375,
+      "head_mm": 2199.47900390625
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-16"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 3828.744140625,
+                  "y": 2221,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 4717.2978515625,
+                  "y": 2221,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4717.2978515625,
+                  "y": 2221,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 4717.2978515625,
+                  "y": 2221,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4717.2978515625,
+                  "y": 2221,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 3828.744140625,
+                  "y": 2221,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3828.744140625,
+                  "y": 2221,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 3828.744140625,
+                  "y": 2221,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 4273.02099609375,
+        "y": 2221,
+        "z": 1100
+      },
+      "id": "openings-7",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-16"
+      ],
+      "plan_span": [
+        {
+          "x": 3828.744140625,
+          "y": 2221
+        },
+        {
+          "x": 4717.2978515625,
+          "y": 2221
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-7"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": -1505.604736328125,
+                  "y": -1382,
+                  "z": 0
+                },
+                "p1": {
+                  "x": -641.7330932617188,
+                  "y": -1382,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -641.7330932617188,
+                  "y": -1382,
+                  "z": 0
+                },
+                "p1": {
+                  "x": -641.7330932617188,
+                  "y": -1382,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -641.7330932617188,
+                  "y": -1382,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -1505.604736328125,
+                  "y": -1382,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -1505.604736328125,
+                  "y": -1382,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -1505.604736328125,
+                  "y": -1382,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": -1073.6689453125,
+        "y": -1382,
+        "z": 1100
+      },
+      "id": "openings-8",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-7"
+      ],
+      "plan_span": [
+        {
+          "x": -1505.604736328125,
+          "y": -1382
+        },
+        {
+          "x": -641.7330932617188,
+          "y": -1382
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-4"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 1771.502685546875,
+                  "y": 4097,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 3252.425537109375,
+                  "y": 4097,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3252.425537109375,
+                  "y": 4097,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 3252.425537109375,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3252.425537109375,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 1771.502685546875,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 1771.502685546875,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 1771.502685546875,
+                  "y": 4097,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": 2511.964111328125,
+        "y": 4097,
+        "z": 1550
+      },
+      "id": "openings-9",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-4"
+      ],
+      "plan_span": [
+        {
+          "x": 1771.502685546875,
+          "y": 4097
+        },
+        {
+          "x": 3252.425537109375,
+          "y": 4097
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-11"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": -1160.055908203125,
+                  "y": 3455,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 296.1849365234375,
+                  "y": 3455,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 296.1849365234375,
+                  "y": 3455,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 296.1849365234375,
+                  "y": 3455,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 296.1849365234375,
+                  "y": 3455,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -1160.055908203125,
+                  "y": 3455,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -1160.055908203125,
+                  "y": 3455,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -1160.055908203125,
+                  "y": 3455,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": -431.93548583984375,
+        "y": 3455,
+        "z": 1550
+      },
+      "id": "openings-10",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-11"
+      ],
+      "plan_span": [
+        {
+          "x": -1160.055908203125,
+          "y": 3455
+        },
+        {
+          "x": 296.1849365234375,
+          "y": 3455
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-0"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 7132.4658203125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 7132.4658203125,
+                  "y": -6368,
+                  "z": 900.4185791015625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7132.4658203125,
+                  "y": -6368,
+                  "z": 900.4185791015625
+                },
+                "p1": {
+                  "x": 5949.0205078125,
+                  "y": -6368,
+                  "z": 900.4185791015625
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5949.0205078125,
+                  "y": -6368,
+                  "z": 900.4185791015625
+                },
+                "p1": {
+                  "x": 5949.0205078125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5949.0205078125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 5973.59521484375,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5973.59521484375,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 5974.888671875,
+                  "y": -6368,
+                  "z": 925.53125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5974.888671875,
+                  "y": -6368,
+                  "z": 925.53125
+                },
+                "p1": {
+                  "x": 5974.888671875,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5974.888671875,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "p1": {
+                  "x": 6044.73095703125,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 6044.73095703125,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "p1": {
+                  "x": 6044.73095703125,
+                  "y": -6368,
+                  "z": 2192.047607421875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 6044.73095703125,
+                  "y": -6368,
+                  "z": 2192.047607421875
+                },
+                "p1": {
+                  "x": 6046.0244140625,
+                  "y": -6368,
+                  "z": 2191.21044921875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 6046.0244140625,
+                  "y": -6368,
+                  "z": 2191.21044921875
+                },
+                "p1": {
+                  "x": 7035.4619140625,
+                  "y": -6368,
+                  "z": 2191.21044921875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7035.4619140625,
+                  "y": -6368,
+                  "z": 2191.21044921875
+                },
+                "p1": {
+                  "x": 7036.75537109375,
+                  "y": -6368,
+                  "z": 2192.047607421875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7036.75537109375,
+                  "y": -6368,
+                  "z": 2192.047607421875
+                },
+                "p1": {
+                  "x": 7036.75537109375,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7036.75537109375,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "p1": {
+                  "x": 7106.59765625,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7106.59765625,
+                  "y": -6368,
+                  "z": 2199.58154296875
+                },
+                "p1": {
+                  "x": 7106.59765625,
+                  "y": -6368,
+                  "z": 925.53125
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7106.59765625,
+                  "y": -6368,
+                  "z": 925.53125
+                },
+                "p1": {
+                  "x": 7107.89111328125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7107.89111328125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 7129.87890625,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7129.87890625,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 7131.17236328125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7131.17236328125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "p1": {
+                  "x": 7132.4658203125,
+                  "y": -6368,
+                  "z": 924.6941528320312
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": 6540.7431640625,
+        "y": -6368,
+        "z": 1550
+      },
+      "id": "openings-11",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-0"
+      ],
+      "plan_span": [
+        {
+          "x": 7132.4658203125,
+          "y": -6368
+        },
+        {
+          "x": 5949.0205078125,
+          "y": -6368
+        }
+      ],
+      "sill_mm": 900.4185791015625,
+      "head_mm": 2199.58154296875
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-2"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -1036.6461181640625,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -394.9128723144531,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -394.9128723144531,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -394.9128723144531,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -394.9128723144531,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -1036.6461181640625,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -1036.6461181640625,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -1036.6461181640625,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": -2641,
+        "y": -715.7794799804688,
+        "z": 1550
+      },
+      "id": "openings-12",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-2"
+      ],
+      "plan_span": [
+        {
+          "x": -2641,
+          "y": -1036.6461181640625
+        },
+        {
+          "x": -2641,
+          "y": -394.9128723144531
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-4"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 3882.2578125,
+                  "y": 4097,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 4523.9912109375,
+                  "y": 4097,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4523.9912109375,
+                  "y": 4097,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 4523.9912109375,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 4523.9912109375,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 3882.2578125,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3882.2578125,
+                  "y": 4097,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 3882.2578125,
+                  "y": 4097,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": 4203.12451171875,
+        "y": 4097,
+        "z": 1550
+      },
+      "id": "openings-13",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-4"
+      ],
+      "plan_span": [
+        {
+          "x": 3882.2578125,
+          "y": 4097
+        },
+        {
+          "x": 4523.9912109375,
+          "y": 4097
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-47"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 5479,
+                  "y": 151.75408935546875,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 5479,
+                  "y": 1199.822998046875,
+                  "z": 0
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5479,
+                  "y": 1199.822998046875,
+                  "z": 0
+                },
+                "p1": {
+                  "x": 5479,
+                  "y": 1199.822998046875,
+                  "z": 2127.699951171875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5479,
+                  "y": 1199.822998046875,
+                  "z": 2127.699951171875
+                },
+                "p1": {
+                  "x": 5479,
+                  "y": 151.75408935546875,
+                  "z": 2127.699951171875
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 5479,
+                  "y": 151.75408935546875,
+                  "z": 2127.699951171875
+                },
+                "p1": {
+                  "x": 5479,
+                  "y": 151.75408935546875,
+                  "z": 0
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "doorType": 1,
+      "interval": null,
+      "location": {
+        "x": 5479,
+        "y": 675.78857421875,
+        "z": 1063.8499755859375
+      },
+      "id": "openings-14",
+      "tp": "door",
+      "opening_kind": "door",
+      "opening_subtype": "door:1",
+      "raw_type": "door",
+      "host_ids": [
+        "wall-47"
+      ],
+      "plan_span": [
+        {
+          "x": 5479,
+          "y": 151.75408935546875
+        },
+        {
+          "x": 5479,
+          "y": 1199.822998046875
+        }
+      ],
+      "sill_mm": 0,
+      "head_mm": 2127.699951171875
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-0"
+          ],
+          "openSide": "left",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 1446.866455078125,
+                  "y": -6368,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 3554.215087890625,
+                  "y": -6368,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3554.215087890625,
+                  "y": -6368,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 3554.215087890625,
+                  "y": -6368,
+                  "z": 2300
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 3554.215087890625,
+                  "y": -6368,
+                  "z": 2300
+                },
+                "p1": {
+                  "x": 1446.866455078125,
+                  "y": -6368,
+                  "z": 2300
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 1446.866455078125,
+                  "y": -6368,
+                  "z": 2300
+                },
+                "p1": {
+                  "x": 1446.866455078125,
+                  "y": -6368,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": 2500.540771484375,
+        "y": -6368,
+        "z": 1600
+      },
+      "id": "openings-15",
+      "tp": "window",
+      "windowType": 1,
+      "opening_kind": "window",
+      "opening_subtype": "window:1",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-0"
+      ],
+      "plan_span": [
+        {
+          "x": 1446.866455078125,
+          "y": -6368
+        },
+        {
+          "x": 3554.215087890625,
+          "y": -6368
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2300
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-1"
+          ],
+          "openSide": "none",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 7614.412,
+                  "y": -7651,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 645,
+                  "y": -7651,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 645,
+                  "y": -7651,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 645,
+                  "y": -7651,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 645,
+                  "y": -7651,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 7614.412,
+                  "y": -7651,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 7614.412,
+                  "y": -7651,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 7614.412,
+                  "y": -7651,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        },
+        {
+          "hosts": [
+            "wall-20"
+          ],
+          "openSide": "none",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 765,
+                  "y": -7531,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 765,
+                  "y": -6491.379,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 765,
+                  "y": -6491.379,
+                  "z": 900
+                },
+                "p1": {
+                  "x": 765,
+                  "y": -6491.379,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 765,
+                  "y": -6491.379,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 765,
+                  "y": -7531,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 765,
+                  "y": -7531,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 765,
+                  "y": -7531,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": 4134,
+        "y": -7132.5,
+        "z": 1550
+      },
+      "id": "openings-16",
+      "tp": "window",
+      "windowType": 3,
+      "opening_kind": "window",
+      "opening_subtype": "window:3",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-1",
+        "wall-20"
+      ],
+      "plan_span": [
+        {
+          "x": 7614.412,
+          "y": -7651
+        },
+        {
+          "x": 645,
+          "y": -7651
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    },
+    {
+      "modelingType": "extrusion",
+      "segmentInfos": [
+        {
+          "hosts": [
+            "wall-0"
+          ],
+          "openSide": "none",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": 271.5020000000004,
+                  "y": -6368,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2758.5689999999995,
+                  "y": -6368,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2758.5689999999995,
+                  "y": -6368,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2758.5689999999995,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2758.5689999999995,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 271.5020000000004,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": 271.5020000000004,
+                  "y": -6368,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": 271.5020000000004,
+                  "y": -6368,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        },
+        {
+          "hosts": [
+            "wall-2"
+          ],
+          "openSide": "none",
+          "curve3d": {
+            "curves": [
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -6248,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -5726.235,
+                  "z": 900
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -5726.235,
+                  "z": 900
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -5726.235,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -5726.235,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -6248,
+                  "z": 2200
+                },
+                "tp": "LS"
+              },
+              {
+                "p0": {
+                  "x": -2641,
+                  "y": -6248,
+                  "z": 2200
+                },
+                "p1": {
+                  "x": -2641,
+                  "y": -6248,
+                  "z": 900
+                },
+                "tp": "LS"
+              }
+            ]
+          }
+        }
+      ],
+      "hostId": null,
+      "interval": null,
+      "location": {
+        "x": -1246,
+        "y": -6108.5,
+        "z": 1550
+      },
+      "id": "openings-17",
+      "tp": "window",
+      "windowType": 3,
+      "opening_kind": "window",
+      "opening_subtype": "window:3",
+      "raw_type": "window",
+      "host_ids": [
+        "wall-0",
+        "wall-2"
+      ],
+      "plan_span": [
+        {
+          "x": 271.5020000000004,
+          "y": -6368
+        },
+        {
+          "x": -2758.5689999999995,
+          "y": -6368
+        }
+      ],
+      "sill_mm": 900,
+      "head_mm": 2200
+    }
+  ],
+  "element_mesh_summary": [
+    {
+      "modelingType": "extrusion",
+      "pillarType": "chimney",
+      "geomLoop2d": {
+        "curves": [
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "p1": {
+              "x": 984,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 3977
+            },
+            "p1": {
+              "x": 984,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 3335
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "thickness": null,
+      "hostId": null,
+      "interval": {
+        "s": 0,
+        "e": 2800
+      },
+      "location": null,
+      "id": "element_mesh_summary-0",
+      "tp": "pillar"
+    },
+    {
+      "modelingType": "extrusion",
+      "pillarType": "chimney",
+      "geomLoop2d": {
+        "curves": [
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "p1": {
+              "x": 984,
+              "y": 3977
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 3977
+            },
+            "p1": {
+              "x": 984,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 984,
+              "y": 3335
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 1521.0257029365039,
+              "y": 3335
+            },
+            "p1": {
+              "x": 1521.0257029365039,
+              "y": 3977
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "thickness": null,
+      "hostId": null,
+      "interval": {
+        "s": -120,
+        "e": 0
+      },
+      "location": null,
+      "id": "element_mesh_summary-1",
+      "tp": "pillar"
+    },
+    {
+      "modelingType": "extrusion",
+      "geomLoop2d": {
+        "curves": [
+          {
+            "p0": {
+              "x": 744,
+              "y": -5796.871299743652
+            },
+            "p1": {
+              "x": 744,
+              "y": -5676.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": 744,
+              "y": -5676.871299743652
+            },
+            "p1": {
+              "x": -2521,
+              "y": -5676.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -5676.871299743652
+            },
+            "p1": {
+              "x": -2521,
+              "y": -5796.871299743652
+            },
+            "tp": "LS2"
+          },
+          {
+            "p0": {
+              "x": -2521,
+              "y": -5796.871299743652
+            },
+            "p1": {
+              "x": 744,
+              "y": -5796.871299743652
+            },
+            "tp": "LS2"
+          }
+        ]
+      },
+      "thickness": 120,
+      "hostId": null,
+      "interval": {
+        "s": 2270,
+        "e": 2800
+      },
+      "location": null,
+      "id": "element_mesh_summary-2",
+      "tp": "beam"
+    }
+  ]
+}

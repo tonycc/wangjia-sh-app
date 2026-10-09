@@ -11,3 +11,14 @@ it("家具预览复用结构层，视口或房间属性变化才重绘背景",()
  const changed={...d,rooms:{...d.rooms}};render(ctx,changed,v,null,[],new Set(),[],undefined,layer);expect(background.clearRect).toHaveBeenCalledTimes(2);
  render(ctx,changed,{...v,x:100},null,[],new Set(),[],undefined,layer);expect(background.clearRect).toHaveBeenCalledTimes(3);
 });
+it("确认缩略图省略极小空间文字，放大后显示名称和面积",()=>{
+ const d=emptyDocument("labels","00000000-0000-4000-8000-000000000001","确认标注"),ctx=context();
+ const room={name:"小空间",type:"unknown",anchor:{x:50,y:50},floorMaterialId:"floor-wood-1",floorElevation:0,ceilingHeight:2800};
+ const rs=[{id:"tiny",room,polygon:[[[[0,0],[100,0],[100,100],[0,100],[0,0]]]] as import("../miniprogram/pkg-design/lib/plan-editor/core/geometry").MultiPolygon}];
+ const v={x:50,y:50,scale:.1,width:400,height:600};
+ render(ctx,d,v,null,rs,new Set(),[],undefined,undefined,{confirmation:true});
+ expect(ctx.fillText).not.toHaveBeenCalled();
+ render(ctx,d,{...v,scale:1},null,rs,new Set(),[],undefined,undefined,{confirmation:true});
+ expect(ctx.fillText).toHaveBeenCalledWith("小空间",0,0);
+ expect(ctx.fillText).toHaveBeenCalledWith("0.01m²",0,0);
+});

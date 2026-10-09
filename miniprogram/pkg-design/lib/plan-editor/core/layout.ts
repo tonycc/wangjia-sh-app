@@ -21,7 +21,7 @@ export function defaultLayout(input: Document) {
   const preferredPaths = new Map(topology.groups.map(g => [g.id, [...g.portals.flatMap(p => p.zone ? [p.zone] : []), ...evaluators.get(g.id)!.reserve()]]));
   const qualities = new Map<string, { missing: string[]; reduced: number; composition: string[] }>();
   for (const r of rs) {
-    if (r.parentRoomId) { issues.push(`${r.room.name}：${RECESS_NOTE}`); continue; }
+    if (r.parentRoomId) { issues.push(`${r.room.name}：${r.room.type === "enclosed_recess" ? "附属封闭区域，默认留空" : RECESS_NOTE}`); continue; }
     const template = catalog.templates[r.room.type];
     if (!template) { issues.push(`${r.room.name}：请选择房间用途`); continue; }
     let checks = 0, combinations = 0;

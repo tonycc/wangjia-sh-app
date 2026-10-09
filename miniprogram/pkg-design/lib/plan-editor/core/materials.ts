@@ -7,5 +7,5 @@ export const floorMaterials = [
 ];
 export const roomTypes = [
   ["bedroom", "卧室"], ["living", "客厅"], ["living_dining", "客餐厅"], ["dining", "餐厅"],
-  ["kitchen", "厨房"], ["bathroom", "卫生间"], ["study", "书房"], ["balcony", "阳台"], ["hallway", "过道"], ["unknown", "待确认"], ["window_recess", "附属飘窗"],
+  ["kitchen", "厨房"], ["bathroom", "卫生间"], ["study", "书房"], ["balcony", "阳台"], ["hallway", "过道"], ["unknown", "待确认"], ["window_recess", "附属飘窗"], ["enclosed_recess", "附属封闭凹位"],
 ].map(([id, label]) => ({ id, label }));

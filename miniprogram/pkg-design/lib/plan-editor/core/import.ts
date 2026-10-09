@@ -1,4 +1,4 @@
-import { windowRecessPairs, RECESS_TYPE } from "./window-recess";
+import { windowRecessPairs, RECESS_TYPE, enclosedRecessPairs, ENCLOSED_TYPE } from "./window-recess";
 import type { components } from "@tonycc/api-client";
 import { emptyDocument, type Point, type Room, type Document } from "./model";
 import { allocator, normalize, floors, floorObstacles, type Issue } from "./topology";
@@ -80,7 +80,7 @@ function connectBoundaryEnds(d: Document, sourceLoops: Point[][]): boolean {
   }
   return changed;
 }
-export function importStructure(snapshot: components["schemas"]["StructureSnapshot"], planId: string, name: string) {
+export function importStructure(snapshot: components["schemas"]["StructureSnapshot"], planId: string, name: string, legacyGeometry = false) {
   let d = emptyDocument(planId, snapshot.id, name);
   const next = allocator(d), issues: Issue[] = [];
   const wallSources = new Map<string, string[]>();
@@ -130,7 +130,18 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
       };
       addWall(snap(a), snap(b), { thickness: 0, bottom: 0, top: 2800, structure: "virtual" });
     }
-  for (const value of snapshot.openings ?? []) {
+  const expandedOpenings = (snapshot.openings ?? []).flatMap(value => {
+    const o = record(value), segments = list(o.segmentInfos);
+    if (legacyGeometry || segments.length < 2) return [o];
+    const parts = segments.flatMap(value => {
+      const segment = record(value), curves = list(record(segment.curve3d).curves).map(curve).filter(p => p.length >= 2);
+      const longest = curves.sort((a, b) => distance(b[0], b[b.length - 1]) - distance(a[0], a[a.length - 1]))[0];
+      if (!longest || distance(longest[0], longest[longest.length - 1]) < 1) return [];
+      return [{ ...o, plan_span: [longest[0], longest[longest.length - 1]], host_ids: segment.hosts ?? [], segmentInfos: [segment] }];
+    });
+    return parts.length ? parts : [o];
+  });
+  for (const value of expandedOpenings) {
     const o = record(value), span = list(o.plan_span).map(point).filter((p): p is Point => !!p);
     if (span.length < 2)
       span.push(...curve(o.location));
@@ -161,10 +172,13 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
     // 与既有 2D/3D 结构适配保持一致：酷家乐 doorType=4 是推拉门。
     const sliding = text(o.doorType) === "4" || text(o.opening_subtype) === "door:4" || rawKind === "sliding_door";
     const kind = rawKind.includes("window") || o.windowType !== undefined ? "window" : sliding ? "sliding_door" : rawKind.includes("door") || o.doorType !== undefined ? "swing_door" : "opening";
+    const direction = list(o.segmentInfos).map(s => text(record(s).openSide)).find(v => ["left", "right", "up", "down"].includes(v));
+    if (!legacyGeometry && kind === "swing_door" && direction && !(o.hinge && o.swingSide))
+      issues.push({ code: "opening_direction_partial", message: "来源门向缺少完整铰链基准，按空间推定开启方向", id: text(o.id) });
     const wall = host.w, offset = projection(center, d.nodes[wall.a], d.nodes[wall.b]) * distance(d.nodes[wall.a], d.nodes[wall.b]);
     const sill = number(o.sill_mm, kind === "window" ? 900 : 0), head = number(o.head_mm, kind === "window" ? 2200 : 2100);
     d.openings[next("opening")] = { wallId: host.id, offset, width: number(o.width, distance(span[0], span[span.length - 1])), sill, head, kind,
-      hinge: o.hinge === "end" ? "end" : "start", swingSide: o.swingSide === "right" ? "right" : "left" };
+      hinge: o.hinge === "end" || o.hinge === "start" ? o.hinge : null, swingSide: o.swingSide === "right" || o.swingSide === "left" ? o.swingSide : null };
   }
   for (const value of snapshot.element_mesh_summary ?? []) {
     const e = record(value), kind = text(e.kind ?? e.type ?? e.elementType ?? e.tp).toLowerCase(), points = loop(e.geomLoop2d);
@@ -181,8 +195,8 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
   }
   if (Object.keys(d.walls).length > 5000 || Object.keys(d.nodes).length > 5000)
     throw new Error("户型超出导入复杂度上限");
-  d = normalize(d, issues);
-  if (connectBoundaryEnds(d, sourceRooms.map(r => r.points))) d = normalize(d, issues);
+  d = normalize(d, issues, !legacyGeometry);
+  if (connectBoundaryEnds(d, sourceRooms.map(r => r.points))) d = normalize(d, issues, !legacyGeometry);
   if (Object.keys(d.walls).length > 5000 || Object.keys(d.nodes).length > 5000)
     throw new Error("规范化后的墙图超出复杂度上限");
   const regions = floors(d);
@@ -192,15 +206,18 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
   const sourceFloors = sourceRooms.map(r => difference(polygon(r.points), ...obstacles));
   const matches = regions.map(region => sourceRooms.map((r, i) => ({ r, i, overlap: area(intersection(region, sourceFloors[i])) }))
     .sort((a, b) => b.overlap - a.overlap).find(match => match.overlap > 1));
-  const recesses = windowRecessPairs(d, regions, matches.map(m => number(m?.r.raw.floorElevation, 0)));
+  const recesses = windowRecessPairs(d, regions, matches.map(m => number(m?.r.raw.floorElevation, 0)), !legacyGeometry);
   // 只有同一个源房间被分成主区域与凹口时才建立附属语义；独立源房间不改用途。
   for (const [child, parent] of recesses) if (!matches[child] || matches[child]!.i !== matches[parent]?.i) recesses.delete(child);
+  const enclosed = legacyGeometry ? new Map<number, number>() : enclosedRecessPairs(d, regions);
+  for (const [child, parent] of enclosed) if (!matches[child] || matches[child]!.i !== matches[parent]?.i) enclosed.delete(child);
+  const attachments = new Map([...recesses, ...enclosed]);
   for (const [index, region] of regions.entries()) {
     const best = matches[index], raw = best?.r.raw ?? {};
     if (best) {
       // 附属凹口与主区域合起来核对同一个源房间，不把正确拆分报成面积丢失。
-      const owner = recesses.get(index) ?? index;
-      const attached = [...recesses].filter(([, parent]) => parent === owner).map(([child]) => regions[child]);
+      const owner = attachments.get(index) ?? index;
+      const attached = [...attachments].filter(([, parent]) => parent === owner).map(([child]) => regions[child]);
       const coverage = attached.length ? union(regions[owner], ...attached) : regions[owner];
       if (area(intersection(coverage, sourceFloors[best.i])) / Math.max(1, area(sourceFloors[best.i]), area(coverage)) < 0.95)
         issues.push({ code: "room_overlap", message: "推导房间与数据源面积重叠率不足 95%", id: text(raw.id) });
@@ -216,7 +233,7 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
       continue;
     }
     if (best) assigned.add(best.i);
-    const room: Room = { type: recesses.has(index) ? RECESS_TYPE : roomType(raw.roomType ?? raw.room_type ?? raw.type), name: recesses.has(index) ? text(raw.name ?? raw.roomName, "未命名房间").slice(0, 126) + "飘窗" : text(raw.name ?? raw.roomName, "未命名房间"), floorMaterialId: "floor-wood-1",
+    const room: Room = { type: enclosed.has(index) ? ENCLOSED_TYPE : recesses.has(index) ? RECESS_TYPE : roomType(raw.roomType ?? raw.room_type ?? raw.type), name: enclosed.has(index) ? "附属封闭凹位" : recesses.has(index) ? text(raw.name ?? raw.roomName, "未命名房间").slice(0, 126) + "飘窗" : text(raw.name ?? raw.roomName, "未命名房间"), floorMaterialId: "floor-wood-1",
       floorElevation: number(raw.floorElevation, 0), ceilingHeight: number(raw.ceilingHeight, 2800), anchor: p };
     d.rooms[next("room")] = room;
   }

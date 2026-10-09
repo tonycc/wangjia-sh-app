@@ -7,6 +7,7 @@ import { structuralSurfaces, furnitureSurfaces, regions, type Region } from "../
 import { bounds, polygon } from "../core/geometry";
 import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
+import { styledOpeningSurfaces } from "./openings";
 export class Plan3D {
   private three: ThreeNamespace;
   private scene: ThreeObject;
@@ -56,8 +57,11 @@ export class Plan3D {
     const t = this.three;
     this.scene = new t.Scene();
     this.group = new t.Group();
+    // 文档 Y 向北，Three.js 中北为 -Z；普通和实例化家具共用此边界转换。
+    this.group.scale.z = -1;
     this.scene.add(this.group);
     this.furniture = new t.Group();
+    this.furniture.scale.z = -1;
     this.scene.add(this.furniture);
     this.renderer = new t.WebGLRenderer({ canvas, antialias: true });
     const instancing=!!(this.renderer.capabilities?.isWebGL2||this.renderer.extensions?.get("ANGLE_instanced_arrays"));
@@ -78,10 +82,11 @@ export class Plan3D {
       const initial=!this.structureKey;
       this.release(this.group);
       this.group = new this.three.Group();
+      this.group.scale.z = -1;
       this.scene.add(this.group);
       const rs = derived ?? regions(d);
       const surfaces = structuralSurfaces(d, rs);
-      surfaceMeshes(this.three,surfaces,this.group);
+      surfaceMeshes(this.three,styledOpeningSurfaces(d, surfaces),this.group);
       this.structureKey = key; this.structureVersion++;
       const b = bounds(polygon(Object.values(d.nodes))); this.sceneBounds = b;
       if(initial)this.center = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
@@ -106,11 +111,11 @@ export class Plan3D {
   }
   orbit(dx: number, dy: number) {
     if(this.flying)return;
-    if(this.walk){this.walk.yaw-=dx*.008;this.walk.pitch=Math.max(-Math.PI/3,Math.min(Math.PI/3,this.walk.pitch+dy*.006));}
+    if(this.walk){this.walk.yaw+=dx*.008;this.walk.pitch=Math.max(-Math.PI/3,Math.min(Math.PI/3,this.walk.pitch+dy*.006));}
     else {this.yaw -= dx * .008; this.pitch = Math.max(20*Math.PI/180,Math.min(89*Math.PI/180,this.pitch+dy*.006));}
     this.draw();
   }
-  pan(dx:number,dy:number){if(this.walk)return;const factor=this.distance/Math.max(this.height,1);this.center.x=Math.max(this.sceneBounds.minX,Math.min(this.sceneBounds.maxX,this.center.x-dx*factor));this.center.y=Math.max(this.sceneBounds.minY,Math.min(this.sceneBounds.maxY,this.center.y-dy*factor));this.draw();}
+  pan(dx:number,dy:number){if(this.walk)return;const factor=this.distance/Math.max(this.height,1);this.center.x=Math.max(this.sceneBounds.minX,Math.min(this.sceneBounds.maxX,this.center.x-(dx*Math.cos(this.yaw)+dy*Math.sin(this.yaw))*factor));this.center.y=Math.max(this.sceneBounds.minY,Math.min(this.sceneBounds.maxY,this.center.y+(dy*Math.cos(this.yaw)-dx*Math.sin(this.yaw))*factor));this.draw();}
   zoom(ratio: number) { if(this.walk)return; this.distance = Math.max(1000, Math.min(100000, this.distance * ratio)); this.draw(); }
   setWalk(enabled:boolean){
     if(this.flying)return false;
@@ -120,24 +125,25 @@ export class Plan3D {
       this.savedBird={center:{...this.center},distance:this.distance,yaw:this.yaw,pitch:this.pitch};this.walk=pose;this.space=walkSpace(this.document);
     }else{this.walk=null;this.space=null;if(this.savedBird)Object.assign(this,this.savedBird);}
     this.draw();const target={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    const lookTo=this.walk?{x:this.walk.x+Math.sin(this.walk.yaw)*1000,y:this.walk.elevation+1600,z:this.walk.y+Math.cos(this.walk.yaw)*1000}:{x:this.center.x,y:0,z:this.center.y};
-    const lookFrom=before?{x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:before.y+Math.cos(before.yaw)*1000}:{x:this.center.x,y:0,z:this.center.y};
+    const lookTo=this.walk?{x:this.walk.x+Math.sin(this.walk.yaw)*1000,y:this.walk.elevation+1600,z:-(this.walk.y+Math.cos(this.walk.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
+    const lookFrom=before?{x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:-(before.y+Math.cos(before.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
     const started=Date.now();this.flying=true;
     this.flight=setInterval(()=>{const t=ease((Date.now()-started)/600),lerp=(a:number,b:number)=>a+(b-a)*t;
       this.camera.position.set(lerp(origin.x,target.x),lerp(origin.y,target.y),lerp(origin.z,target.z));this.camera.lookAt(lerp(lookFrom.x,lookTo.x),lerp(lookFrom.y,lookTo.y),lerp(lookFrom.z,lookTo.z));
       if(this.visible)this.renderer.render(this.scene,this.camera);if(t===1){this.stopFlight();this.draw();}
     },16);return true;
   }
-  step(forward:number,side:number){if(this.flying||!this.walk||!this.space)return;const y=this.walk.yaw;this.walk=moveWalk(this.space,this.walk,Math.sin(y)*forward-Math.cos(y)*side,Math.cos(y)*forward+Math.sin(y)*side);this.draw();}
+  step(forward:number,side:number){if(this.flying||!this.walk||!this.space)return;const y=this.walk.yaw;this.walk=moveWalk(this.space,this.walk,Math.sin(y)*forward+Math.cos(y)*side,Math.cos(y)*forward-Math.sin(y)*side);this.draw();}
   get walkPose(){const pose=this.walk??this.lastWalk;return pose?{...pose}:null;}
   ray(x:number,y:number):Ray{
     const origin={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    const forward=this.walk?{x:Math.sin(this.walk.yaw)*Math.cos(this.walk.pitch),y:Math.sin(this.walk.pitch),z:Math.cos(this.walk.yaw)*Math.cos(this.walk.pitch)}:{x:this.center.x-origin.x,y:this.targetHeight-origin.y,z:this.center.y-origin.z};
+    const forward=this.walk?{x:Math.sin(this.walk.yaw)*Math.cos(this.walk.pitch),y:Math.sin(this.walk.pitch),z:-Math.cos(this.walk.yaw)*Math.cos(this.walk.pitch)}:{x:this.center.x-origin.x,y:this.targetHeight-origin.y,z:-this.center.y-origin.z};
     const len=Math.hypot(forward.x,forward.y,forward.z)||1;forward.x/=len;forward.y/=len;forward.z/=len;
     const h=Math.hypot(forward.x,forward.z)||1,right={x:-forward.z/h,y:0,z:forward.x/h};
     const up={x:-right.z*forward.y,y:right.z*forward.x-right.x*forward.z,z:right.x*forward.y};
     const factor=Math.tan(this.camera.fov*Math.PI/360),nx=(2*x/this.width-1)*factor*this.aspect,ny=(1-2*y/this.height)*factor;
-    return {origin,direction:{x:forward.x+right.x*nx+up.x*ny,y:forward.y+up.y*ny,z:forward.z+right.z*nx+up.z*ny}};
+    // 拾取、碰撞和漫游内核继续使用文档坐标，射线离开展示层时转换回来。
+    return {origin:{...origin,z:-origin.z},direction:{x:forward.x+right.x*nx+up.x*ny,y:forward.y+up.y*ny,z:-(forward.z+right.z*nx+up.z*ny)}};
   }
   pick(x:number,y:number){return this.document?rayPick(this.document,this.ray(x,y)):null;}
   teleport(x:number,y:number){
@@ -148,8 +154,8 @@ export class Plan3D {
 
   draw() {
     if(!this.visible||this.flying)return;
-    if(this.walk){const w=this.walk;this.camera.position.set(w.x,w.elevation+1600,w.y);this.camera.lookAt(w.x+Math.sin(w.yaw)*Math.cos(w.pitch)*1000,w.elevation+1600+Math.sin(w.pitch)*1000,w.y+Math.cos(w.yaw)*Math.cos(w.pitch)*1000);}
-    else {const horizontal=this.distance*Math.cos(this.pitch);this.camera.position.set(this.center.x+horizontal*Math.sin(this.yaw),this.targetHeight+this.distance*Math.sin(this.pitch),this.center.y+horizontal*Math.cos(this.yaw));this.camera.lookAt(this.center.x,this.targetHeight,this.center.y);}
+    if(this.walk){const w=this.walk;this.camera.position.set(w.x,w.elevation+1600,-w.y);this.camera.lookAt(w.x+Math.sin(w.yaw)*Math.cos(w.pitch)*1000,w.elevation+1600+Math.sin(w.pitch)*1000,-(w.y+Math.cos(w.yaw)*Math.cos(w.pitch)*1000));}
+    else {const horizontal=this.distance*Math.cos(this.pitch);this.camera.position.set(this.center.x+horizontal*Math.sin(this.yaw),this.targetHeight+this.distance*Math.sin(this.pitch),-this.center.y+horizontal*Math.cos(this.yaw));this.camera.lookAt(this.center.x,this.targetHeight,-this.center.y);}
     this.renderer.render(this.scene,this.camera);
   }
   private release(group: ThreeObject) { if (!group)

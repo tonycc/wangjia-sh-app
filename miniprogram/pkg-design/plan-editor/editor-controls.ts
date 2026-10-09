@@ -2,7 +2,7 @@ import type { EditorStore } from "../lib/plan-editor/core/store";
 import type { Point } from "../lib/plan-editor/core/model";
 import { roomTypes, floorMaterials } from "../lib/plan-editor/core/materials";
 import { presets } from "../lib/plan-editor/core/presets";
-import { regions } from "../lib/plan-editor/core/projection";
+import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { contains } from "../lib/plan-editor/core/geometry";
 export const controlData = { tool: "furniture", roomId: "", roomName: "", roomTypeIndex: 0, floorIndex: 0,
   elevation: "0", ceiling: "2800", roomTypes, floorMaterials, roomChoices: [] as { id: string; label: string }[],
@@ -21,10 +21,11 @@ export const editorControls = {
   refreshControls(this: Host) {
     if (!this.store) return;
     const d = this.store.document, item = this.store.selected ? d.furniture[this.store.selected] : undefined;
-    const roomId=d.rooms[this.data.roomId]?this.data.roomId:Object.keys(d.rooms)[0],roomKey=JSON.stringify([roomId,d.rooms[roomId]]);
+    const choices = regions(d).filter(r => d.rooms[r.id] && !isConcealedRegion(r));
+    const roomId=choices.find(r => r.id === this.data.roomId)?.id ?? choices[0]?.id ?? "",roomKey=JSON.stringify([roomId,d.rooms[roomId]]);
     if(roomKey!==this.roomFormKey){this.roomFormKey=roomKey;if(roomId)this.loadRoom(roomId);}
     const key=JSON.stringify([d.rooms,this.store.selected,item?.categoryId]);if(key===this.controlsKey)return;this.controlsKey=key;
-    this.setData({ roomChoices: Object.entries(d.rooms).map(([id, r]) => ({ id, label: r.name })),
+    this.setData({ roomChoices: choices.map(r => ({ id: r.id, label: r.room.name })),
       presetChoices: item ? presets(item.categoryId) : [] });
   },
   chooseTool(this: Host, e: WechatMiniprogram.TouchEvent) {
@@ -33,15 +34,18 @@ export const editorControls = {
     if (!["furniture", "room"].includes(tool)) return;
     this.touchCancel(); this.setData({ tool });
     this.refreshControls();
-    if (this.data.tool === "room" && this.store) this.loadRoom(this.data.roomId || Object.keys(this.store.document.rooms)[0]);
+    if (this.data.tool === "room" && this.store) this.loadRoom(this.data.roomId || this.data.roomChoices[0]?.id);
   },
   toolTap(this: Host, p: Point) {
     if (!this.store) return;
-    if (this.data.tool === "room") { const r = regions(this.store.document).find(r => contains(r.polygon, p)); if (r) this.loadRoom(r.id); }
+    if (this.data.tool === "room") { const r = regions(this.store.document).find(r => !isConcealedRegion(r) && contains(r.polygon, p)); if (r) this.loadRoom(r.id); }
 
   },
   loadRoom(this: Host, id: string) {
-    const r = this.store?.document.rooms[id]; if (!r) return;
+    if (!this.store) return;
+    const region = regions(this.store.document).find(r => r.id === id);
+    if (!region || !this.store.document.rooms[id] || isConcealedRegion(region)) return;
+    const r = region.room;
     this.roomFormKey=JSON.stringify([id,r]);
     this.setData({ roomId: id, roomName: r.name, roomTypeIndex: Math.max(0, roomTypes.findIndex(t => t.id === r.type)), floorIndex: Math.max(0, floorMaterials.findIndex(m => m.id === r.floorMaterialId)), elevation: String(r.floorElevation), ceiling: String(r.ceilingHeight) });
   },

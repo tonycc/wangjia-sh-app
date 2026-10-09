@@ -1,9 +1,10 @@
 // 漫游仅改变视角，结构、家具与保存文档均保持不变。
 import type { Document, Point } from "./model";
-import { regions, structuralSurfaces, type Surface, type Region } from "./projection";
+import { regions, structuralSurfaces, isConcealedRegion, type Surface, type Region } from "./projection";
 import { add, sub, mul, unit, contains, box, union, bounds, distance, projection, lerp } from "./geometry";
 export interface WalkPose extends Point { elevation: number; yaw: number; pitch: number }
 export function walkSpace(d: Document, rs = regions(d)) {
+  rs = rs.filter(r => !isConcealedRegion(r));
   const floor = rs.length ? union(rs[0].polygon, ...rs.slice(1).map(r => r.polygon)) : [];
   const thresholds = Object.values(d.openings).filter(o => o.kind !== "window").flatMap(o => {
     const w = d.walls[o.wallId], a = d.nodes[w.a], b = d.nodes[w.b], u = unit(sub(b, a)), center = add(a, mul(u, o.offset));

@@ -1,7 +1,7 @@
 // 通行关系是派生结果；不向文档写入虚拟家具、房间 ID 或推测的入户门标记。
 import type { Document, Point } from "./model";
 import type { Region } from "./projection";
-import { millimeterPrecision, add, sub, mul, unit, normal, distance, contains, union, box, area, difference, intersection, wallPolygon, segmentDistance, polygon as makePolygon, lerp, type MultiPolygon } from "./geometry";
+import { millimeterPrecision, add, sub, mul, unit, normal, distance, contains, union, box, area, difference, intersection, wallPolygon, segmentDistance, dot, cross, polygon as makePolygon, lerp, type MultiPolygon } from "./geometry";
 export interface DoorSide { roomId: string; point: Point }
 export interface PassageDoor { id: string; width: number; center: Point; sides: DoorSide[]; approach?: MultiPolygon }
 export interface OpenPortal { id: string; rooms: string[]; center?: Point; zone?: MultiPolygon; candidates: Point[] }
@@ -31,7 +31,10 @@ export function passageTopology(d: Document, rs: Region[]): PassageTopology {
     const exterior=sides.length===1?[-1,1].filter(side=>!locate(add(center,mul(n,side*(w.thickness/2+25))))).map(side=>{const p=add(center,mul(n,side*(w.thickness/2+500)));return box(p.x,p.y,o.width,1000,angle);}):[];
     // 仅补实际门洞及门外已有地面；柱、洞和其他墙仍是障碍。
     const obstacles=[...Object.entries(d.walls).filter(([wallId,wall])=>wallId!==o.wallId&&wall.structure!=="virtual")
-      .map(([,wall])=>wallPolygon(d.nodes[wall.a],d.nodes[wall.b],wall.thickness)),
+      .map(([,wall])=>{
+        const a=d.nodes[wall.a],b=d.nodes[wall.b],shape=wallPolygon(a,b,wall.thickness);
+        return Math.abs(dot(u,unit(sub(b,a))))>.999999 && Math.abs(cross(sub(a,center),u))<=1 ? difference(shape,bridge) : shape;
+      }),
       ...Object.values(d.structuralElements).filter(e=>e.kind!=="beam").map(e=>makePolygon(e.polygon))];
     const approach=difference(intersection(corridor,union(ground,bridge,...exterior)),...obstacles);
     for(const side of sides){

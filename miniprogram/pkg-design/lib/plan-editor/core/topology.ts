@@ -22,7 +22,17 @@ export function remount(opening: Opening, oldWall: Wall, newWall: Wall, nodes: D
     hinge: reversed && opening.hinge ? (opening.hinge === "start" ? "end" : "start") : opening.hinge,
     swingSide: reversed && opening.swingSide ? (opening.swingSide === "left" ? "right" : "left") : opening.swingSide };
 }
-export function normalize(input: Document, issues: Issue[]): Document {
+// 门窗的实际开口同样裁掉相邻共线墙段的端帽；不穿透转角墙或旁边平行墙。
+export function collinearOpenings(d: Document, wallId: string): [string, Opening][] {
+  const w=d.walls[wallId],a=d.nodes[w.a],b=d.nodes[w.b],u=unit(sub(b,a)),len=distance(a,b);
+  return Object.entries(d.openings).filter(([,o])=>{
+    const host=d.walls[o.wallId],start=d.nodes[host.a],axis=unit(sub(d.nodes[host.b],start));
+    if(Math.abs(dot(u,axis))<.999999 || Math.abs(cross(sub(start,a),u))>1)return false;
+    const center=add(start,mul(axis,o.offset)),offset=dot(sub(center,a),u);
+    return offset+o.width/2> -w.thickness/2 && offset-o.width/2<len+w.thickness/2;
+  }).map(([id,o])=>[id,remount(o,d.walls[o.wallId],w,d.nodes)]);
+}
+export function normalize(input: Document, issues: Issue[], clipOpeningEnds = false): Document {
   const d = clone(input), next = allocator(d);
   const nodeAt = (p: Point): string => {
     const old = Object.entries(d.nodes).find(([, v]) => distance(v, p) <= 10);
@@ -119,7 +129,9 @@ export function normalize(input: Document, issues: Issue[]): Document {
       const mounted = remount(o, w, found.wall, d.nodes);
       mounted.wallId = found.id;
       const len = distance(d.nodes[found.wall.a], d.nodes[found.wall.b]);
-      const width = Math.min(mounted.width, 2 * Math.min(mounted.offset, len - mounted.offset));
+      const lo = Math.max(0, mounted.offset - mounted.width / 2), hi = Math.min(len, mounted.offset + mounted.width / 2);
+      const width = clipOpeningEnds ? Math.max(0, hi - lo) : Math.min(mounted.width, 2 * Math.min(mounted.offset, len - mounted.offset));
+      if (clipOpeningEnds) mounted.offset = (lo + hi) / 2;
       if (width < mounted.width) {
         issues.push({ code: "opening_trimmed", message: "墙体交点进入洞口，已收缩洞口", id: oid });
         mounted.width = width;

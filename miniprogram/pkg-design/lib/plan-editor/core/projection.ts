@@ -1,9 +1,10 @@
-import { windowRecessPairs, RECESS_TYPE } from "./window-recess";
+import { doorDirections } from "./door-directions";
+import { windowRecessPairs, RECESS_TYPE, ENCLOSED_TYPE, enclosedRecessPairs } from "./window-recess";
 import { diningSeats } from "./dining";
 import { floorMaterials } from "./materials";
 import { presetColor } from "./presets";
 import type { Document, Room } from "./model";
-import { floors } from "./topology";
+import { floors, collinearOpenings } from "./topology";
 import { add, sub, mul, normal, unit, contains, box, polygon, difference, wallPolygon, type MultiPolygon } from "./geometry";
 export interface Surface {
   opacity?:number;
@@ -20,6 +21,10 @@ export interface Region {
   room: Room;
   parentRoomId?: string;
 }
+// 只有通过同源导入分类、并仍满足围合规则的附属小区域才隐藏，不能只看面积。
+export function isConcealedRegion(r: Region): boolean {
+  return r.room.type === ENCLOSED_TYPE && !!r.parentRoomId;
+}
 export function regions(document: Document): Region[] {
   const result: Region[] = floors(document).map((p, i) => {
     const matched = Object.entries(document.rooms).filter(([, r]) => contains(p, r.anchor)).sort(([a], [b]) => a.localeCompare(b));
@@ -30,12 +35,15 @@ export function regions(document: Document): Region[] {
     for (const [child, parent] of windowRecessPairs(document, result.map(r => r.polygon), result.map(r => r.room.floorElevation)))
       if (result[child].room.type === RECESS_TYPE && result[parent].room.type !== RECESS_TYPE) result[child].parentRoomId = result[parent].id;
   }
+  for (const [child, parent] of enclosedRecessPairs(document, result.map(r => r.polygon)))
+    if (result[child].room.type === ENCLOSED_TYPE && result[parent].room.type !== ENCLOSED_TYPE) result[child].parentRoomId = result[parent].id;
   return result;
 }
 export function structuralSurfaces(d: Document, rs = regions(d)): Surface[] {
   const surfaces: Surface[] = [];
+  const directions = doorDirections(d);
   for (const r of rs)
-    surfaces.push({ id: r.id, materialId:r.room.floorMaterialId, polygon: r.polygon, bottom: (r.room.floorElevation ?? 0) - 30, top: r.room.floorElevation ?? 0, color: floorMaterials.find(m => m.id === r.room.floorMaterialId)?.color3d ?? 0xe3d9cb });
+    surfaces.push({ id: r.id, materialId:isConcealedRegion(r) ? undefined : r.room.floorMaterialId, polygon: r.polygon, bottom: (r.room.floorElevation ?? 0) - 30, top: r.room.floorElevation ?? 0, color: isConcealedRegion(r) ? 0x656964 : floorMaterials.find(m => m.id === r.room.floorMaterialId)?.color3d ?? 0xe3d9cb });
   for (const [id, w] of Object.entries(d.walls)) {
     if (w.structure === "virtual") {
       const a=d.nodes[w.a],b=d.nodes[w.b],center=mul(add(a,b),0.5),n=normal(unit(sub(b,a)));
@@ -48,11 +56,12 @@ export function structuralSurfaces(d: Document, rs = regions(d)): Surface[] {
     }
     const a = d.nodes[w.a], u = unit(sub(d.nodes[w.b], a));
     const openings = Object.entries(d.openings).filter(([, o]) => o.wallId === id);
-    const levels = [...new Set([w.bottom, w.top, ...openings.flatMap(([, o]) => [Math.max(w.bottom, w.bottom + o.sill), Math.min(w.top, w.bottom + o.head)])])].filter(z => z >= w.bottom && z <= w.top).sort((a, b) => a - b);
+    const cutouts = collinearOpenings(d,id);
+    const levels = [...new Set([w.bottom, w.top, ...cutouts.flatMap(([, o]) => [Math.max(w.bottom, w.bottom + o.sill), Math.min(w.top, w.bottom + o.head)])])].filter(z => z >= w.bottom && z <= w.top).sort((a, b) => a - b);
     const whole = wallPolygon(a, d.nodes[w.b], w.thickness);
     for (let i = 0; i < levels.length - 1; i++) {
       const bottom = levels[i], top = levels[i + 1];
-      const holes = openings.filter(([, o]) => w.bottom + o.sill < top && w.bottom + o.head > bottom).map(([, o]) => wallPolygon(add(a, mul(u, o.offset - o.width / 2)), add(a, mul(u, o.offset + o.width / 2)), w.thickness + 2, false));
+      const holes = cutouts.filter(([, o]) => w.bottom + o.sill < top && w.bottom + o.head > bottom).map(([, o]) => wallPolygon(add(a, mul(u, o.offset - o.width / 2)), add(a, mul(u, o.offset + o.width / 2)), w.thickness + 2, false));
       surfaces.push({ id: `${id}-${i}`, polygon: difference(whole, ...holes), bottom, top, color: 0xecece6 });
     }
     for (const [oid, o] of openings) {
@@ -66,11 +75,8 @@ export function structuralSurfaces(d: Document, rs = regions(d)): Surface[] {
           polygon: wallPolygon(add(center, mul(u, -o.width / 2)), add(center, mul(u, o.width / 2)), w.thickness, false),
           bottom: Math.min(...elevations) - 30, top: level, color: 0xbcb9ae });
       if(o.kind==="window")surfaces.push({id:`glass-${oid}`,polygon:wallPolygon(add(center,mul(u,-o.width/2)),add(center,mul(u,o.width/2)),3,false),bottom:w.bottom+o.sill,top:w.bottom+o.head,color:0xabc5cf,opacity:0.25});
-      if(o.kind==="swing_door"){
-        const hinge=add(center,mul(u,(o.hinge==="end"?1:-1)*o.width/2));
-        const tip=add(hinge,mul(v,(o.swingSide==="right"?-1:1)*o.width));
-        surfaces.push({id:`leaf-${oid}`,polygon:wallPolygon(hinge,tip,30,false),bottom:w.bottom+o.sill,top:w.bottom+o.head-30,color:0xc1b09a});
-      }
+      const swing = directions.get(oid)?.swing;
+      if(swing) surfaces.push({id:`leaf-${oid}`,polygon:swing.leaf,bottom:w.bottom+o.sill,top:w.bottom+o.head-30,color:0xc1b09a});
       // 简化门窗框，所有尺寸与同一洞口一致。
       const lo = w.bottom + o.sill, hi = w.bottom + o.head;
       for (const side of [-1, 1])

@@ -1,3 +1,4 @@
+import { doorDirections } from "./door-directions";
 // 布置共用的几何约束；候选与终检使用同一门区、使用空间口径。
 import type { Document, Furniture, Point } from "./model";
 import type { Region } from "./projection";
@@ -11,13 +12,22 @@ export function local(f: Furniture, x: number, y: number): Point {
 export function doorApproaches(d: Document): MultiPolygon[] { return openingZones(d, false); }
 export function doorZones(d: Document): MultiPolygon[] { return openingZones(d, true); }
 function openingZones(d: Document, slidingPassage: boolean): MultiPolygon[] {
-  return Object.values(d.openings).filter(o => o.kind !== "window").map(o => {
+  const directions = doorDirections(d);
+  return Object.entries(d.openings).filter(([, o]) => o.kind !== "window").flatMap(([id, o]) => {
     const w = d.walls[o.wallId], a = d.nodes[w.a], u = unit(sub(d.nodes[w.b], a));
     const p = add(a, mul(u, o.offset));
     // 推拉门仍保留与通行入口一致的中央 800 mm 净空，两侧各向房内延伸 1 m。
     // 小于 800 mm 的原有门洞仍由通路检查报告，不能靠缩窄禁区让家具通过。
     const width = slidingPassage && o.kind === "sliding_door" ? 800 : Math.max(800, o.width);
-    return box(p.x, p.y, width, 2000, Math.atan2(u.y, u.x) * 180 / Math.PI);
+    const passage = box(p.x, p.y, width, 2000, Math.atan2(u.y, u.x) * 180 / Math.PI);
+    const swing = directions.get(id)?.swing;
+    // 保留既有通行净空，补齐宽平开门超出通行带的真实扫掠区。
+    // 已被矩形通行区完全覆盖的门扇无需重复加入，避免每个家具候选多做裁剪。
+    const v = normal(u);
+    const extra = swing?.clearance.filter(shape => shape.flat(2).some(([x, y]) =>
+      Math.abs((x - p.x) * u.x + (y - p.y) * u.y) > width / 2 + 1e-6
+      || Math.abs((x - p.x) * v.x + (y - p.y) * v.y) > 1000 + 1e-6)) ?? [];
+    return [passage, ...extra];
   });
 }
 export function entrances(d: Document, r: Region): Point[] {

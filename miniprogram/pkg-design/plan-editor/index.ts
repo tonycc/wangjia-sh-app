@@ -208,7 +208,7 @@ Page({
           this.viewport.scale = Math.max(0.005, Math.min(2, this.viewport.scale * distance / drag.distance));
       }
       if(this.data.mode==="3d")this.three?.pan(p.x-drag.x,p.y-drag.y);
-      else {this.viewport.x-=(p.x-drag.x)/this.viewport.scale;this.viewport.y-=(p.y-drag.y)/this.viewport.scale;}
+      else {this.viewport.x-=(p.x-drag.x)/this.viewport.scale;this.viewport.y+=(p.y-drag.y)/this.viewport.scale;}
       drag.distance = distance;
       drag.id = null;
       this.preview = null; this.guides = [];
@@ -224,7 +224,7 @@ Page({
     }
     else {
       this.viewport.x -= (p.x - drag.x) / this.viewport.scale;
-      this.viewport.y -= (p.y - drag.y) / this.viewport.scale;
+      this.viewport.y += (p.y - drag.y) / this.viewport.scale;
     }
     drag.x = p.x;
     drag.y = p.y;

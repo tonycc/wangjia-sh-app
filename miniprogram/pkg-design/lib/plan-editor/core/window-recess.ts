@@ -1,9 +1,9 @@
-// 附属飘窗必须由浅凹口、三面窗与通向主房间的低墙共同证明，不能只按面积识别。
+// 附属飘窗必须由浅凹口、L/U 形窗与通向主房间的低墙共同证明，不能只按面积识别。
 import type { Document } from "./model";
 import { add, sub, mul, dot, unit, normal, contains, area, type MultiPolygon } from "./geometry";
 export const RECESS_TYPE = "window_recess";
 export const RECESS_NOTE = "附属飘窗区域，默认留空";
-export function windowRecessPairs(d: Document, polygons: MultiPolygon[], levels: number[]): Map<number, number> {
+export function windowRecessPairs(d: Document, polygons: MultiPolygon[], levels: number[], allowCorner = true): Map<number, number> {
   const result = new Map<number, number>(), sizes = polygons.map(area);
   const locate = (p: { x: number; y: number }) => polygons.findIndex(r => contains(r, p));
   for (const wall of Object.values(d.walls)) {
@@ -39,7 +39,29 @@ export function windowRecessPairs(d: Document, polygons: MultiPolygon[], levels:
       if (parallel < .1 && Math.abs(x - minX) <= tolerance) windows.add("left");
       if (parallel < .1 && Math.abs(x - maxX) <= tolerance) windows.add("right");
     }
-    if (!hasDoor && windows.size === 3) result.set(child, parent);
+    if (!hasDoor && (windows.size === 3 || allowCorner && windows.has("back") && (windows.has("left") || windows.has("right")))) result.set(child, parent);
+  }
+  return result;
+}
+
+// 同源小型无门围合只作附属凹位，不能凭薄墙分割结果复制卧室或卫生间用途。
+export const ENCLOSED_TYPE = "enclosed_recess";
+export function enclosedRecessPairs(d: Document, polygons: MultiPolygon[]): Map<number, number> {
+  const result = new Map<number, number>(), sizes = polygons.map(area);
+  if (!sizes.some(size => size > 0 && size <= 500000)) return result;
+  const locate = (p: {x:number;y:number}) => polygons.findIndex(r => contains(r,p));
+  const accessible = new Set<number>();
+  for (const o of Object.values(d.openings)) {
+    const w=d.walls[o.wallId],a=d.nodes[w.a],u=unit(sub(d.nodes[w.b],a)),n=normal(u),center=add(a,mul(u,o.offset));
+    for(const side of [-1,1]) accessible.add(locate(add(center,mul(n,side*(w.thickness/2+25)))));
+  }
+  for(const w of Object.values(d.walls)) {
+    if(w.structure === "virtual" || w.thickness>100)continue;
+    const a=d.nodes[w.a],b=d.nodes[w.b],n=normal(unit(sub(b,a))),mid=mul(add(a,b),.5);
+    const sides=[-1,1].map(side=>locate(add(mid,mul(n,side*(w.thickness/2+25)))));
+    if(sides.some(i=>i<0)||sides[0]===sides[1])continue;
+    const child=sizes[sides[0]]<sizes[sides[1]]?sides[0]:sides[1],parent=sides.find(i=>i!==child)!;
+    if(sizes[child]<=500000 && sizes[parent]>4*sizes[child] && !accessible.has(child))result.set(child,parent);
   }
   return result;
 }

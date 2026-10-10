@@ -42,7 +42,7 @@ it("原样移动不占历史；新增操作清空重做但不得复用曾发出�
   expect(store.canRedo).toBe(false); expect(() => store.duplicate("bed", "once")).toThrow("已使用");
   store.duplicate("bed", "next"); expect(store.document.furniture.next).toBeDefined();
 });
-it("历史上限为 200 条，替换云端内容后清空历史，家具编辑不改结构", () => {
+it("历史上限为 200 条，替换文档后清空历史，家具编辑不改结构", () => {
   const d = document(), store = new EditorStore(d);
   for (let i = 1; i <= 205; i++) store.move("bed", 2500 + i, 1200);
   for (let i = 0; i < 205; i++) store.undo();
@@ -62,7 +62,9 @@ it("改尺寸遵循标准档、只改宽度、自由范围及固定设备规则"
   expect(resize(sofa, 2200)).toMatchObject({ width: 2200, depth: 900, height: 850 });
   expect(() => resize(sofa, 2200, 800)).toThrow("仅允许"); expect(() => resize(sofa, 100)).toThrow("范围");
   expect(resize(item({ categoryId: "coffee-table" }), 900, 550)).toMatchObject({ width: 900, depth: 550 });
-  expect(() => resize(item({ categoryId: "toilet" }), 900, 900)).toThrow("固定");
+  expect(() => resize(item({ categoryId: "toilet" }), 900, 900)).toThrow("标准尺寸档");
+  expect(resize(item({ categoryId: "toilet" }), 500, 700)).toMatchObject({ width: 500, depth: 700, height: 800 });
+  expect(() => resize(item({ categoryId: "stove" }), 900, 900)).toThrow("固定");
   expect(snapAngle(-14)).toBe(345); expect(snapAngle(361)).toBe(0);
 });
 it("墙面吸附修正朝向后背面贴墙，不穿墙且不修改输入", () => {

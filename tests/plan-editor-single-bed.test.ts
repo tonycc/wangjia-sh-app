@@ -20,10 +20,11 @@ it.each([0,90,180,270])("单人床旋转 %s 度时两侧任选一侧，不能两
   expect(evaluator.evaluate([bed,right]).layoutPassed).toBe(true);
   expect(evaluator.evaluate([bed,left,right]).reasons).toContain("床的使用空间无法从入口到达");
 });
-it.each(["bed","kids-bed"])("%s 靠墙允许唯一完整使用侧，双人档仍须两侧同时可用",category=>{
+it.each(["bed","kids-bed"])("%s 长边贴墙允许唯一完整使用侧，双人床也保留真实可达侧",category=>{
   const room={...r,polygon:box(1500,2000,2900,4000)};
   const single=furniture(category,[900,2000,900],2500,2000,0),double=furniture(category,[1200,2000,900],2350,2000,0);
   const accept=placementChecker(d,room,[]);
   expect(clearUsageAlternatives(single,room.polygon,[])).toHaveLength(1);
-  expect(accept(single,[])).toBe(true);expect(accept(double,[])).toBe(false);
+  expect(accept(single,[])).toBe(true);expect(accept(double,[])).toBe(true);
+  expect(clearUsageAlternatives(double,room.polygon,[])).toHaveLength(1);
 });

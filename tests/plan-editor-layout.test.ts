@@ -4,7 +4,8 @@ import { defaultLayout, catalog } from "../miniprogram/pkg-design/lib/plan-edito
 import { regions, furnitureSurfaces } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { circulation } from "../miniprogram/pkg-design/lib/plan-editor/core/circulation";
 import { footprint, usage, mainRegions, doorZones } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-space";
-import { wallCandidates } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
+import { wallCandidates, furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
+import { optionalFurniture } from "../miniprogram/pkg-design/lib/plan-editor/core/optional-layout";
 import { placementProblems } from "../miniprogram/pkg-design/lib/plan-editor/core/rules";
 import { area, difference, intersection, dot, sub, normal } from "../miniprogram/pkg-design/lib/plan-editor/core/geometry";
 function room(type = "living_dining", width = 8000, depth = 6000): Document {
@@ -23,7 +24,9 @@ describe("M2 默认功能组布局", () => {
   it("常规客餐厅有完整四座餐区和对向会客组，通行通过", () => {
     const input = room(), result = defaultLayout(input), fs = Object.values(result.document.furniture);
     expect(result.results[0].grade).toBe("完整");
-    expect(fs.map(f => f.categoryId).sort()).toEqual(["coffee-table", "dining-set", "sofa", "tv-cabinet"]);
+    const core = ["coffee-table", "dining-set", "sofa", "tv-cabinet"];
+    expect(fs.map(f => f.categoryId)).toEqual(expect.arrayContaining(core));
+    expect(fs.filter(f => core.includes(f.categoryId))).toHaveLength(4);
     const sofa = fs.find(f => f.categoryId === "sofa")!, tv = fs.find(f => f.categoryId === "tv-cabinet")!, coffee = fs.find(f => f.categoryId === "coffee-table")!;
     const u = { x: Math.cos(sofa.rotation * Math.PI / 180), y: Math.sin(sofa.rotation * Math.PI / 180) }, v = normal(u);
     expect(Math.abs(dot(sub(tv, sofa), u))).toBeLessThan(.01);
@@ -113,4 +116,38 @@ it("没有实体墙时仍尝试主区域独立摆放，结构入口缺失保留�
   const d=room("study",6000,6000);for(const w of Object.values(d.walls)){w.structure="virtual";w.thickness=0;}delete d.openings.d;
   const result=defaultLayout(d);expect(Object.values(result.document.furniture).some(f=>f.categoryId==="desk")).toBe(true);
   expect(result.results[0].grade).toBe("需调整");expect(placementProblems(result.document,regions(result.document))).toEqual([]);
+});
+
+it("客餐厅有餐桌候选时不能为茶几丢掉餐桌", () => {
+  // 偏紧客餐厅：有餐桌候选时即使茶几放不下，也不能回退成无餐桌会客组。
+  const input = room("living_dining", 6200, 4800);
+  const result = defaultLayout(input);
+  const cats = Object.values(result.document.furniture).map(f => f.categoryId);
+  expect(cats).toContain("dining-set");
+  expect(cats).toEqual(expect.arrayContaining(["sofa", "tv-cabinet"]));
+});
+
+it("约 10㎡ 起卧室 optional 会尝试书桌，过小卧室不注入", () => {
+  const mid = room("bedroom", 4000, 3000); // ~10.6㎡ 净面积
+  const r = regions(mid)[0];
+  const base = [furniture("bed", [1500, 2000, 900], 2000, 1500, 0), furniture("wardrobe", [1800, 600, 2200], 800, 2700, 180)];
+  expect(area(r.polygon)).toBeGreaterThanOrEqual(10e6);
+  expect(optionalFurniture(mid, r, base, () => true, () => true).some(f => f.categoryId === "desk")).toBe(true);
+  const small = room("bedroom", 2800, 2700);
+  const sr = regions(small)[0];
+  expect(area(sr.polygon)).toBeLessThan(10e6);
+  expect(optionalFurniture(small, sr, base, () => true, () => true).some(f => f.categoryId === "desk")).toBe(false);
+});
+
+it("约 1.8㎡ 洗衣阳台不为补件绕过标准尺寸、门区和使用面", () => {
+  const d = room("balcony", 1500, 1200);
+  d.rooms.r.name = "洗衣房";
+  d.openings.d = { wallId: "w0", offset: 750, width: 600, kind: "opening", sill: 0, head: 2100 };
+  for (const w of Object.values(d.walls)) w.thickness = 120;
+  const result = defaultLayout(d);
+  expect(Object.values(result.document.furniture).some(f => f.categoryId === "washing-machine")).toBe(false);
+  expect(result.results[0].grade).toBe("需调整");
+  expect(result.results[0].reasons.some(v=>v.includes("洗衣机")&&v.includes("未找到"))).toBe(true);
+  expect(result.results[0].circulation.layoutPassed).toBe(true);
+  expect(placementProblems(result.document,regions(result.document))).toEqual([]);
 });

@@ -4,6 +4,19 @@ import { roomTypes, floorMaterials } from "../lib/plan-editor/core/materials";
 import { presets } from "../lib/plan-editor/core/presets";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { contains } from "../lib/plan-editor/core/geometry";
+import type { Document } from "../lib/plan-editor/core/model";
+type Regions = ReturnType<typeof regions>;
+// 空间区域只取决于结构与房间字段；拖动家具时这些字段引用不变，复用上次结果，
+// 避免 touchmove 每帧重跑多边形布尔运算。
+let regionCache: { source: Pick<Document, "nodes" | "walls" | "openings" | "rooms" | "structuralElements">; value: Regions } | null = null;
+export function editorRegions(d: Document): Regions {
+  const c = regionCache?.source;
+  if (c && c.nodes === d.nodes && c.walls === d.walls && c.openings === d.openings && c.rooms === d.rooms && c.structuralElements === d.structuralElements)
+    return regionCache!.value;
+  const value = regions(d);
+  regionCache = { source: { nodes: d.nodes, walls: d.walls, openings: d.openings, rooms: d.rooms, structuralElements: d.structuralElements }, value };
+  return value;
+}
 export const controlData = { tool: "furniture", roomId: "", roomName: "", roomTypeIndex: 0, floorIndex: 0,
   elevation: "0", ceiling: "2800", roomTypes, floorMaterials, roomChoices: [] as { id: string; label: string }[],
   presetChoices: [] as { id: string; label: string; color: number }[] };
@@ -21,7 +34,7 @@ export const editorControls = {
   refreshControls(this: Host) {
     if (!this.store) return;
     const d = this.store.document, item = this.store.selected ? d.furniture[this.store.selected] : undefined;
-    const choices = regions(d).filter(r => d.rooms[r.id] && !isConcealedRegion(r));
+    const choices = editorRegions(d).filter(r => d.rooms[r.id] && !isConcealedRegion(r));
     const roomId=choices.find(r => r.id === this.data.roomId)?.id ?? choices[0]?.id ?? "",roomKey=JSON.stringify([roomId,d.rooms[roomId]]);
     if(roomKey!==this.roomFormKey){this.roomFormKey=roomKey;if(roomId)this.loadRoom(roomId);}
     const key=JSON.stringify([d.rooms,this.store.selected,item?.categoryId]);if(key===this.controlsKey)return;this.controlsKey=key;
@@ -38,12 +51,12 @@ export const editorControls = {
   },
   toolTap(this: Host, p: Point) {
     if (!this.store) return;
-    if (this.data.tool === "room") { const r = regions(this.store.document).find(r => !isConcealedRegion(r) && contains(r.polygon, p)); if (r) this.loadRoom(r.id); }
+    if (this.data.tool === "room") { const r = editorRegions(this.store.document).find(r => !isConcealedRegion(r) && contains(r.polygon, p)); if (r) this.loadRoom(r.id); }
 
   },
   loadRoom(this: Host, id: string) {
     if (!this.store) return;
-    const region = regions(this.store.document).find(r => r.id === id);
+    const region = editorRegions(this.store.document).find(r => r.id === id);
     if (!region || !this.store.document.rooms[id] || isConcealedRegion(region)) return;
     const r = region.room;
     this.roomFormKey=JSON.stringify([id,r]);

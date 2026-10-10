@@ -33,11 +33,14 @@ describe("M2 连续厨房与实际墙段", () => {
     expect(result).toEqual(defaultLayout(input)); expect(input.furniture).toEqual({});
   });
   it("窄厨房使用 600 mm 标准备餐柜，不连续缩小水槽和灶台", () => {
-    const result = defaultLayout(room(2500)), items = Object.values(result.document.furniture).filter(f=>f.categoryId!=="refrigerator");
+    const input = room(2500);
+    // 两侧低窗排除转角柜，专门验证只能使用一字形时的标准窄档。
+    for (const wallId of ["w1", "w3"]) input.openings[wallId] = { wallId, offset: 1150, width: 2300, kind: "window", sill: 0, head: 2400 };
+    const result = defaultLayout(input), items = Object.values(result.document.furniture).filter(f=>f.categoryId!=="refrigerator");
     expect(items).toHaveLength(3); expect(kitchenIssues(items)).toEqual([]);
     expect(items.find(f => f.categoryId === "kitchen-cabinet")!.width).toBe(600);
     expect(items.filter(f => f.categoryId !== "kitchen-cabinet").every(f => f.width === 800)).toBe(true);
-    expect(result.results[0].grade).toBe("减配");
+    expect(result.results[0].grade).toBe("完整");
   });
   it("任意角度旋转后仍保持柜体接边、净空和确定性", () => {
     const d = room(), radians = 37 * Math.PI / 180;
@@ -113,10 +116,10 @@ it("L/U 厨房转角柜独占角落，全部模块连续且使用面不互相遮
     option.items.forEach((f,i)=>expect(accept(f,option.items.filter((_,j)=>i!==j))).toBe(true));
   }
 });
-it("标准转角柜不被误判为窄档减配",async()=>{
+it("标准拼接柜模数不被误判为整组规格减配",async()=>{
   const {reducedFurniture}=await import("../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates");
   expect(reducedFurniture(furniture("kitchen-cabinet",[900,900,850],0,0,0))).toBe(false);
-  expect(reducedFurniture(furniture("kitchen-cabinet",[600,600,850],0,0,0))).toBe(true);
+  expect(reducedFurniture(furniture("kitchen-cabinet",[600,600,850],0,0,0))).toBe(false);
 });
 
 it("共线墙的厚度变化不会打断连续台面，候选副本不改写原墙图",()=>{
@@ -152,4 +155,13 @@ it("真实分段厨房恢复连续柜体，仍保留四座餐组与洗衣机，�
   expect(placementProblems(result.document,regions(result.document))).toEqual([]);
   expect(defaultLayout(JSON.parse(JSON.stringify(result.document))).document).toEqual(result.document);
   expect(result.results.every(r=>r.combinations<=16&&r.checks<=5000)).toBe(true);
+});
+
+it("一字形可用时仍比较 L/U 形，不因先发现一字形而删除转角方案", () => {
+  const d = room(2820, 3200); delete d.openings.d;
+  const r = regions(d)[0], options = kitchenOptions(d, r, placementChecker(d, r, []));
+  expect(options.some(o => new Set(o.items.map(f => f.rotation)).size === 1)).toBe(true);
+  expect(options.some(o => new Set(o.items.map(f => f.rotation)).size > 1)).toBe(true);
+  expect(options.length).toBeLessThanOrEqual(16);
+  for (const o of options) expect(kitchenIssues(o.items)).toEqual([]);
 });

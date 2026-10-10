@@ -16,7 +16,7 @@
   </view>
 
   <view class="style-heading">选择您喜欢的装修风格</view>
-  <view class="style-note">浏览装修风格，进入户型编辑器调整家具布局</view>
+  <view class="style-note">{{fromEditor ? '布局已保存到本机，选择喜欢的装修风格' : '浏览装修风格，进入户型编辑器调整家具布局'}}</view>
 
   <view wx:if="{{loading}}" class="style-skeleton-list">
     <view class="style-skeleton-card" wx:for="{{[1, 2, 3]}}" wx:key="*this">
@@ -69,6 +69,6 @@
     disabled="{{!selectedStyleId || loading || navigating}}"
     bindtap="handleConfirmStyle"
   >
-    下一步：查看户型布局
+    {{fromEditor ? '保存风格' : '下一步：查看户型布局'}}
   </button>
 </view>

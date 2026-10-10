@@ -1,3 +1,5 @@
+import { fitRoomView } from "../lib/plan-editor/view2d/room-view";
+import { shellData, shellControls } from "./editor-shell";
 import { navigationData, navigationControls } from "./navigation-controls";
 import { controlData, editorControls } from "./editor-controls";
 import { hitHandle, dragHandle } from "../lib/plan-editor/core/handles";
@@ -5,8 +7,8 @@ import { catalog } from "../lib/plan-editor/core/layout";
 import { snap, type Guide } from "../lib/plan-editor/core/snap";
 import { layoutDiagnostics, importNotes } from "../lib/plan-editor/core/layout-diagnostics";
 import { getSelectedPlan } from "../../services/api";
-import { openPlan } from "../lib/plan-editor/platform/cloud";
-import { PlanSync, type CachedPlan } from "../lib/plan-editor/core/sync";
+import { openPlan } from "../lib/plan-editor/platform/local";
+import type { LocalPlan } from "../../services/plan-document/local";
 import { EditorStore } from "../lib/plan-editor/core/store";
 import { readOnly, type Document } from "../lib/plan-editor/core/model";
 import { regions } from "../lib/plan-editor/core/projection";
@@ -17,13 +19,13 @@ type Canvas = {
   height: number;
   getContext(type: "2d"): CanvasRenderingContext2D;
 };
-const statusText = { synced: "已同步", pending: "待上传", uploading: "正在保存", offline: "离线，已保存在本机", conflict: "另一台设备已修改", competition: "已有云端方案", deleted: "方案已删除", deleting: "正在删除", blocked: "无法同步，请检查登录或更新小程序" };
 Page({
-  ...editorControls, ...navigationControls,
+  ...editorControls, ...navigationControls, ...shellControls,
   joystickTimer: null as ReturnType<typeof setInterval> | null, joystickOrigin: null as {x:number;y:number} | null,
-  data: { ...controlData, ...navigationData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", status: "", syncStatus: "", issues: [] as string[], selected: "", canUndo: false, canRedo: false, readonly: false,
+  data: { ...controlData, ...navigationData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", issues: [] as string[], selected: "", canUndo: false, canRedo: false, readonly: false,
     itemLabel: "", itemLocked: false, angle: "", itemWidth: "", itemDepth: "" },
-  store: null as EditorStore | null, sync: null as PlanSync | null, ctx: null as CanvasRenderingContext2D | null,
+  store: null as EditorStore | null, localPlan: null as LocalPlan | null, ctx: null as CanvasRenderingContext2D | null,
+  canvas3d: null as { toDataURL(type?: string): string } | null,
   three: null as Plan3D | null, viewport: null as Viewport | null, preview: null as Document | null,
   background: undefined as BackgroundLayer|undefined,
   guides: [] as Guide[], panelKey: "",
@@ -42,13 +44,9 @@ Page({
     moved?: boolean;
     handle?: "rotate" | null;
   } | null,
-  networkListener: null as ((event: unknown) => void) | null,
-  alive: false, planId: "", planName: "", timer: 0 as ReturnType<typeof setTimeout> | number,
+  alive: false, planId: "", planName: "",
   async onLoad(options: Record<string, string>) {
     this.alive = true;
-    this.networkListener = event => { if ((event as {isConnected?: boolean}).isConnected)
-      this.runSync(); };
-    wx.onNetworkStatusChange(this.networkListener);
     const selected = getSelectedPlan();
     this.planId = options.planId ?? selected?.plan_id ?? "";
     this.planName = selected?.name ?? "我的方案";
@@ -57,23 +55,18 @@ Page({
       return;
     }
     try {
-      const { sync, issues } = await openPlan(this.planId, this.planName, cache => this.synced(cache));
-      if (!this.alive)
-        return;
-      this.sync = sync;
-      this.store = new EditorStore(sync.cache.document, d => { try {
-        sync.edit(d);
-        this.schedule(3000);
-      }
-      catch (e) {
-        this.reportError(e);
-      } this.redraw(); });
+      const { plan, issues } = await openPlan(this.planId, this.planName);
+      if (!this.alive) return;
+      this.localPlan = plan;
+      this.store = new EditorStore(plan.document, d => {
+        try { plan.save(d); this.setData({ error: "" }); }
+        catch (e) { this.reportError(e); }
+        this.redraw();
+      });
       this.importIssues=issues;
       this.roomRegions = regions(this.store.document);
       this.setData({ issues, loading: false, readonly: readOnly(this.store.document) });
-      this.synced(sync.cache);
       this.createCanvas();
-      await sync.resume();
     }
     catch (e) {
       if (this.alive)
@@ -81,12 +74,9 @@ Page({
     }
   },
   onReady() { this.createCanvas(); },
-  onShow() { this.three?.setVisible(this.data.mode === "3d"); this.redraw(); if (this.sync) {
-    this.schedule(0);
-  } },
-  onHide() { this.stopTransition(); this.three?.setVisible(false); this.stopJoystick(); clearTimeout(this.timer); this.runSync(); },
-  onUnload() { this.stopTransition(); this.stopJoystick(); this.alive = false; if (this.networkListener)
-    wx.offNetworkStatusChange(this.networkListener); clearTimeout(this.timer); this.runSync(); this.sync?.detach(); this.three?.dispose(); },
+  onShow() { this.three?.setVisible(this.data.mode === "3d" && !this.data.drawer); this.redraw(); },
+  onHide() { this.stopTransition(); this.three?.setVisible(false); this.stopJoystick(); this.saveOnExit(); },
+  onUnload() { this.stopTransition(); this.stopJoystick(); this.saveOnExit(); this.alive = false; this.three?.dispose(); },
   createCanvas() {
     if (!this.store || this.ctx)
       return;
@@ -110,21 +100,17 @@ Page({
       this.redraw();
     });
   },
-  synced(cache: CachedPlan) {
-    if (!this.alive)
-      return;
-    if (this.store && JSON.stringify(this.store.document) !== JSON.stringify(cache.document)) {
-      this.store.replace(cache.document);
-      this.roomRegions = regions(cache.document);
-      this.preview = null;
+  focusSpace() {
+    if (!this.store || !this.viewport || this.data.mode !== "2d") { this.redraw(); return; }
+    const id = this.data.selectedSpace, drawer = this.data.drawer;
+    const apply = (height: number) => {
+      if (!this.alive || !this.store || !this.viewport || this.data.mode !== "2d" || this.data.selectedSpace !== id || this.data.drawer !== drawer) return;
+      this.viewport = fitRoomView(this.store.document, this.viewport, id, height, this.roomRegions ?? undefined);
       this.redraw();
-    }
-    this.setData({ status: statusText[cache.status], syncStatus: cache.status, readonly: readOnly(cache.document) });
-    if (["pending", "offline", "deleting"].includes(cache.status))
-      this.schedule(cache.status === "pending" ? 3000 : this.sync?.retryDelay ?? 2000);
+    };
+    if (this.data.drawer === "room") this.createSelectorQuery().select(".space-selector").boundingClientRect().exec((result: ({height:number}|null)[]) => apply(result[0]?.height ?? 0));
+    else apply(0);
   },
-  schedule(delay: number) { clearTimeout(this.timer); if (!this.alive)
-    return; this.timer = setTimeout(() => { this.runSync(); }, delay); },
   redraw() {
     if (!this.store)
       return;
@@ -136,7 +122,7 @@ Page({
       this.setData({ issues: [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100) });
     }
     if (this.ctx && this.viewport)
-      render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, this.problemIds, this.guides, this.three?.walkPose ?? undefined, this.background);
+      render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.three?.walkPose ?? undefined, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
     if (this.data.mode === "3d")
       this.three?.update(d, this.store.selected, this.roomRegions ?? undefined);
     const item = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
@@ -148,6 +134,9 @@ Page({
     }
     this.refreshControls();
     this.setData({ selected: this.store.selected ?? "", canUndo: this.store.canUndo, canRedo: this.store.canRedo });
+    if (this.data.drawer && this.data.mode === "2d" && this.ctx) {
+      try { this.setData({ drawerPreview: this.ctx.canvas.toDataURL("image/png") }); } catch { /* 关闭面板后重绘。 */ }
+    }
   },
   stopTransition() {
     if(this.transitionTimer)clearInterval(this.transitionTimer);this.transitionTimer=null;
@@ -164,12 +153,12 @@ Page({
     const going3d=this.data.mode==="2d";
     if(!going3d&&this.three){const view=this.three.view2d;this.viewport={...this.viewport,...view};}
     this.transitionView={...this.viewport};this.viewTarget=going3d?1:0;this.viewProgress=going3d?0:1;
-    this.setData({mode:"3d",walking:false,transitioning:true,viewOpacity:going3d?0:1});
+    await new Promise<void>(resolve => this.setData({mode:"3d",walking:false,transitioning:true,viewOpacity:going3d?0:1}, resolve));
     try{
       if(!this.three)await new Promise<void>((resolve,reject)=>{
-        this.createSelectorQuery().select("#plan3d").fields({node:true,size:true}).exec((result:{node:unknown;width:number;height:number}[])=>{
+        this.createSelectorQuery().select("#plan3d").fields({node:true,size:true}).exec((result:{node:{toDataURL(type?:string):string};width:number;height:number}[])=>{
           if(!result[0]?.node||!this.alive){reject(new Error("3D 画布尚未就绪"));return;}
-          try{const c=result[0];this.three=new Plan3D(c.node,c.width,c.height,wx.getWindowInfo().pixelRatio);resolve();}catch(e){reject(e);}
+          try{const c=result[0];this.three=new Plan3D(c.node,c.width,c.height,wx.getWindowInfo().pixelRatio);this.canvas3d=c.node;resolve();}catch(e){reject(e);}
         });
       });
       if(!this.alive)return;
@@ -182,13 +171,13 @@ Page({
     }catch(e){this.setData({mode:"2d",transitioning:false,viewOpacity:0});this.reportError(e);}
   },
   touchStart(e: WechatMiniprogram.TouchCanvas) {
-    if (this.data.transitioning || this.three?.busy || !this.store || !this.viewport || !e.touches.length)
+    if (this.data.drawer || this.data.advancing || this.data.transitioning || this.three?.busy || !this.store || !this.viewport || !e.touches.length)
       return;
     const p = e.touches[0], q = world(this.viewport, { x: p.x, y: p.y });
     if (this.data.mode === "2d" && this.data.tool !== "furniture") { this.toolTap(q); this.drag = null; return; }
     const selected = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
     const handle = this.data.mode === "2d" && selected && !this.data.readonly ? hitHandle(selected, q, this.viewport.scale) : null;
-    const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q) : null;
+    const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q, this.data.selectedSpace) : null;
     if (this.data.mode === "2d")
       this.store.selected = id;
     this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
@@ -232,6 +221,7 @@ Page({
       this.redraw();
   },
   touchEnd() {
+    const tapped = !!this.drag && !this.drag.moved;
     if(this.data.mode==="3d"&&this.drag&&!this.drag.moved&&this.store){
       const id=this.three?.pick(this.drag.x,this.drag.y)??null;this.store.selected=id;
       if(!id&&this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
@@ -239,7 +229,9 @@ Page({
     if (this.preview && this.drag?.id && this.store) {
     const f = this.preview.furniture[this.drag.id];
     this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
-  } this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
+  } this.preview = null; this.drag = null; this.guides = []; this.redraw();
+    if (tapped && this.store?.selected) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
+  },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
   editFurniture(action: (store: EditorStore, id: string) => void) {
     if (this.data.transitioning || !this.store || this.data.readonly || this.data.mode !== "2d") return;
@@ -257,33 +249,22 @@ Page({
     this.editFurniture((store, id) => { const f = store.document.furniture[id]; if (f) store.rotate(id, delta ? f.rotation + delta : Number(this.data.angle)); });
   },
   undo() { if(this.data.transitioning)return; this.store?.undo(); this.redraw(); }, redo() { if(this.data.transitioning)return; this.store?.redo(); this.redraw(); },
-  fitView() { if(this.data.transitioning)return; if(this.data.mode==="3d"){this.three?.fit();return;} if (this.store && this.viewport)
-    this.viewport = fit(this.store.document, this.viewport.width, this.viewport.height); this.redraw(); },
   reportError(e: unknown) { if (this.alive)
     this.setData({ error: e instanceof Error ? e.message : "方案保存失败，请重试" }); },
-  runSync() { void this.sync?.flush().catch(e => this.reportError(e)); },
-  save() { this.runSync(); },
-  async resolve(e: WechatMiniprogram.TouchEvent) {
-    if (!this.sync)
-      return;
-    const action = String(e.currentTarget.dataset.action);
-    const confirm = await new Promise<boolean>(resolve => wx.showModal({ title: "确认方案操作", content: action === "cloud" ? "使用云端方案会丢弃本机未上传修改。" : action === "replace" ? "将删除另一台设备的方案，并用本机内容创建新方案。" : "确认使用本机内容继续保存？", success: r => resolve(r.confirm), fail: () => resolve(false) }));
-    if (!confirm)
-      return;
-    try {
-      if (action === "cloud")
-        await this.sync.useCloud();
-      else if (action === "overwrite")
-        await this.sync.overwrite();
-      else if (action === "replace")
-        await this.sync.replaceDifferentSource();
-      else
-        await this.sync.saveAsNew();
-    }
-    catch (e) {
-      this.setData({ error: e instanceof Error ? e.message : "操作失败" });
-    }
+  persistPlan() {
+    if (!this.localPlan || !this.store) throw new Error("请先打开户型");
+    this.localPlan.save(this.store.document);
   },
-  async deletePlan() { const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "删除方案", content: "删除后其他设备的旧请求不能恢复此方案。", success: r => resolve(r.confirm), fail: () => resolve(false) })); if (confirmed)
-    await this.sync?.delete(); },
+  saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
+  save() { try { this.persistPlan(); this.setData({ error: "" }); wx.showToast({ title: "已保存到本机", icon: "success" }); } catch (e) { this.reportError(e); } },
+  async deletePlan() {
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "删除本机方案", content: "将删除当前设备上的布局，再次选择此户型可重新生成。", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    if (!confirmed || !this.localPlan) return;
+    try {
+      this.localPlan.remove(); this.localPlan = null; this.store = null;
+      this.setData({ loading: true });
+      wx.redirectTo({ url: `/pkg-design/plan-confirm/index?planId=${encodeURIComponent(this.planId)}`,
+        fail: () => this.setData({ loading: false, error: "方案已删除，请返回重新选择户型" }) });
+    } catch (e) { this.reportError(e); }
+  },
 });

@@ -4,7 +4,7 @@ module.exports=async(app,report,output)=>{
   try{
     report.instancing=await app.evaluate(()=>{
       const p=getCurrentPages().slice(-1)[0];
-      if(!p.store||p.planId||p.sync||!p.three)throw new Error('实例验收仅允许脚本临时方案');
+      if(!p.store||p.planId||p.localPlan||!p.three)throw new Error('实例验收仅允许脚本临时方案');
       const three=p.three;
       p.instanceProof={document:p.store.document,selected:p.store.selected,visible:three.visible,supported:three.instances.supported};
       if(!three.instances.supported)throw new Error('当前微信 WebGL 不支持实例化扩展');

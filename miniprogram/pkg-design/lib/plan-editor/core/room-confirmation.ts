@@ -2,7 +2,7 @@ import { clone, type Document } from "./model";
 
 // 名称预设同时确定自动布局用途；自定义名称保留原用途。
 export const roomNameOptions = [
-  ["客餐厅", "living_dining"], ["厨房", "kitchen"], ["阳台", "balcony"], ["卧室", "bedroom"],
+  ["客餐厅", "living_dining"], ["厨房", "kitchen"], ["阳台", "balcony"], ["洗衣房", "balcony"], ["卧室", "bedroom"],
   ["卫生间", "bathroom"], ["主卧", "bedroom"], ["次卧", "bedroom"], ["客厅", "living"],
   ["儿童房", "bedroom"], ["书房", "study"], ["长辈房", "bedroom"], ["衣帽间", "unknown"],
   ["入户花园", "hallway"], ["其他", "unknown"],

@@ -2,11 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
 <title>6 座餐桌椅组合 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.8;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
 </style>
-<g id="dining-chairs"><rect class="detail-fill" x="32" y="3" width="80" height="75" rx="15"/><rect class="detail-fill" x="160" y="3" width="80" height="75" rx="15"/><rect class="detail-fill" x="288" y="3" width="80" height="75" rx="15"/><rect class="detail-fill" x="32" y="222" width="80" height="75" rx="15"/><rect class="detail-fill" x="160" y="222" width="80" height="75" rx="15"/><rect class="detail-fill" x="288" y="222" width="80" height="75" rx="15"/></g><rect class="outline" x="48" y="54" width="304" height="192" rx="6"/><rect class="soft" x="64" y="66" width="272" height="168" rx="3"/>
+<g id="dining-chairs"><rect class="detail-fill" x="24" y="6" width="96" height="66" rx="12"/><line class="detail" x1="32" y1="33.72" x2="112" y2="33.72"/><rect class="detail-fill" x="152" y="6" width="96" height="66" rx="12"/><line class="detail" x1="160" y1="33.72" x2="240" y2="33.72"/><rect class="detail-fill" x="280" y="6" width="96" height="66" rx="12"/><line class="detail" x1="288" y1="33.72" x2="368" y2="33.72"/><rect class="detail-fill" x="24" y="228" width="96" height="66" rx="12"/><line class="detail" x1="32" y1="255.72" x2="112" y2="255.72"/><rect class="detail-fill" x="152" y="228" width="96" height="66" rx="12"/><line class="detail" x1="160" y1="255.72" x2="240" y2="255.72"/><rect class="detail-fill" x="280" y="228" width="96" height="66" rx="12"/><line class="detail" x1="288" y1="255.72" x2="368" y2="255.72"/></g><rect class="outline" x="32" y="54" width="336" height="192" rx="9"/>
 </svg>

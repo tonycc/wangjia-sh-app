@@ -1,3 +1,4 @@
+import { isOpenShower } from "./shower";
 import { doorDirections } from "./door-directions";
 import { windowRecessPairs, RECESS_TYPE, ENCLOSED_TYPE, enclosedRecessPairs } from "./window-recess";
 import { diningSeats } from "./dining";
@@ -108,6 +109,7 @@ export function furnitureSurfaces(d: Document, rs = regions(d)): Surface[] {
         make(`chair-${x}-${side}`, x, side * .35, Math.min(.5,450/f.width), .27, 0, .55, 0xcad1c8),
         make(`back-${x}-${side}`, x, side * .47, Math.min(.5,450/f.width), .06, .55, 1, 0xb1bdb5),
       ]))];
+    if(isOpenShower(f))return [make("wet-floor",0,0,1,1,0,2/f.height,0xdceaf4),make("drain",0,0,.08,.08,2/f.height,4/f.height,0x8d969b)];
     const alternate=f.presetId===`${f.categoryId}-2`;
     if (["bed", "kids-bed"].includes(f.categoryId))
       return [make("base", 0, 0, 1, 1, 0, 0.45, 0xcac1b5), make("mattress", 0, 0.03, 0.94, 0.94, 0.45, 0.7, 0xf2eee5), make("head", 0, alternate ? -.45 : -.47, 1, alternate ? .1 : .06, 0, 1, 0xb8ad9f)];

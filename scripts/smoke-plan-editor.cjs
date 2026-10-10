@@ -101,7 +101,7 @@ const watchdog = setTimeout(() => {
     initialData = await app.evaluate(() => getCurrentPages().slice(-1)[0].data);
     const attached = await app.evaluate((snapshot, token) => {
       const p = getCurrentPages().slice(-1)[0];
-      if (p.planId || p.store || p.sync) return false;
+      if (p.planId || p.store || p.localPlan) return false;
       const { emptyDocument } = require('pkg-design/lib/plan-editor/core/model.js');
       const { defaultLayout } = require('pkg-design/lib/plan-editor/core/layout.js');
       const { EditorStore } = require('pkg-design/lib/plan-editor/core/store.js');
@@ -116,17 +116,29 @@ const watchdog = setTimeout(() => {
       d.openings.d = { wallId: 'w0', offset: 1000, width: 900, sill: 0, head: 2100, kind: 'swing_door', hinge: 'start', swingSide: 'left' };
       d.openings.w = { wallId: 'w2', offset: 3000, width: 1600, sill: 900, head: 2200, kind: 'window' };
       if (snapshot) {
-        const { importStructure } = require('pkg-design/lib/plan-editor/core/import.js');
-        d = importStructure(snapshot, 'redacted-sample-runtime-only', '脱敏户型样本').document;
+        if(snapshot.schemaVersion===1&&snapshot.nodes&&snapshot.walls&&snapshot.rooms){
+          d=JSON.parse(JSON.stringify(snapshot));
+          d.source.kujialePlanId='redacted-sample-runtime-only';
+        }else{
+          const { importStructure } = require('pkg-design/lib/plan-editor/core/import.js');
+          d = importStructure(snapshot.structure_snapshot??snapshot, 'redacted-sample-runtime-only', '脱敏户型样本').document;
+        }
+        // 始终从结构生成，不能把夹具或本机旧家具当成优化后的结果。
+        d.furniture={};
       }
-      p.store = new EditorStore(defaultLayout(d).document, () => p.redraw());
+      const generated=defaultLayout(d);
+      const { layoutDiagnostics }=require('pkg-design/lib/plan-editor/core/layout-diagnostics.js');
+      const diagnostic=layoutDiagnostics(generated.document);
+      if(generated.results.some(r=>r.grade!==diagnostic.results.find(v=>v.roomId===r.roomId)?.grade))throw new Error('新生成与重载诊断分级不一致');
+      p.store = new EditorStore(generated.document, () => p.redraw());
       p.__planEditorSmokeToken = token;
       p.roomRegions = regions(p.store.document);
       p.setData({ loading: false, error: '', status: '样本冒烟，不保存', readonly: false }, () => p.createCanvas());
-      return true;
+      return {fresh:true,rooms:generated.results,house:generated.house,diagnostics:diagnostic.results};
     }, sample, smokeToken);
     if (!attached) throw new Error('当前编辑器已有方案，拒绝覆盖；请先退出到首页。');
     syntheticAttached = true;
+    report.freshGeneration=attached;
     report.sample = sample ? 'provided_redacted_runtime_only' : 'synthetic_runtime_only';
     for (let i = 0; i < 20; i++) {
       if (await app.evaluate(() => { const p = getCurrentPages().slice(-1)[0]; return !!p.ctx && !!p.viewport; })) break;
@@ -170,7 +182,7 @@ const watchdog = setTimeout(() => {
       p.redo();
       const redone = p.store.document.furniture[id].x === item.x + 100;
       p.undo();
-      return moved && undone && redone && !p.sync;
+      return moved && undone && redone && !p.localPlan;
     });
     if (!edited) throw new Error('样本编辑、3D 重投影或撤销重做检查失败');
     report.stages.push(sample ? 'sample_move_3d_undo_redo_passed' : 'synthetic_move_3d_undo_redo_passed');
@@ -184,7 +196,7 @@ const watchdog = setTimeout(() => {
   if (temporarySample) {
     const diagnostic = await app.evaluate(() => {
       const p = getCurrentPages().slice(-1)[0], id = Object.keys(p.store.document.furniture)[0];
-      if (!id || p.sync) return false;
+      if (!id || p.localPlan) return false;
       const item = p.store.document.furniture[id], before = JSON.stringify(p.store.document), issues = JSON.stringify(p.data.issues);
       p.store.move(id, item.x + 100000, item.y + 100000);
       const changed = JSON.stringify(p.data.issues) !== issues && p.problemIds.has(id);
@@ -235,7 +247,7 @@ const watchdog = setTimeout(() => {
       const page = await app.currentPage();
       report.cleanup.page = page?.path ?? null;
       report.cleanup.verified = !!page && (page.path !== 'pkg-design/plan-editor/index' || await app.evaluate(() => {
-        const p = getCurrentPages().slice(-1)[0]; return !p.planId && !p.sync && !p.store && !p.__planEditorSmokeToken;
+        const p = getCurrentPages().slice(-1)[0]; return !p.planId && !p.localPlan && !p.store && !p.__planEditorSmokeToken;
       }));
       if (!report.cleanup.verified) throw new Error('未能确认临时文档已清理');
     } catch (error) {

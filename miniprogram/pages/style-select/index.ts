@@ -56,6 +56,7 @@ function findStyleById(styles: StyleView[], styleId: string): StyleView | null {
 
 Page({
   data: {
+    fromEditor: false,
     errorMessage: "",
     loading: false,
     navigating: false,
@@ -70,8 +71,9 @@ Page({
   navigationPending: false,
   pageAlive: false,
 
-  async onLoad() {
+  async onLoad(options: Record<string, string | undefined> = {}) {
     this.pageAlive = true;
+    this.setData({ fromEditor: options.fromEditor === "1" });
     await this.loadStyleData();
   },
 
@@ -164,6 +166,10 @@ Page({
     }
 
     saveSelectedStyleTemplate(selectedStyle);
+    if (this.data.fromEditor) {
+      wx.showToast({ title: "风格已保存", icon: "success" });
+      return;
+    }
     this.navigationPending = true;
     this.setData({ errorMessage: "", navigating: true });
     wx.navigateTo({

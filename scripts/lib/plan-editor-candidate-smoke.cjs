@@ -2,7 +2,7 @@
 module.exports=async(app,report)=>{
   const result=await app.evaluate(()=>{
     const p=getCurrentPages().slice(-1)[0];
-    if(p.planId||p.sync||!p.store)throw new Error('候选回归只允许临时合成方案');
+    if(p.planId||p.localPlan||!p.store)throw new Error('候选回归只允许临时合成方案');
     const {regions}=require('pkg-design/lib/plan-editor/core/projection.js');
     const {defaultLayout}=require('pkg-design/lib/plan-editor/core/layout.js');
     const {diningCandidates,oppositeTV,wallCandidates,furniture}=require('pkg-design/lib/plan-editor/core/layout-candidates.js');

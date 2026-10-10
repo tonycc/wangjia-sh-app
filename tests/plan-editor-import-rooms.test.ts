@@ -116,7 +116,7 @@ it("柱边真正跨越空地的开放分区仍保留，不能把梁当作地面�
   expect(Object.values(result.document.structuralElements).map(e=>e.kind)).toEqual(["pillar","beam"]);
 });
 
-it.each([["起居室","living"],["living_room","living"],["master_bedroom","bedroom"],["走廊","hallway"],["门厅","hallway"],["hallway","hallway"],["自定义","unknown"]])("明确源用途 %s 映射到 %s，不按名称猜测用途",(type,expected)=>{
+it.each([["起居室","living"],["living_room","living"],["master_bedroom","bedroom"],["走廊","hallway"],["门厅","hallway"],["hallway","hallway"],["洗衣房","balcony"],["laundry","balcony"],["自定义","unknown"]])("明确源用途 %s 映射到 %s，不按名称猜测用途",(type,expected)=>{
   const input=snapshot();input.rooms[0].roomType=type;
   const d=importStructure(input,"p","用途回归").document;
   expect(Object.values(d.rooms)[0].type).toBe(expected);
@@ -190,4 +190,15 @@ it("已独立分区的贴墙转角不补冗余连接，不重复规范化正常�
   expect(Object.values(result.document.rooms).map(r => r.type).sort()).toEqual(["balcony", "bedroom"]);
   expect(result.issues.filter(i => i.code.startsWith("room_"))).toEqual([]);
   expect(Object.values(result.document.walls).filter(w => w.structure === "virtual")).toEqual([]);
+});
+
+it("名称洗衣房且用途未知时映射为阳台，其它自定义名仍不猜测", () => {
+  const laundry = snapshot();
+  laundry.rooms[0].roomType = "自定义";
+  laundry.rooms[0].roomName = "洗衣房";
+  expect(Object.values(importStructure(laundry, "p", "洗衣房名称").document.rooms)[0].type).toBe("balcony");
+  const other = snapshot();
+  other.rooms[0].roomType = "自定义";
+  other.rooms[0].roomName = "杂物间";
+  expect(Object.values(importStructure(other, "p", "自定义名").document.rooms)[0].type).toBe("unknown");
 });

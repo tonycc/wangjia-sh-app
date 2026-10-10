@@ -1,11 +1,11 @@
 const tapEditorControl = require('./plan-editor-control-smoke.cjs');
-// 补齐普通平层的房间名称、换地面与撤销闭环；仅供未同步临时样本。
+// 补齐普通平层的房间名称、换地面与撤销闭环；仅供未保存临时样本。
 module.exports=async(app,page,report,captureCanvas)=>{
   const check=(value,message)=>{if(!value)throw new Error(message);};
   const until=async predicate=>{for(let i=0;i<80;i++){if(await predicate())return;await page.waitFor(100);}throw new Error('房间控件事件未完成');};
   const before=await app.evaluate(()=>{
     const p=getCurrentPages().slice(-1)[0];
-    if(!p.store||p.planId||p.sync||!p.__planEditorSmokeToken)throw new Error('房间验收仅允许脚本临时方案');
+    if(!p.store||p.planId||p.localPlan||!p.__planEditorSmokeToken)throw new Error('房间验收仅允许脚本临时方案');
     return JSON.stringify(p.store.document);
   });
   await (await page.$('[data-tool="room"]')).tap();

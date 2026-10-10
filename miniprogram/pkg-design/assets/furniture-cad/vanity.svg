@@ -2,11 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250" preserveAspectRatio="none">
 <title>浴室柜 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:6.25;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:4.25;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:4;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:3.4;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:3.4;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:3.4;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:3.4;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:3.4;stroke-linecap:square;stroke-linejoin:miter}
 </style>
-<rect class="outline" x="4" y="2.5" width="392" height="245" rx="5"/><rect class="soft" x="32" y="20" width="336" height="175" rx="7.5"/><ellipse class="outline" cx="200" cy="107.5" rx="116" ry="62.5"/><line class="detail" x1="4" y1="207.5" x2="396" y2="207.5"/><line class="detail" x1="200" y1="207.5" x2="200" y2="247.5"/><line class="detail" x1="136" y1="227.5" x2="172" y2="227.5"/><line class="detail" x1="228" y1="227.5" x2="264" y2="227.5"/>
+<rect class="outline" x="8" y="5" width="384" height="240" rx="2.5"/><rect class="wet" x="64" y="30" width="272" height="130" rx="2.5"/><circle class="detail" cx="200" cy="100" r="7.5"/><line class="detail" x1="8" y1="180" x2="392" y2="180"/><line class="detail" x1="200" y1="180" x2="200" y2="245"/>
 </svg>

@@ -1,3 +1,4 @@
+import { roomView, inRoomView, clipRoomView } from "./room-view";
 import { structureDisplay, isDisplayAttachment } from "./structure-display";
 import { doorDirections } from "../core/door-directions";
 import { furnitureSymbol } from "../core/dining";
@@ -22,7 +23,7 @@ export function fit(d: Document, width: number, height: number): Viewport {
 // 文档坐标 Y 向上；屏幕坐标 Y 向下。只在投影边界转换，不改写方案。
 export function screen(v: Viewport, p: Point): Point { return { x: (p.x - v.x) * v.scale + v.width / 2, y: (v.y - p.y) * v.scale + v.height / 2 }; }
 export function world(v: Viewport, p: Point): Point { return { x: (p.x - v.width / 2) / v.scale + v.x, y: (v.height / 2 - p.y) / v.scale + v.y }; }
-export function hit(d: Document, p: Point): string | null { return Object.entries(d.furniture).reverse().find(([, f]) => contains(box(f.x, f.y, f.width, f.depth, f.rotation), p))?.[0] ?? null; }
+export function hit(d: Document, p: Point, roomId?: string): string | null { const view = roomView(d, roomId); return inRoomView(view, p) ? Object.entries(d.furniture).reverse().find(([, f]) => inRoomView(view, f) && contains(box(f.x, f.y, f.width, f.depth, f.rotation), p))?.[0] ?? null : null; }
 function fill(ctx: CanvasRenderingContext2D, p: MultiPolygon, color: string) { ctx.fillStyle = color; ctx.beginPath(); for (const poly of p)
   for (const ring of poly) {
     ring.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
@@ -34,12 +35,12 @@ function transform(ctx:CanvasRenderingContext2D,v:Viewport){ctx.translate(v.widt
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
   ctx.save(); ctx.translate(x, y); ctx.scale(1, -1); ctx.fillText(text, 0, 0); ctx.restore();
 }
-export interface Presentation { confirmation?: boolean; selectedRoom?: string }
+export interface Presentation { confirmation?: boolean; schematic?: boolean; selectedRoom?: string; onlyRoom?: string }
 function structure(ctx:CanvasRenderingContext2D,d:Document,v:Viewport,rs:Region[], presentation: Presentation = {}){
   ctx.clearRect(0, 0, v.width, v.height);
-  ctx.fillStyle = presentation.confirmation ? "#f5f5f4" : "#f7f3ec";
+  ctx.fillStyle = (presentation.confirmation || presentation.schematic) ? "#f5f5f4" : "#f7f3ec";
   ctx.fillRect(0, 0, v.width, v.height);
-  if (presentation.confirmation) {
+  if (presentation.confirmation || presentation.schematic) {
     ctx.strokeStyle = "#e6e7e5"; ctx.lineWidth = 0.5; ctx.beginPath();
     for (let x = 0; x < v.width; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, v.height); }
     for (let y = 0; y < v.height; y += 24) { ctx.moveTo(0, y); ctx.lineTo(v.width, y); }
@@ -49,13 +50,16 @@ function structure(ctx:CanvasRenderingContext2D,d:Document,v:Viewport,rs:Region[
   ctx.translate(v.width / 2, v.height / 2);
   ctx.scale(v.scale, -v.scale);
   ctx.translate(-v.x, -v.y);
+  const view = roomView(d, presentation.onlyRoom, rs);
+  clipRoomView(ctx, view);
   const display = structureDisplay(d, rs);
   for (const r of display.regions) {
+    if (view && !view.ids.has(r.id)) continue;
     const material=floorMaterials.find(m=>m.id===r.room.floorMaterialId);
     const confirmationColor = r.id === presentation.selectedRoom ? "#ffe9d8"
       : ["bathroom", "balcony"].includes(r.room.type) ? "#f1f7f8" : "#fffaf5";
-    fill(ctx,r.polygon,presentation.confirmation ? confirmationColor : material?.color??"#e9e0d4");
-    if(material && !presentation.confirmation){
+    fill(ctx,r.polygon,(presentation.confirmation || presentation.schematic) ? confirmationColor : material?.color??"#e9e0d4");
+    if(material && !presentation.confirmation && !presentation.schematic){
       ctx.save();ctx.clip("evenodd");const b=bounds(r.polygon);ctx.strokeStyle="rgba(90,75,60,.10)";ctx.lineWidth=1/v.scale;
       ctx.beginPath();
       const cols=Math.ceil((b.maxX-b.minX)/material.length),rows=Math.ceil((b.maxY-b.minY)/material.width);
@@ -145,14 +149,16 @@ function structure(ctx:CanvasRenderingContext2D,d:Document,v:Viewport,rs:Region[
 }
 export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, selected: string | null, rs: Region[] = regions(d), problems: Set<string> = new Set(), guides: Guide[] = [], walk?: {x:number;y:number;yaw:number}, layer?:BackgroundLayer, presentation: Presentation = {}) {
   if(layer){
-    const previous=layer.document,key=JSON.stringify(v);
+    const previous=layer.document,key=JSON.stringify([v, presentation]);
     if(layer.key!==key||!previous||previous.nodes!==d.nodes||previous.walls!==d.walls||previous.openings!==d.openings||previous.rooms!==d.rooms||previous.structuralElements!==d.structuralElements){
-      structure(layer.ctx,d,v,rs);layer.key=key;layer.document=d;
+      structure(layer.ctx,d,v,rs,presentation);layer.key=key;layer.document=d;
     }
     ctx.clearRect(0,0,v.width,v.height);ctx.drawImage(layer.canvas,0,0,v.width,v.height);
   }else structure(ctx,d,v,rs,presentation);
-  ctx.save();transform(ctx,v);
+  const view = roomView(d, presentation.onlyRoom, rs);
+  ctx.save();transform(ctx,v);clipRoomView(ctx, view);
   for (const [id, f] of Object.entries(d.furniture)) {
+    if (!inRoomView(view, f)) continue;
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rotation * Math.PI / 180);
@@ -164,7 +170,7 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
     }
     ctx.restore();
   }
-  if (selected && d.furniture[selected] && !d.furniture[selected].locked) {
+  if (selected && d.furniture[selected] && inRoomView(view, d.furniture[selected]) && !d.furniture[selected].locked) {
     const f = d.furniture[selected], h = handles(f, v.scale);
     ctx.fillStyle = "#396c52"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2 / v.scale;
     for (const p of Object.values(h)) {
@@ -185,15 +191,15 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
   ctx.font = `${12 / v.scale}px sans-serif`;
   ctx.textAlign = "center";
   for (const r of rs) {
-    if (isDisplayAttachment(r)) continue;
-    if (presentation.confirmation) {
+    if (isDisplayAttachment(r) || (view && !view.ids.has(r.id))) continue;
+    if (presentation.confirmation || presentation.schematic) {
       const b = bounds(r.polygon), width = (b.maxX - b.minX) * v.scale, height = (b.maxY - b.minY) * v.scale;
       // 两行标注作为一个整体居中；空间不足时缩小，仍放不下则等用户放大。
       if (width < 30 || height < 24) continue;
       const family = '"PingFang SC", "Microsoft YaHei", sans-serif';
       const areaText = `${(area(r.polygon) / 1e6).toFixed(2)}m²`;
       ctx.save(); ctx.textBaseline = "middle";
-      for (let font = 10; font >= 8; font--) {
+      for (let font = presentation.schematic ? 8 : 10; font >= (presentation.schematic ? 7 : 8); font--) {
         const areaFont = font - 1, line = font + 3;
         ctx.font = `500 ${font}px ${family}`;
         const nameWidth = ctx.measureText(r.room.name)?.width ?? r.room.name.length * font;

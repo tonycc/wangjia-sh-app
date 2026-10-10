@@ -31,7 +31,10 @@ export function kitchenOptions(d: Document, r: Region, accept: (f: Furniture, ot
   // 每档、每面墙先保留一个有效组合，避免同一墙的镜像耗尽终态配额。
   const selected: KitchenOption[] = [], keys = new Set<string>();
   for (const { option, key } of keyed) if (!keys.has(key)) { keys.add(key); selected.push(option); }
-  return selected.length ? [...selected, ...options.filter(o => !selected.includes(o))].slice(0, 8) : bentKitchenOptions(d,r,accept);
+  // 各种形态一起参选；一字形存在不代表转角方案没有价值。
+  const straight = [...selected, ...options.filter(o => !selected.includes(o))].slice(0, 8);
+  const bent = bentKitchenOptions(d, r, accept);
+  return [...straight.slice(0, 4), ...bent.slice(0, 4), ...straight.slice(4), ...bent.slice(4)];
 }
 
 // 相邻模块需有至少 100 mm 的接触边；仅角点相碰不算连续台面。
@@ -61,14 +64,6 @@ export function kitchenIssues(items: Furniture[]): string[] {
 // 转角柜独占角落；相邻水槽柜/灶台柜互不重叠，沿两面或三面实体墙布置。
 export function bentKitchenOptions(d:Document,r:Region,accept:(f:Furniture,others:Furniture[])=>boolean):KitchenOption[]{
   const result:KitchenOption[]=[];
-  const nearWall=(f:Furniture)=>Object.entries(d.walls).some(([id,w])=>{
-    if(w.structure==="virtual")return false;const p=local(f,0,-f.depth/2),a=d.nodes[w.a],b=d.nodes[w.b],t=projection(p,a,b);
-    if (!(t>=0&&t<=1&&Math.abs(distance(p,lerp(a,b,t))-w.thickness/2)<=15)) return false;
-    // 转角附属柜与锚点执行相同的门窗规则，不能沿整面低窗或落地窗补灶台。
-    const offset=t*distance(a,b);
-    return !Object.values(d.openings).some(o=>o.wallId===id && (o.kind!=="window" || f.height+(r.room.floorElevation??0)>w.bottom+o.sill)
-      && Math.abs(o.offset-offset)<(o.width+f.width)/2+10);
-  });
   for(const anchor of wallRunCandidates(d,r,[[900,900,850]]))for(const turn of [0,90,180,270]){
     const corner={...anchor.item,rotation:(anchor.item.rotation+turn)%360};
     const module=(category:string,size:number[],x:number,y:number,angle:number)=>{const p=local(corner,x,y);return furniture(category,size,p.x,p.y,corner.rotation+angle);};
@@ -78,11 +73,22 @@ export function bentKitchenOptions(d:Document,r:Region,accept:(f:Furniture,other
       [corner,module("sink",[800,600,850],850,-150,0),module("kitchen-cabinet",[900,900,850],1700,0,90),module("stove",[800,600,850],1850,850,90),module("kitchen-cabinet",[600,600,850],-150,750,270)],
     ];
     for(const items of variants){
-      if(!items.every(nearWall))continue;
+      if(!items.every(f => supportedCounter(d, r, f)))continue;
       const placed:Furniture[]=[];for(const f of items){if(!accept(f,placed))break;placed.push(f);}
       if(placed.length===items.length&&!kitchenIssues(items).length)result.push({items,reduced:0,score:anchor.score});
       if(result.length>=8)return result;
     }
   }
   return result;
+}
+
+// 扩展柜也必须有实体墙支撑，并避开低窗和门洞。
+export function supportedCounter(d:Document,r:Region,f:Furniture):boolean { return Object.entries(d.walls).some(([id,w])=>{
+    if(w.structure==="virtual")return false;const p=local(f,0,-f.depth/2),a=d.nodes[w.a],b=d.nodes[w.b],t=projection(p,a,b);
+    if (!(t>=0&&t<=1&&Math.abs(distance(p,lerp(a,b,t))-w.thickness/2)<=15)) return false;
+    // 转角附属柜与锚点执行相同的门窗规则，不能沿整面低窗或落地窗补灶台。
+    const offset=t*distance(a,b);
+    return !Object.values(d.openings).some(o=>o.wallId===id && (o.kind!=="window" || f.height+(r.room.floorElevation??0)>w.bottom+o.sill)
+      && Math.abs(o.offset-offset)<(o.width+f.width)/2+10);
+  })
 }

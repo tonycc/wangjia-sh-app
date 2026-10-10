@@ -1,13 +1,15 @@
+import { OPEN_SHOWER_PRESET } from "./shower";
 import type { Document, Furniture } from "./model";
 import type { Region } from "./projection";
 import data from "./catalog";
 import { kitchenWallDocument } from "./kitchen-wall-runs";
 import { diningSeats } from "./dining";
-import { add, sub, mul, unit, normal, distance, contains, dot, lerp, box, intersection, area, difference, type MultiPolygon } from "./geometry";
+import { add, sub, mul, unit, normal, distance, contains, dot, lerp, box, bounds, intersection, area, difference, type MultiPolygon } from "./geometry";
 import { entrances, local, mainRegions, doorZones, type MainRegion } from "./layout-space";
 export const catalog = data as { version: string; categories: Record<string, { label: string; sizes: number[][]; symbol: string }>; templates: Record<string, string[]> };
 export function reducedFurniture(f:Furniture):boolean {
-  if(f.origin!=="auto"||f.categoryId==="kitchen-cabinet"&&f.width===900&&f.depth===900)return false;
+  // 橱柜宽度是拼接模数，600 mm 模块与转角柜不是整组规格减配。
+  if(f.origin!=="auto"||f.categoryId==="kitchen-cabinet")return false;
   if(f.categoryId==="dining-set")return diningSeats(f)<4;
   return (catalog.categories[f.categoryId]?.sizes.findIndex(s=>s[0]===f.width&&s[1]===f.depth)??-1)>0;
 }
@@ -38,13 +40,14 @@ function roomWallSpans(d: Document, r: Region): WallSpan[] {
   }
   spanCache.set(r, { document: d, spans }); return spans;
 }
-export function wallCandidates(d: Document, r: Region, category: string, limit = 40, valid?: (f: Furniture) => boolean, reserved: MultiPolygon[] = doorZones(d)): Candidate[] {
+export function wallCandidates(d: Document, r: Region, category: string, limit = 40, valid?: (f: Furniture) => boolean, reserved: MultiPolygon[] = doorZones(d), maxTier = Infinity): Candidate[] {
   // 长墙可以跨越多个房间；始终按本房间实际内墙面取点，不能因一个位置可用就跳过其余墙段。
-  const precise=collectCandidates(d,r,category,limit,catalog.categories[category].sizes,roomWallSpans(d,r));
+  const sizes=catalog.categories[category].sizes.slice(0,maxTier+1);
+  const precise=collectCandidates(d,r,category,limit,sizes,roomWallSpans(d,r));
   if(precise.some(c=>valid ? valid(c.item) : area(difference(box(c.item.x,c.item.y,c.item.width,c.item.depth,c.item.rotation),r.polygon))<=1))return precise;
   // 没有可用实墙时按主区域试独立摆放；中心点之外保留边缘位置，给使用面留空间。
   const free: Candidate[] = [], parts = mainRegions(d, r, reserved);
-  for (const [tier, size] of catalog.categories[category].sizes.entries()) for (const part of parts) for (const turn of [0, 90, 180, 270]) {
+  for (const [tier, size] of sizes.entries()) for (const part of parts) for (const turn of [0, 90, 180, 270]) {
     const width = turn % 180 ? part.depth : part.width, depth = turn % 180 ? part.width : part.depth;
     if (size[0] > width || size[1] > depth) continue;
     const pose = furniture(category, size, part.center.x, part.center.y, part.rotation + turn);
@@ -58,6 +61,22 @@ export function wallCandidates(d: Document, r: Region, category: string, limit =
   }
   // 使用空间、门区和结构检查仍共享房间配额；非法点不能占满候选名额。
   return free.filter(c => valid ? valid(c.item) : true).slice(0, limit);
+}
+// 紧凑卧室可让双人床的长边贴墙；床头墙不足整床宽时不能直接退成单人床。
+// 复用真实内墙段和门窗避让，以床长作为沿墙跨度，再转换回床自身坐标。
+export function sideBedCandidates(d: Document, r: Region, valid: (f: Furniture) => boolean): Candidate[] {
+  const sizes = catalog.categories.bed.sizes.filter(s => s[0] >= 1500);
+  const spans = collectCandidates(d, r, "bed", 32, sizes.map(s => [s[1], s[0], s[2]]), roomWallSpans(d, r));
+  const result: Candidate[] = [];
+  for (const c of spans) for (const turn of [-90, 90]) {
+    const item = furniture("bed", sizes[c.tier], c.item.x, c.item.y, c.item.rotation + turn);
+    if (!valid(item)) continue;
+    // 同一侧墙位置优先床头接近房间边界的朝向，避免床头无谓地朝向房间中央。
+    const head = local(item, 0, -item.depth / 2 - 25);
+    const support = area(difference(box(head.x, head.y, item.width, 50, item.rotation), r.polygon)) / (item.width * 50);
+    result.push({ ...c, item, score: c.score + support, wallId: `${c.wallId}:side` });
+  }
+  return result.sort((a,b) => a.tier-b.tier || b.score-a.score).slice(0,32);
 }
 // 由电视柜的可用墙段反推沙发的对向位置，补足两面墙开口错位时的对齐候选。
 export function sofaCandidates(d:Document,r:Region,valid:(f:Furniture,others:Furniture[])=>boolean, reserved: MultiPolygon[] = doorZones(d)):Candidate[]{
@@ -137,11 +156,18 @@ function collectCandidates(d: Document, r: Region, category: string, limit: numb
     .sort((a, b) => b.score - a.score).slice(0, Math.floor(limit / sizes.length)))
     .sort((a, b) => a.tier - b.tier || b.score - a.score);
 }
-export function diningCandidates(d: Document, rs: Region[], r: Region, main: MainRegion[], valid:(item:Furniture)=>boolean = ()=>true): Candidate[] {
+// 开放湿区没有高围挡，可以邻窗；占地、梁下净高与其它实体仍由统一放置检查验证。
+export function openShowerCandidates(d:Document,r:Region,valid:(f:Furniture)=>boolean):Furniture[]{
+  return collectCandidates(d,r,"shower",24,catalog.categories.shower.sizes.map(s=>[s[0],s[1],0]),roomWallSpans(d,r))
+    .map(c=>({...c.item,height:2100,presetId:OPEN_SHOWER_PRESET})).filter(valid);
+}
+export function diningCandidates(d: Document, rs: Region[], r: Region, main: MainRegion[], valid:(item:Furniture)=>boolean = ()=>true, limit = 6): Candidate[] {
   const kitchen = rs.find(v => v.room.type === "kitchen"), candidates: (Candidate & { clearance:number })[] = [];
+  const size = catalog.categories["dining-set"].sizes[0];
+  const kitchenScore = (p: { x: number; y: number }) => kitchen ? -distance(p, kitchen.room.anchor) / 1000 : 0;
   // 默认布局要求四座核心容量；双座、六座保留为目录及已有实例的表达规格。
   for (const m of main) {
-    const pose = furniture("dining-set", catalog.categories["dining-set"].sizes[0], m.center.x, m.center.y, m.rotation);
+    const pose = furniture("dining-set", size, m.center.x, m.center.y, m.rotation);
     // 家具本体须落在主区域，使用空间可与门前或通行区共享，最后统一检查真实房间。
     for (const turn of [0, 90]) for (const clearance of [600, 0]) {
       const along = turn ? m.depth : m.width, across = turn ? m.width : m.depth;
@@ -151,22 +177,42 @@ export function diningCandidates(d: Document, rs: Region[], r: Region, main: Mai
       const frontOffsets = [-1, 1, 0].map(side => side * Math.max(0, (across - pose.depth - clearance * 2) / 2));
       for (const offset of offsets) for (const front of frontOffsets) {
         const f = { ...pose, rotation: pose.rotation + turn }, p = local(f, offset, front);
-        candidates.push({ clearance, item: { ...f, ...p }, score: kitchen ? -distance(p, kitchen.room.anchor) / 1000 : -Math.abs(offset) / 10000, tier: 0 });
+        candidates.push({ clearance, item: { ...f, ...p }, score: kitchenScore(p) - Math.abs(offset) / 10000, tier: 0 });
       }
     }
   }
-  // 合并邻近候选前先做硬检查，非法点不能排除附近的合法位置。
-  const validCandidates=candidates.sort((a,b)=>b.score-a.score).filter(c=>valid(c.item))
-    .filter((c,i,all)=>!all.slice(0,i).some(p=>distance(p.item,c.item)<300&&p.item.rotation===c.item.rotation&&p.tier===c.tier));
-  const preferred=validCandidates.filter(c=>c.clearance===600);
-  const available=preferred.length?preferred:validCandidates;
-  const selected:Candidate[]=[];
-  if(available.length)selected.push(available[0]);
-  while(selected.length<4){
-    const remaining=available.filter(c=>!selected.includes(c));if(!remaining.length)break;
-    remaining.sort((a,b)=>Math.min(...selected.map(p=>distance(b.item,p.item)))-Math.min(...selected.map(p=>distance(a.item,p.item))));
-    selected.push(remaining[0]);
+  // 主矩形中心采样常与会客组抢同一块空地；再扫房间自由区，优先靠厨房且拉开间距。
+  const box = bounds(r.polygon), baseRot = main[0]?.rotation ?? 0, step = 400;
+  const probed: { clearance: number; item: Furniture; score: number; tier: number }[] = [];
+  for (const turn of [0, 90]) for (let x = box.minX + size[0] / 2; x <= box.maxX - size[0] / 2 + 1; x += step) {
+    for (let y = box.minY + size[1] / 2; y <= box.maxY - size[1] / 2 + 1; y += step) {
+      const item = furniture("dining-set", size, x, y, baseRot + turn);
+      probed.push({ clearance: 0, item, score: kitchenScore(item), tier: 0 });
+    }
   }
+  probed.sort((a, b) => b.score - a.score);
+  // 先按靠厨房排序再硬检，避免远端非法点耗尽配额。
+  const freeCandidates: typeof candidates = [], firstFree: typeof candidates = [];
+  for (const [index, c] of probed.entries()) {
+    if (valid(c.item)) { freeCandidates.push(c); if (index < 48) firstFree.push(c); }
+    if (freeCandidates.length === 48) break;
+  }
+  // 扩池保留原有主区域候选，不能用新网格点挤掉已验证过的摆放方向。
+  const checked = candidates.filter(c => valid(c.item));
+  const unique = (list: typeof candidates) => list.sort((a,b)=>b.clearance-a.clearance||b.score-a.score)
+    .filter((c,i,all)=>!all.slice(0,i).some(p=>distance(p.item,c.item)<300&&p.item.rotation===c.item.rotation&&p.tier===c.tier));
+  const validCandidates = unique([...checked, ...freeCandidates]);
+  const selected: Candidate[] = [];
+  const fill = (pool: Candidate[], count: number) => {
+    if (!selected.length && pool.length) selected.push(pool[0]);
+    while (selected.length < count) {
+      const remaining = pool.filter(c => !selected.includes(c)); if (!remaining.length) break;
+      remaining.sort((a,b)=>Math.min(...selected.map(p=>distance(b.item,p.item)))-Math.min(...selected.map(p=>distance(a.item,p.item)))||b.score-a.score);
+      selected.push(remaining[0]);
+    }
+  };
+  if (limit > 6) fill(unique([...checked, ...firstFree]), 6);
+  fill(validCandidates, limit);
   return selected;
 }
 // 电视柜仍在沙发对面的实墙；门窗错位时，允许中心在沙发中央半宽内对向偏移。

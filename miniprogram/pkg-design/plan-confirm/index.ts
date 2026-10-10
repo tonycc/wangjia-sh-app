@@ -1,7 +1,7 @@
 import { doorDirectionNotes } from "../lib/plan-editor/core/door-directions";
 import { canvasPoint, type CanvasTouch } from "../lib/plan-editor/platform/canvas-touch";
 import { getSelectedPlan, getSession } from "../../services/api";
-import { loadPlanConfirmation, openPlan } from "../lib/plan-editor/platform/cloud";
+import { loadPlanConfirmation, openPlan } from "../lib/plan-editor/platform/local";
 import { roomNameOptions, type RoomConfirmation } from "../lib/plan-editor/core/room-confirmation";
 import { EditorStore } from "../lib/plan-editor/core/store";
 import { contains, distance } from "../lib/plan-editor/core/geometry";
@@ -199,18 +199,8 @@ Page({
     if (!this.store || !this.confirmation || this.data.loading || this.data.busy || this.data.loadError) return;
     this.setData({ busy: true, error: "" });
     try {
-      const { sync } = await openPlan(this.planId, this.planName, () => {},
-        { ...this.confirmation, edited: this.store.document });
-      try {
-        await sync.flush();
-        const cache = sync.cache;
-        if (getSession()?.user_id !== this.confirmation.owner) throw new Error("账号已切换，请重新登录后确认");
-        if (["conflict", "competition", "deleted", "deleting"].includes(cache.status) || cache.deleting)
-          throw new Error("云端方案已变化，请返回后重新确认");
-        // flush 会捕获上传错误；返回并不代表本地修改已被云端确认。
-        if (cache.status !== "synced" || cache.revision <= 0 || cache.localSeq !== cache.syncedSeq || cache.inFlight || cache.remoteAhead)
-          throw new Error("方案尚未保存到云端，请检查网络或登录状态后重试");
-      } finally { sync.detach(); }
+      await openPlan(this.planId, this.planName, { ...this.confirmation, edited: this.store.document });
+      if (getSession()?.user_id !== this.confirmation.owner) throw new Error("账号已切换，请重新登录后确认");
       if (!this.alive) return;
       wx.redirectTo({ url: `/pkg-design/plan-editor/index?planId=${encodeURIComponent(this.planId)}`,
         fail: () => { if (this.alive) this.setData({ busy: false, error: "页面打开失败，请重试" }); } });

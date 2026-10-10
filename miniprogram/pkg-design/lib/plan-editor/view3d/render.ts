@@ -49,7 +49,6 @@ export class Plan3D {
     this.pitch=Math.PI/2+(this.transitionBird.pitch-Math.PI/2)*t;
     this.group.scale.y=this.furniture.scale.y=Math.max(.001,t);this.draw();
   }
-  fit(){const b=this.sceneBounds;this.center={x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2};this.distance=birdviewDistance(b.maxX-b.minX,b.maxY-b.minY,2800,this.aspect);this.draw();}
   constructor(canvas: unknown, width: number, height: number, dpr: number) {
     this.width=width; this.height=height;
     this.aspect = width / Math.max(1, height);

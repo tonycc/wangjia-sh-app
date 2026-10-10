@@ -1,3 +1,4 @@
+import { isOpenShower } from "./shower";
 import { catalog } from "./layout";
 import type { Document } from "./model";
 import { box, union, area, difference, intersection, contains, bounds, polygon } from "./geometry";
@@ -13,7 +14,8 @@ export function placementProblems(d:Document,rs:Region[]):PlacementProblem[]{
   for(const item of entries){
     if(rs.some(r=>r.parentRoomId&&area(intersection(item.footprint,r.polygon))>1))result.push({id:item.id,message:"家具占用附属飘窗区域"});
     if(area(difference(item.footprint,available))>1)result.push({id:item.id,message:"家具超出可用地面或与墙柱重叠"});
-    if(doorZones.some(p=>area(intersection(p,item.footprint))>1))result.push({id:item.id,message:"家具可能占用门口通行空间"});
+    if(!isOpenShower(item.f)&&doorZones.some(p=>area(intersection(p,item.footprint))>1))result.push({id:item.id,message:"家具可能占用门口通行空间"});
+    if(isOpenShower(item.f)&&!rs.some(r=>r.room.type==="bathroom"&&area(difference(item.footprint,r.polygon))<=1))result.push({id:item.id,message:"开放式淋浴区须位于卫生间"});
     const base=rs.find(r=>contains(r.polygon,{x:item.f.x,y:item.f.y}))?.room.floorElevation??0;
     if(Object.values(d.structuralElements).some(e=>e.kind==="beam"&&e.bottom!=null&&e.top!=null&&base+item.f.height>e.bottom&&base<e.top&&area(intersection(polygon(e.polygon),item.footprint))>1))result.push({id:item.id,message:"家具与低梁冲突"});
   }

@@ -2,11 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="400" viewBox="0 0 360 400" preserveAspectRatio="none">
 <title>床 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:6.12;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:5.76;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
 </style>
-<rect class="outline" x="10.8" y="0" width="338.4" height="396" rx="14.4"/><rect class="soft" x="28.8" y="32" width="302.4" height="348" rx="10.8"/><rect class="accent" x="10.8" y="0" width="338.4" height="52" rx="10.8"/><rect class="detail-fill" x="39.6" y="60" width="133.2" height="88" rx="14.4"/><rect class="detail-fill" x="187.2" y="60" width="133.2" height="88" rx="14.4"/><line class="detail" x1="28.8" y1="168" x2="331.2" y2="168"/><path class="detail" d="M28.8 264 L100.8 244 L180 268 L259.2 244 L331.2 264"/>
+<rect class="outline" x="7.2" y="0" width="345.6" height="396" rx="3.6"/><rect class="accent" x="7.2" y="0" width="345.6" height="40" rx="0"/><line class="detail" x1="7.2" y1="40" x2="352.8" y2="40"/><rect class="detail-fill" x="28.8" y="56" width="136.8" height="64" rx="3.6"/><rect class="detail-fill" x="194.4" y="56" width="136.8" height="64" rx="3.6"/><rect class="detail-fill" x="21.6" y="136" width="316.8" height="240" rx="3.6"/>
 </svg>

@@ -1,4 +1,3 @@
-import { flushPlansBeforeLogout } from "../../services/plan-sync-lifecycle";
 import {
   clearSession,
   consumerLogout,
@@ -113,14 +112,6 @@ Page({
   },
 
   async confirmLogout() {
-    const owner = getSession()?.user_id;
-    if (owner && !(await flushPlansBeforeLogout(owner))) {
-      const proceed = await new Promise<boolean>((resolve) => wx.showModal({
-        title: "方案尚未同步", content: "部分编辑仍保存在本机，此账号再次登录后可继续同步。仍要退出吗？",
-        success: result => resolve(result.confirm), fail: () => resolve(false),
-      }));
-      if (!proceed) return;
-    }
     this.dashboardRequestId += 1;
     try {
       await consumerLogout();

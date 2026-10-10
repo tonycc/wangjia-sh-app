@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" preserveAspectRatio="none">
+<title>开放式淋浴区 CAD 俯视符号</title>
+<style>
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:5.76;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:4.9;stroke-linecap:square;stroke-linejoin:miter}
+</style>
+<path class="detail" d="M14.4 72 L14.4 14.4 L72 14.4"/><path class="detail" d="M288 14.4 L345.6 14.4 L345.6 72"/><path class="detail" d="M345.6 288 L345.6 345.6 L288 345.6"/><path class="detail" d="M72 345.6 L14.4 345.6 L14.4 288"/><line class="detail" x1="180" y1="14.4" x2="180" y2="72"/><ellipse class="detail" cx="180" cy="82.8" rx="36" ry="18"/><circle class="detail" cx="180" cy="223.2" r="14.4"/><line class="detail" x1="144" y1="115.2" x2="129.6" y2="154.8"/><line class="detail" x1="180" y1="122.4" x2="180" y2="169.2"/><line class="detail" x1="216" y1="115.2" x2="230.4" y2="154.8"/>
+</svg>

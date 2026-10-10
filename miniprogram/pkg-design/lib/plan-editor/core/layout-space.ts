@@ -1,3 +1,4 @@
+import { isOpenShower } from "./shower";
 import { doorDirections } from "./door-directions";
 // 布置共用的几何约束；候选与终检使用同一门区、使用空间口径。
 import type { Document, Furniture, Point } from "./model";
@@ -43,6 +44,7 @@ export function entrances(d: Document, r: Region): Point[] {
   return points;
 }
 export function usage(f: Furniture, singleBedSide: 1 | -1 = 1): MultiPolygon[] {
+  if (isOpenShower(f)) return [footprint(f)];
   // 900 方形柜是目录中的独占转角模块，开启面朝局部右前方。
   if(f.categoryId==="kitchen-cabinet"&&f.width===900&&f.depth===900){const p=local(f,700,700);return [box(p.x,p.y,500,500,f.rotation)];}
   if (f.categoryId === "coffee-table") return [];
@@ -57,11 +59,22 @@ export function usage(f: Furniture, singleBedSide: 1 | -1 = 1): MultiPolygon[] {
   const p = local(f, 0, f.depth / 2 + 300);
   return [box(p.x, p.y, f.width, 600, f.rotation)];
 }
-// 单人床任一长边可上下床；双人床仍须同时保留两侧，不持久化人为的左右侧选择。
-export const singleSidedBed = (f: Furniture) => ["bed", "kids-bed"].includes(f.categoryId) && f.width <= 1000;
-export const usageAlternatives = (f: Furniture): MultiPolygon[][] => singleSidedBed(f) ? [usage(f), usage(f,-1)] : [usage(f)];
+// 双人床优先保留双侧通行；仅长边贴地面边界时允许从另一侧上下床。
+// 使用空间规则供候选、编辑诊断和通路终检共用，不保存人为的左右侧标记。
+export const isBed = (f: Furniture) => ["bed", "kids-bed"].includes(f.categoryId);
+export const singleSidedBed = (f: Furniture) => isBed(f) && f.width <= 1000;
+export function usageAlternatives(f: Furniture, room?: MultiPolygon): MultiPolygon[][] {
+  if (singleSidedBed(f)) return [usage(f), usage(f,-1)];
+  const full=usage(f), alternatives=[full];
+  if(isBed(f)&&room)for(const side of [-1,1]){
+    // 50 mm 探测带大部分在房间外，表示长边紧贴墙，而非被其他家具挤占。
+    const p=local(f,side*(f.width/2+25),0),strip=box(p.x,p.y,50,f.depth-20,f.rotation);
+    if(area(difference(strip,room))>=50*(f.depth-20)*.75)alternatives.push([full[side===-1?1:0]]);
+  }
+  return alternatives;
+}
 export function clearUsageAlternatives(f: Furniture, room: MultiPolygon, others: Furniture[]): MultiPolygon[][] {
-  return usageAlternatives(f).filter(zones => zones.every(z => area(difference(z, room)) <= 1 && others.every(o => area(intersection(z, footprint(o))) <= 1)));
+  return usageAlternatives(f,room).filter(zones => zones.every(z => area(difference(z, room)) <= 1 && others.every(o => isOpenShower(o) || area(intersection(z, footprint(o))) <= 1)));
 }
 export function usable(f: Furniture, room: MultiPolygon, others: Furniture[]): boolean {
   const items=[...others,f];
@@ -75,7 +88,7 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
   const boxes = new WeakMap<MultiPolygon, ReturnType<typeof bounds>>();
   const shape = (f: Furniture) => {
     let value = shapes.get(f);
-    if (!value) { value = { body: footprint(f), choices: usageAlternatives(f).filter(zones=>zones.every(z=>area(difference(z,usageArea))<=1)) }; shapes.set(f, value); }
+    if (!value) { value = { body: footprint(f), choices: usageAlternatives(f,usageArea).filter(zones=>zones.every(z=>area(difference(z,usageArea))<=1)) }; shapes.set(f, value); }
     return value;
   };
   const extent = (p: MultiPolygon) => {
@@ -94,17 +107,17 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
     const { body, choices } = shape(f);
     let valid = staticChecks.get(f);
     if (valid == null) {
-      valid = area(difference(body, r.polygon)) <= 1 && choices.length > 0
-        && !reserved.some(z => overlaps(body, z)) && !beams.some(e => (r.room.floorElevation ?? 0) + f.height > e.bottom
+      valid = (!isOpenShower(f) || r.room.type === "bathroom") && area(difference(body, r.polygon)) <= 1 && choices.length > 0
+        && (isOpenShower(f) || !reserved.some(z => overlaps(body, z))) && !beams.some(e => (r.room.floorElevation ?? 0) + f.height > e.bottom
           && (r.room.floorElevation ?? 0) < e.top && overlaps(body, e.polygon));
       staticChecks.set(f, valid);
     }
-    return valid && !others.some(o=>overlaps(body,shape(o).body)) && choices.some(zones=>zones.every(z=>others.every(o=>!overlaps(z,shape(o).body)))) && !others.some(o => {
+    return valid && !others.some(o=>overlaps(body,shape(o).body)) && choices.some(zones=>zones.every(z=>others.every(o=>isOpenShower(o)||!overlaps(z,shape(o).body)))) && !others.some(o => {
       const other=shape(o);
       if(overlaps(body,other.body))return true;
-      // 不能为了容纳新家具，把单人床的使用侧切换到已被第三件家具占据的一侧。
-      return !other.choices.some(zones=>zones.every(z=>!overlaps(body,z)
-        && (!singleSidedBed(o) || others.every(p=>p===o||!overlaps(z,shape(p).body)))));
+      // 不能为了容纳新家具，把床的使用侧切换到已被第三件家具占据的一侧。
+      return !isOpenShower(f) && !other.choices.some(zones=>zones.every(z=>!overlaps(body,z)
+        && (!isBed(o) || others.every(p=>p===o||!overlaps(z,shape(p).body)))));
     });
   };
 }

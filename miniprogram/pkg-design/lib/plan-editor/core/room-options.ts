@@ -3,11 +3,11 @@
 import type { Furniture } from "./model";
 import type { Candidate } from "./layout-candidates";
 interface Prefix { items:Furniture[]; reduced:number; score:number; family:string; attachment?:string; penalty:number }
-export function roomOptions(lists:Candidate[][],accept:(f:Furniture,others:Furniture[])=>boolean, optionalCategory?:string, penalty:(f:Furniture)=>number=()=>0, anchorCategory?:string):Prefix[]{
+export function roomOptions(lists:Candidate[][],accept:(f:Furniture,others:Furniture[])=>boolean, optionalCategory?:string, penalty:(f:Furniture)=>number=()=>0, anchorCategory?:string, preference:(items:Furniture[])=>number=()=>0):Prefix[]{
   let states:Prefix[]=[{items:[],reduced:0,score:0,family:"",penalty:0}];
   // 卫浴两件必需项优先于独立淋浴，三件齐全仍获得最高分。
   const coreCount=(state:Prefix)=>state.items.reduce((sum,f)=>sum+((optionalCategory && f.categoryId!==optionalCategory) || f.categoryId===anchorCategory?2:1),0);
-  const ranked=(list:Prefix[])=>list.sort((a,b)=>coreCount(b)-coreCount(a)||a.penalty-b.penalty||a.reduced-b.reduced||b.score-a.score);
+  const ranked=(list:Prefix[])=>list.sort((a,b)=>coreCount(b)-coreCount(a)||preference(b.items)-preference(a.items)||a.penalty-b.penalty||a.reduced-b.reduced||b.score-a.score);
   for(let index=0;index<lists.length;index++){
     const next:Prefix[]=[];
     for(const state of states){

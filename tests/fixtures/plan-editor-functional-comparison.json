@@ -1,0 +1,1135 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1",
+  "generatorVersion": "1",
+  "name": "客餐厅与厨房布局对比样本",
+  "source": {
+    "kujialePlanId": "functional-comparison",
+    "structureSnapshotId": "00000000-0000-4000-8000-000000000001"
+  },
+  "nodes": {
+    "node-1": {
+      "x": -2641,
+      "y": -6368
+    },
+    "node-2": {
+      "x": 7725,
+      "y": -6368
+    },
+    "node-4": {
+      "x": 765,
+      "y": -7651
+    },
+    "node-5": {
+      "x": 7725,
+      "y": -7651
+    },
+    "node-7": {
+      "x": -2641,
+      "y": 321
+    },
+    "node-10": {
+      "x": 864,
+      "y": -1382
+    },
+    "node-11": {
+      "x": 864,
+      "y": -2492.887084375
+    },
+    "node-13": {
+      "x": 864,
+      "y": 4097
+    },
+    "node-14": {
+      "x": 5479,
+      "y": 4097
+    },
+    "node-16": {
+      "x": 4690,
+      "y": -1975
+    },
+    "node-17": {
+      "x": 4690,
+      "y": -6368
+    },
+    "node-19": {
+      "x": 7725,
+      "y": -2246
+    },
+    "node-20": {
+      "x": 7725,
+      "y": -4062.406821372172
+    },
+    "node-22": {
+      "x": -2641,
+      "y": -1382
+    },
+    "node-26": {
+      "x": 864,
+      "y": 1456
+    },
+    "node-28": {
+      "x": -1826,
+      "y": 3455
+    },
+    "node-29": {
+      "x": -1826,
+      "y": 321
+    },
+    "node-32": {
+      "x": 3727,
+      "y": 1456
+    },
+    "node-35": {
+      "x": 864,
+      "y": 3455
+    },
+    "node-37": {
+      "x": -1826,
+      "y": 251
+    },
+    "node-38": {
+      "x": 864,
+      "y": 251
+    },
+    "node-40": {
+      "x": 3727,
+      "y": 4097
+    },
+    "node-43": {
+      "x": 5479,
+      "y": -2246
+    },
+    "node-46": {
+      "x": 4097,
+      "y": 148
+    },
+    "node-47": {
+      "x": 4097,
+      "y": -1975
+    },
+    "node-49": {
+      "x": 3727,
+      "y": 2221
+    },
+    "node-50": {
+      "x": 5479,
+      "y": 2221
+    },
+    "node-52": {
+      "x": 321,
+      "y": 251
+    },
+    "node-53": {
+      "x": 321,
+      "y": -1382
+    },
+    "node-55": {
+      "x": 4097,
+      "y": -296
+    },
+    "node-56": {
+      "x": 5479,
+      "y": -296
+    },
+    "node-59": {
+      "x": 5479,
+      "y": -1975
+    },
+    "node-61": {
+      "x": 765,
+      "y": -6368
+    },
+    "node-67": {
+      "x": 744,
+      "y": -5736.871299743652
+    },
+    "node-68": {
+      "x": -2521,
+      "y": -5736.871299743652
+    },
+    "node-137": {
+      "x": 5479,
+      "y": 2933.0753486730455
+    },
+    "node-143": {
+      "x": 5479,
+      "y": -47.122957715760094
+    },
+    "node-148": {
+      "x": 4982.682430203646,
+      "y": 3117.4821128717913
+    },
+    "node-149": {
+      "x": 5358.9999961216145,
+      "y": 3117.4821128717913
+    },
+    "node-151": {
+      "x": 4982.682430203646,
+      "y": 3976.9999961725725
+    },
+    "node-179": {
+      "x": 864,
+      "y": -6368
+    },
+    "node-184": {
+      "x": -116.08086646090659,
+      "y": -388.40422457391526
+    },
+    "node-185": {
+      "x": 321,
+      "y": -388.40422457391526
+    },
+    "node-187": {
+      "x": -116.08086646090646,
+      "y": 251
+    },
+    "node-190": {
+      "x": 1726.0074219459048,
+      "y": 3707
+    },
+    "node-191": {
+      "x": 1726.0074219459048,
+      "y": 3977
+    },
+    "node-193": {
+      "x": 1521.0257019752016,
+      "y": 3707
+    },
+    "node-23": {
+      "x": 864,
+      "y": -5736.871299743652
+    },
+    "node-27": {
+      "x": -2641,
+      "y": -5736.871299743652
+    },
+    "node-30": {
+      "x": 5479,
+      "y": 3117.4821128717913
+    },
+    "node-33": {
+      "x": 4982.682430203646,
+      "y": 4097
+    },
+    "node-36": {
+      "x": 1726.0074219459048,
+      "y": 4097
+    }
+  },
+  "walls": {
+    "wall-3": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-1",
+      "b": "node-61"
+    },
+    "wall-1": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-61",
+      "b": "node-179"
+    },
+    "wall-2": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-179",
+      "b": "node-17"
+    },
+    "wall-4": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-17",
+      "b": "node-2"
+    },
+    "wall-6": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-4",
+      "b": "node-5"
+    },
+    "wall-9": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-7",
+      "b": "node-22"
+    },
+    "wall-5": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-22",
+      "b": "node-27"
+    },
+    "wall-23": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-27",
+      "b": "node-1"
+    },
+    "wall-12": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-10",
+      "b": "node-11"
+    },
+    "wall-15": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-13",
+      "b": "node-36"
+    },
+    "wall-26": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-36",
+      "b": "node-40"
+    },
+    "wall-7": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-40",
+      "b": "node-33"
+    },
+    "wall-29": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-33",
+      "b": "node-14"
+    },
+    "wall-18": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-16",
+      "b": "node-17"
+    },
+    "wall-21": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-19",
+      "b": "node-20"
+    },
+    "wall-24": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-22",
+      "b": "node-53"
+    },
+    "wall-8": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-53",
+      "b": "node-10"
+    },
+    "wall-27": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-13",
+      "b": "node-35"
+    },
+    "wall-10": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-35",
+      "b": "node-26"
+    },
+    "wall-30": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-28",
+      "b": "node-29"
+    },
+    "wall-33": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-26",
+      "b": "node-32"
+    },
+    "wall-36": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-28",
+      "b": "node-35"
+    },
+    "wall-39": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-37",
+      "b": "node-187"
+    },
+    "wall-11": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-187",
+      "b": "node-52"
+    },
+    "wall-13": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-52",
+      "b": "node-38"
+    },
+    "wall-42": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-40",
+      "b": "node-49"
+    },
+    "wall-14": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-49",
+      "b": "node-32"
+    },
+    "wall-45": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-43",
+      "b": "node-19"
+    },
+    "wall-48": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-46",
+      "b": "node-55"
+    },
+    "wall-16": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-55",
+      "b": "node-47"
+    },
+    "wall-51": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-49",
+      "b": "node-50"
+    },
+    "wall-54": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-52",
+      "b": "node-185"
+    },
+    "wall-17": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-185",
+      "b": "node-53"
+    },
+    "wall-57": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-55",
+      "b": "node-56"
+    },
+    "wall-60": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-47",
+      "b": "node-16"
+    },
+    "wall-19": {
+      "thickness": 100,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-16",
+      "b": "node-59"
+    },
+    "wall-63": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-61",
+      "b": "node-4"
+    },
+    "wall-66": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-7",
+      "b": "node-29"
+    },
+    "wall-69": {
+      "thickness": 120,
+      "bottom": 0,
+      "top": 330,
+      "structure": "load_bearing",
+      "a": "node-67",
+      "b": "node-68"
+    },
+    "wall-138": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-14",
+      "b": "node-30"
+    },
+    "wall-32": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-30",
+      "b": "node-137"
+    },
+    "wall-144": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-137",
+      "b": "node-50"
+    },
+    "wall-40": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-50",
+      "b": "node-143"
+    },
+    "wall-150": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-148",
+      "b": "node-149"
+    },
+    "wall-153": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-151",
+      "b": "node-148"
+    },
+    "wall-156": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-26",
+      "b": "node-38"
+    },
+    "wall-162": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-143",
+      "b": "node-56"
+    },
+    "wall-43": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-56",
+      "b": "node-59"
+    },
+    "wall-44": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-59",
+      "b": "node-43"
+    },
+    "wall-168": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-2",
+      "b": "node-5"
+    },
+    "wall-174": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-20",
+      "b": "node-2"
+    },
+    "wall-180": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-11",
+      "b": "node-23"
+    },
+    "wall-35": {
+      "thickness": 240,
+      "bottom": -120,
+      "top": 2800,
+      "structure": "load_bearing",
+      "a": "node-23",
+      "b": "node-179"
+    },
+    "wall-186": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-184",
+      "b": "node-185"
+    },
+    "wall-189": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-187",
+      "b": "node-184"
+    },
+    "wall-192": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-190",
+      "b": "node-191"
+    },
+    "wall-195": {
+      "thickness": 60,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "partition",
+      "a": "node-193",
+      "b": "node-190"
+    },
+    "wall-20": {
+      "a": "node-29",
+      "b": "node-37",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    },
+    "wall-25": {
+      "a": "node-67",
+      "b": "node-23",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    },
+    "wall-28": {
+      "a": "node-68",
+      "b": "node-27",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    },
+    "wall-31": {
+      "a": "node-149",
+      "b": "node-30",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    },
+    "wall-34": {
+      "a": "node-151",
+      "b": "node-33",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    },
+    "wall-37": {
+      "a": "node-191",
+      "b": "node-36",
+      "thickness": 0,
+      "bottom": 0,
+      "top": 2800,
+      "structure": "virtual"
+    }
+  },
+  "openings": {
+    "opening-214": {
+      "wallId": "wall-3",
+      "offset": 1456.2510000000002,
+      "width": 2912.5020000000004,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-201": {
+      "wallId": "wall-2",
+      "offset": 3134.4913330078125,
+      "width": 888.553466796875,
+      "sill": 120,
+      "head": 2320,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-211": {
+      "wallId": "wall-2",
+      "offset": 1636.540771484375,
+      "width": 2107.3486328125,
+      "sill": 1020,
+      "head": 2420,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-200": {
+      "wallId": "wall-4",
+      "offset": 801.7558593750009,
+      "width": 913.2353515625,
+      "sill": 120,
+      "head": 2320,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-207": {
+      "wallId": "wall-4",
+      "offset": 1850.7431640625,
+      "width": 1183.4453125,
+      "sill": 1020.4185791015625,
+      "head": 2319.58154296875,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-212": {
+      "wallId": "wall-6",
+      "offset": 3424.706,
+      "width": 6849.412,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-208": {
+      "wallId": "wall-9",
+      "offset": 1036.7794952392578,
+      "width": 641.7332458496094,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-215": {
+      "wallId": "wall-23",
+      "offset": 255.56435012817383,
+      "width": 511.12870025634766,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-198": {
+      "wallId": "wall-12",
+      "offset": 641.927978515625,
+      "width": 936.90283203125,
+      "sill": 120.5208740234375,
+      "head": 2319.47900390625,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-205": {
+      "wallId": "wall-26",
+      "offset": 785.9566893822202,
+      "width": 1480.9228515625,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-209": {
+      "wallId": "wall-7",
+      "offset": 476.12451171875,
+      "width": 641.7333984375,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-202": {
+      "wallId": "wall-18",
+      "offset": 1060.89208984375,
+      "width": 936.90283203125,
+      "sill": 120.5208740234375,
+      "head": 2319.47900390625,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-204": {
+      "wallId": "wall-24",
+      "offset": 1567.3310852050781,
+      "width": 863.8716430664062,
+      "sill": 120,
+      "head": 2320,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-197": {
+      "wallId": "wall-33",
+      "offset": 1468.45361328125,
+      "width": 2690.34326171875,
+      "sill": 120,
+      "head": 2320,
+      "kind": "sliding_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-206": {
+      "wallId": "wall-36",
+      "offset": 1394.0645141601562,
+      "width": 1456.2408447265625,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-196": {
+      "wallId": "wall-16",
+      "offset": 1098.5,
+      "width": 863,
+      "sill": 120,
+      "head": 2320,
+      "kind": "opening",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-203": {
+      "wallId": "wall-51",
+      "offset": 546.02099609375,
+      "width": 888.5537109375,
+      "sill": 120,
+      "head": 2320,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-213": {
+      "wallId": "wall-63",
+      "offset": 643.1895000000004,
+      "width": 1039.621,
+      "sill": 1020,
+      "head": 2320,
+      "kind": "window",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-210": {
+      "wallId": "wall-40",
+      "offset": 1545.2114562988281,
+      "width": 1048.0689086914062,
+      "sill": 120,
+      "head": 2247.699951171875,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    },
+    "opening-199": {
+      "wallId": "wall-156",
+      "offset": 598.2985076904297,
+      "width": 900.8948669433594,
+      "sill": 120,
+      "head": 2320,
+      "kind": "swing_door",
+      "hinge": null,
+      "swingSide": null
+    }
+  },
+  "structuralElements": {
+    "element-216": {
+      "kind": "pillar",
+      "polygon": [
+        {
+          "x": 1521.0257029365039,
+          "y": 3977
+        },
+        {
+          "x": 984,
+          "y": 3977
+        },
+        {
+          "x": 984,
+          "y": 3335
+        },
+        {
+          "x": 1521.0257029365039,
+          "y": 3335
+        }
+      ],
+      "bottom": 0,
+      "top": 2800
+    },
+    "element-217": {
+      "kind": "pillar",
+      "polygon": [
+        {
+          "x": 1521.0257029365039,
+          "y": 3977
+        },
+        {
+          "x": 984,
+          "y": 3977
+        },
+        {
+          "x": 984,
+          "y": 3335
+        },
+        {
+          "x": 1521.0257029365039,
+          "y": 3335
+        }
+      ],
+      "bottom": -120,
+      "top": 0
+    },
+    "element-218": {
+      "kind": "beam",
+      "polygon": [
+        {
+          "x": 744,
+          "y": -5796.871299743652
+        },
+        {
+          "x": 744,
+          "y": -5676.871299743652
+        },
+        {
+          "x": -2521,
+          "y": -5676.871299743652
+        },
+        {
+          "x": -2521,
+          "y": -5796.871299743652
+        }
+      ],
+      "bottom": 2270,
+      "top": 2800
+    }
+  },
+  "rooms": {
+    "room-219": {
+      "type": "window_recess",
+      "name": "卧室飘窗",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": -2296,
+        "y": -6023
+      }
+    },
+    "room-220": {
+      "type": "balcony",
+      "name": "阳台",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 1410,
+        "y": -7006
+      }
+    },
+    "room-221": {
+      "type": "living_dining",
+      "name": "客餐厅",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 2796,
+        "y": -4423
+      }
+    },
+    "room-222": {
+      "type": "bedroom",
+      "name": "卧室",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 6165,
+        "y": -4823
+      }
+    },
+    "room-223": {
+      "type": "bathroom",
+      "name": "卫生间",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": -1746,
+        "y": -557
+      }
+    },
+    "room-224": {
+      "type": "bedroom",
+      "name": "卧室",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": -896,
+        "y": -4051.871
+      }
+    },
+    "room-225": {
+      "type": "kitchen",
+      "name": "厨房",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 2509,
+        "y": 2681
+      }
+    },
+    "room-226": {
+      "type": "bathroom",
+      "name": "卫生间",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 4402,
+        "y": 2896
+      }
+    },
+    "room-227": {
+      "type": "enclosed_recess",
+      "name": "附属封闭凹位",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 5187.682,
+        "y": 3322.482
+      }
+    },
+    "room-228": {
+      "type": "balcony",
+      "name": "洗衣房",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 4772,
+        "y": -1300
+      }
+    },
+    "room-229": {
+      "type": "bedroom",
+      "name": "卧室",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": -481,
+        "y": 1526
+      }
+    },
+    "room-230": {
+      "type": "enclosed_recess",
+      "name": "附属封闭凹位",
+      "floorMaterialId": "floor-wood-1",
+      "floorElevation": 0,
+      "ceilingHeight": 2800,
+      "anchor": {
+        "x": 88.919,
+        "y": -183.404
+      }
+    }
+  },
+  "furniture": {},
+  "measurements": {}
+}

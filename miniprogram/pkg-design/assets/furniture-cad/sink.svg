@@ -2,11 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
 <title>水槽 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.8;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
 </style>
-<rect class="outline" x="12" y="12" width="376" height="276" rx="12"/><rect class="soft" x="40" y="39" width="320" height="216" rx="24"/><ellipse class="detail" cx="200" cy="147" rx="128" ry="72"/><path class="detail" d="M200 54 L200 90 L232 90"/><circle class="detail" cx="200" cy="207" r="9"/>
+<rect class="outline" x="16" y="12" width="368" height="276" rx="3"/><rect class="wet" x="64" y="54" width="272" height="180" rx="3"/><circle class="detail" cx="200" cy="156" r="9"/><line class="detail" x1="200" y1="24" x2="200" y2="54"/><line class="detail" x1="200" y1="54" x2="232" y2="54"/>
 </svg>

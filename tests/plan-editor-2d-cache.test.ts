@@ -22,3 +22,9 @@ it("确认缩略图省略极小空间文字，放大后显示名称和面积",()
  expect(ctx.fillText).toHaveBeenCalledWith("小空间",0,0);
  expect(ctx.fillText).toHaveBeenCalledWith("0.01m²",0,0);
 });
+it("平面示意风格切换会使结构缓存失效，后续家具移动仍复用背景",()=>{
+ const d=emptyDocument("style","00000000-0000-4000-8000-000000000001","样式缓存"),v={x:0,y:0,scale:.1,width:400,height:600},ctx=context(),background=context(),layer:BackgroundLayer={canvas:{} as CanvasImageSource,ctx:background};
+ render(ctx,d,v,null,[],new Set(),[],undefined,layer);
+ render(ctx,d,v,null,[],new Set(),[],undefined,layer,{schematic:true});expect(background.clearRect).toHaveBeenCalledTimes(2);
+ render(ctx,d,v,null,[],new Set(),[],undefined,layer,{schematic:true});expect(background.clearRect).toHaveBeenCalledTimes(2);
+});

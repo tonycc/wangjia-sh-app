@@ -30,14 +30,17 @@ it("穿行阳台的窄推拉门不会缩小 800 mm 禁区或消除净宽诊断",
 });
 it("推拉门旁可放标准洗衣机，通路、检查次数和原样重开都达标",()=>{
   const d=balcony(),before=JSON.stringify(d),result=defaultLayout(d),items=Object.values(result.document.furniture);
-  expect(items).toHaveLength(1);expect(items[0]).toMatchObject({categoryId:'washing-machine',width:600,depth:650});
+  expect(items.map(f=>f.categoryId)).toEqual(expect.arrayContaining(['washing-machine']));
+  expect(items.filter(f=>f.categoryId==='washing-machine')).toHaveLength(1);
+  expect(items.find(f=>f.categoryId==='washing-machine')).toMatchObject({categoryId:'washing-machine',width:600,depth:650});
   expect(result.results[0].grade).toBe('完整');expect(result.house.passed).toBe(true);
   expect(placementProblems(result.document,regions(result.document))).toEqual([]);
   expect(defaultLayout(JSON.parse(JSON.stringify(result.document))).document).toEqual(result.document);
   expect(layoutDiagnostics(result.document).results[0].grade).toBe('完整');
   expect(result.results[0].checks).toBeLessThanOrEqual(5000);expect(result.results[0].combinations).toBeLessThanOrEqual(16);
   expect(JSON.stringify(d)).toBe(before);
-  result.document.furniture[Object.keys(result.document.furniture)[0]]={...items[0],x:1650,y:550};
+  const washerId=Object.keys(result.document.furniture).find(id=>result.document.furniture[id].categoryId==='washing-machine')!;
+  result.document.furniture[washerId]={...result.document.furniture[washerId],x:1650,y:550};
   expect(placementProblems(result.document,regions(result.document)).length).toBeGreaterThan(0);
 });
 it.each(['kujiale-4cd16cf8a880','kujiale-0caac021f49a','kujiale-e10ffcbb1fc2','kujiale-c09246f91ec1','kujiale-867eb7791007','kujiale-935580daff9b','kujiale-feb996a6f4ce','kujiale-08bc5d98f112'])("真实样本 %s 恢复洗衣机且通路保持通过",id=>{

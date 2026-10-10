@@ -31,8 +31,15 @@ export function curve(v: unknown): Point[] {
 function loop(v: unknown): Point[] { return list(record(v).curves).flatMap(c => curve(c).slice(0, -1)); }
 function roomType(v: unknown): string {
   const t = text(v).trim().toLowerCase();
-  const map: Record<string, string> = { "卧室": "bedroom", "主卧": "bedroom", "次卧": "bedroom", "儿童房": "bedroom", "客餐厅": "living_dining", "客厅": "living", "起居室": "living", "living_room": "living", "master_bedroom": "bedroom", "走廊": "hallway", "门厅": "hallway", "过道": "hallway", "餐厅": "dining", "厨房": "kitchen", "卫生间": "bathroom", "阳台": "balcony", "书房": "study" };
+  const map: Record<string, string> = { "卧室": "bedroom", "主卧": "bedroom", "次卧": "bedroom", "儿童房": "bedroom", "客餐厅": "living_dining", "客厅": "living", "起居室": "living", "living_room": "living", "master_bedroom": "bedroom", "走廊": "hallway", "门厅": "hallway", "过道": "hallway", "餐厅": "dining", "厨房": "kitchen", "卫生间": "bathroom", "阳台": "balcony", "洗衣房": "balcony", "laundry": "balcony", "laundry_room": "balcony", "书房": "study" };
   return map[t] ?? (["bedroom", "living", "living_dining", "dining", "kitchen", "bathroom", "balcony", "study", "hallway"].includes(t) ? t : "unknown");
+}
+function resolveRoomType(raw: Raw): string {
+  const typed = roomType(raw.roomType ?? raw.room_type ?? raw.type);
+  if (typed !== "unknown") return typed;
+  // 仅对明确洗衣房名称兜底；其它自定义名仍保持 unknown，不按名称猜测用途。
+  const name = text(raw.name ?? raw.roomName).trim().toLowerCase();
+  return name === "洗衣房" || name === "laundry" || name === "laundry_room" ? "balcony" : "unknown";
 }
 // 实墙实体已相接、中心线却未闭合时，只补源房间边界支持的虚拟连接。
 // 不延长实墙、不扩大 50mm 补缝规则，也不跨越门洞或真实空隙。
@@ -233,7 +240,7 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
       continue;
     }
     if (best) assigned.add(best.i);
-    const room: Room = { type: enclosed.has(index) ? ENCLOSED_TYPE : recesses.has(index) ? RECESS_TYPE : roomType(raw.roomType ?? raw.room_type ?? raw.type), name: enclosed.has(index) ? "附属封闭凹位" : recesses.has(index) ? text(raw.name ?? raw.roomName, "未命名房间").slice(0, 126) + "飘窗" : text(raw.name ?? raw.roomName, "未命名房间"), floorMaterialId: "floor-wood-1",
+    const room: Room = { type: enclosed.has(index) ? ENCLOSED_TYPE : recesses.has(index) ? RECESS_TYPE : resolveRoomType(raw), name: enclosed.has(index) ? "附属封闭凹位" : recesses.has(index) ? text(raw.name ?? raw.roomName, "未命名房间").slice(0, 126) + "飘窗" : text(raw.name ?? raw.roomName, "未命名房间"), floorMaterialId: "floor-wood-1",
       floorElevation: number(raw.floorElevation, 0), ceilingHeight: number(raw.ceilingHeight, 2800), anchor: p };
     d.rooms[next("room")] = room;
   }

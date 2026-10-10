@@ -16,8 +16,6 @@
     "generate:plan-symbols": "node scripts/generate-plan-editor-symbols.mjs",
     "audit:plan-samples": "node scripts/audit-plan-editor-samples.cjs",
     "smoke:plan-editor": "node scripts/smoke-plan-editor.cjs",
-    "smoke:plan-sync": "node scripts/smoke-plan-sync.cjs",
-    "smoke:plan-restart": "node scripts/smoke-plan-restart.cjs",
     "check:plan-performance": "node scripts/benchmark-plan-layout.cjs tests/fixtures/plan-editor-real-samples.manifest.json tests/fixtures/plan-editor-performance/m2-ordinary-flat-v1.source.json test-results/plan-editor-performance-gate.json --check"
   },
   "devDependencies": {

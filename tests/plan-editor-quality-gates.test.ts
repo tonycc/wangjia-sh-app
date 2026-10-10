@@ -82,6 +82,10 @@ function realQuality(id:string, omitWardrobe=false) {
     // 模拟保存的局部缺件方案；同步生成当前诊断和摘要，不能靠篡改旧报告制造通过或失败。
     const file=resolve(output,id+".document.json"),d=JSON.parse(readFileSync(file,"utf8"));
     for(const [key,f] of Object.entries(d.furniture))if(key.startsWith("auto-room-127-")&&(f as {categoryId:string}).categoryId==="wardrobe")delete d.furniture[key];
+    // 算法现在可能补出淋浴；边界测试将一个阳台改为无必需家具的过道，固定为 19 项需求。
+    // 只改变本测试副本，不改真实样本、产品门禁或评分规则。
+    const utility=Object.values(d.rooms as Record<string,{type:string;name:string}>).find(r=>r.type==="balcony")!;
+    utility.type="hallway";utility.name="阈值回归过道";
     const restored=require("../scripts/lib/plan-editor-core.cjs").defaultLayout(d);
     writeFileSync(file,JSON.stringify(d));const entry=report.samples[0];
     entry.document_sha256=require("node:crypto").createHash("sha256").update(JSON.stringify(d)).digest("hex");

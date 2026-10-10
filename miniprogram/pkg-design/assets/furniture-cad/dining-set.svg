@@ -2,11 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
 <title>餐桌椅组合 CAD 俯视符号</title>
 <style>
-.outline{fill:#fafbf9;stroke:#777e79;stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}
-.soft{fill:#f0f2ef;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.accent{fill:#e6e9e6;stroke:#777e79;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail{fill:none;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
-.detail-fill{fill:#fafbf9;stroke:#a9afab;stroke-width:5.1;stroke-linecap:round;stroke-linejoin:round}
+.outline{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.8;stroke-linecap:square;stroke-linejoin:miter}
+.soft{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.accent{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail{fill:none;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.detail-fill{fill:#ffffff;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
+.wet{fill:#dceaf4;stroke:#3a3f3c;stroke-width:4.08;stroke-linecap:square;stroke-linejoin:miter}
 </style>
-<g id="dining-chairs"><rect class="detail-fill" x="88" y="3" width="72" height="75" rx="15"/><rect class="detail-fill" x="240" y="3" width="72" height="75" rx="15"/><rect class="detail-fill" x="88" y="222" width="72" height="75" rx="15"/><rect class="detail-fill" x="240" y="222" width="72" height="75" rx="15"/></g><rect class="outline" x="48" y="54" width="304" height="192" rx="6"/><rect class="soft" x="64" y="66" width="272" height="168" rx="3"/>
+<g id="dining-chairs"><rect class="detail-fill" x="72" y="6" width="104" height="66" rx="12"/><line class="detail" x1="80" y1="33.72" x2="168" y2="33.72"/><rect class="detail-fill" x="224" y="6" width="104" height="66" rx="12"/><line class="detail" x1="232" y1="33.72" x2="320" y2="33.72"/><rect class="detail-fill" x="72" y="228" width="104" height="66" rx="12"/><line class="detail" x1="80" y1="255.72" x2="168" y2="255.72"/><rect class="detail-fill" x="224" y="228" width="104" height="66" rx="12"/><line class="detail" x1="232" y1="255.72" x2="320" y2="255.72"/></g><rect class="outline" x="40" y="54" width="320" height="192" rx="9"/>
 </svg>

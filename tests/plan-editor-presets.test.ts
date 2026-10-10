@@ -1,13 +1,14 @@
+import { isOpenShower } from "../miniprogram/pkg-design/lib/plan-editor/core/shower";
 import { expect, it } from "vitest";
 import { emptyDocument } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
 import { catalog, furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
 import { furnitureSurfaces } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { presets } from "../miniprogram/pkg-design/lib/plan-editor/core/presets";
-it("26 类全部标准档和两款预设保持真实占地，旋转投影无越界",()=>{
+it("26 类全部标准档及预设保持真实占地，开放湿区只绘制地面",()=>{
   const d=emptyDocument("preset","00000000-0000-4000-8000-000000000001","预设回归");expect(Object.keys(catalog.categories)).toHaveLength(26);
   for(const [category,spec]of Object.entries(catalog.categories))for(const size of spec.sizes)for(const preset of presets(category))for(const angle of [0,37,90]){
     const f={...furniture(category,size,1300,1700,angle),presetId:preset.id};d.furniture={f};const surfaces=furnitureSurfaces(d,[]);
-    expect(surfaces.length).toBeGreaterThan(0);expect(Math.min(...surfaces.map(s=>s.bottom))).toBe(0);expect(Math.max(...surfaces.map(s=>s.top))).toBe(size[2]);
+    expect(surfaces.length).toBeGreaterThan(0);expect(Math.min(...surfaces.map(s=>s.bottom))).toBe(0);expect(Math.max(...surfaces.map(s=>s.top))).toBe(isOpenShower(f)?4:size[2]);
     const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180),points=surfaces.flatMap(surface=>surface.polygon.flat(2)).map(([x,y])=>({x:(x-f.x)*c+(y-f.y)*s,y:-(x-f.x)*s+(y-f.y)*c}));
     expect(Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x))).toBeCloseTo(f.width,6);
     expect(Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y))).toBeCloseTo(f.depth,6);

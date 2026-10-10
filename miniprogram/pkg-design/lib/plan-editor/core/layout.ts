@@ -1,13 +1,15 @@
 import { RECESS_NOTE } from "./window-recess";
 // 默认布局仅用于新方案；已保存家具保持原样。按确定性预算比较功能组。
-import { roomRequirements } from "./room-requirements";
+import { roomRequirements, roomTemplate } from "./room-requirements";
 import { optionalFurniture } from "./optional-layout";
+import { improveBathroom } from "./bathroom-composition";
+import { roomCompositionPreference } from "./room-composition";
 import { roomOptions } from "./room-options";
 import { clone, type Document, type Furniture } from "./model";
 import { regions } from "./projection";
-import { contains, bounds, intersection, area, type MultiPolygon } from "./geometry";
+import { contains, bounds, intersection, area, difference, type MultiPolygon } from "./geometry";
 import { catalog, wallCandidates, sofaCandidates, diningCandidates, oppositeTV, furniture, reducedFurniture } from "./layout-candidates";
-import { placementChecker, doorZones, doorApproaches, mainRegions, local, footprint } from "./layout-space";
+import { placementChecker, doorZones, doorApproaches, mainRegions, local, footprint, usage } from "./layout-space";
 import { groupCirculation, houseCirculation, type CirculationResult } from "./circulation";
 import { passageTopology } from "./circulation-topology";
 import { kitchenOptions, kitchenIssues } from "./kitchen-layout";
@@ -19,10 +21,11 @@ export function defaultLayout(input: Document) {
   const approaches = doorApproaches(d), refinable = approaches.filter((zone, i) => area(zone) > area(reserved[i]) + 1);
   const topology = passageTopology(d, rs), evaluators = new Map(topology.groups.map(g => [g.id, groupCirculation(g)]));
   const preferredPaths = new Map(topology.groups.map(g => [g.id, [...g.portals.flatMap(p => p.zone ? [p.zone] : []), ...evaluators.get(g.id)!.reserve()]]));
+  const livingFallbacks = new Map<string, Furniture[][]>();
   const qualities = new Map<string, { missing: string[]; reduced: number; composition: string[] }>();
   for (const r of rs) {
     if (r.parentRoomId) { issues.push(`${r.room.name}：${r.room.type === "enclosed_recess" ? "附属封闭区域，默认留空" : RECESS_NOTE}`); continue; }
-    const template = catalog.templates[r.room.type];
+    const template = roomTemplate(d,r,rs);
     if (!template) { issues.push(`${r.room.name}：请选择房间用途`); continue; }
     let checks = 0, combinations = 0;
     const group = topology.byRoom.get(r.id)!;
@@ -36,76 +39,152 @@ export function defaultLayout(input: Document) {
       const value=paths.reduce((sum,p)=>box.maxX<=p.box.minX||box.minX>=p.box.maxX||box.maxY<=p.box.minY||box.minY>=p.box.maxY?sum:sum+area(intersection(body,p.polygon))/1e6,0);
       penalties.set(f,value);return value;
     };
+    const preference = roomCompositionPreference(d,r,topology);
     const fixed = Object.values(d.furniture).filter(f => contains(r.polygon, f));
     // 卫浴保留 40 次终态淋浴检查，避免搜索配额耗尽被误判成空间不足。
-    const searchLimit = r.room.type === "bathroom" ? 4960 : 5000;
+    const searchLimit = r.room.type === "bathroom" ? 4960 : r.room.type === "living_dining" ? 4700 : 5000;
     const accept = (f: Furniture, others: Furniture[]) => checks < searchLimit && (++checks > 0) && canPlace(f, [...neighbors, ...others]);
     const makeOption = (items: Furniture[], reduced: number, score: number): Option => {
       const missing = template.filter(c => !items.some(f => f.categoryId === c));
       const has = (categories: string[]) => categories.every(c => items.some(f => f.categoryId === c));
       const composition = r.room.type === "kitchen" ? kitchenIssues(items) : [];
-      const core = r.room.type === "bedroom" ? Number(has(["bed"])) * 2 + Number(has(["wardrobe"])) : r.room.type === "living_dining" ? Number(has(["dining-set"])) + Number(has(["sofa", "coffee-table", "tv-cabinet"])) : r.room.type === "bathroom" ? Number(has(["toilet"])) * 2 + Number(has(["washbasin"])) * 2 + Number(has(["shower"])) : template.length - missing.length;
+      // 客餐厅：分件计分；“餐桌+沙发”高于纯会客组，但孤餐桌不能压过完整会客组。
+      const core = r.room.type === "bedroom" ? Number(has(["bed"])) * 2 + Number(has(["wardrobe"])) : r.room.type === "living_dining" ? Number(has(["dining-set"])) * 2 + Number(has(["sofa"])) + Number(has(["coffee-table"])) + Number(has(["tv-cabinet"])) : r.room.type === "bathroom" ? Number(has(["toilet"])) * 2 + Number(has(["washbasin"])) * 2 + Number(has(["shower"])) : template.length - missing.length;
       const penalty = items.reduce((sum, f) => sum + routePenalty(f), 0);
       // 同等功能完整性和通路下先缩衣柜，再降低床的标准档。
       const sleepTier = r.room.type === "bedroom" ? catalog.categories.bed.sizes.findIndex(size => items.some(f => f.categoryId === "bed" && f.width === size[0] && f.depth === size[1])) : 0;
       return { items, missing, reduced, sleepTier: sleepTier < 0 ? catalog.categories.bed.sizes.length : sleepTier, composition, score: score - penalty, core, circulation: checkCirculation(items) };
     };
     const solve = (zones: MultiPolygon[]): Option => {
-      canPlace = placementChecker(d, r, zones, group.polygon);
+      const checker=placementChecker(d,r,zones,group.polygon),fullBedSpace=new WeakMap<Furniture,boolean>();
+      canPlace=(f,others)=>{
+        if(r.room.type==="bedroom"&&f.categoryId==="bed"&&f.width>1000){
+          let full=fullBedSpace.get(f);if(full===undefined){full=usage(f).every(z=>area(difference(z,group.polygon))<=1);fullBedSpace.set(f,full);}
+          if(!full)return false;
+        }
+        return checker(f,others);
+      };
       let best: Option;
       if (fixed.length) {
         // 不为已有用户方案补件或改位；加载和重复调用均不覆盖实例 ID。
         best = makeOption(fixed, 0, 0);
       } else if (["living", "living_dining", "dining"].includes(r.room.type)) {
-        const dining = r.room.type === "living" ? [] : diningCandidates(d, rs, r, mainRegions(d, r, zones),item=>accept(item,[]));
+        const dining = r.room.type === "living" ? [] : diningCandidates(d, rs, r, mainRegions(d, r, zones),item=>accept(item,[]), 12);
         const sofas = r.room.type === "dining" ? [] : sofaCandidates(d, r, accept, zones);
         // 共线墙常被门窗或导入拓扑拆成多段；方向配额不能被同一朝向的墙段占满。
         const direction = (f: Furniture) => Math.round(f.rotation / 5) % 72;
         const directions = [...new Set(sofas.map(c => direction(c.item)))].slice(0, 4);
         const options: Option[] = [];
-        // 同一 16 组合配额内保留一档餐区减配，避免唯一餐区占位把整个会客组挤掉。
-        const diningChoices = r.room.type === "living_dining" ? [...dining.slice(0, 3), undefined] : dining.length ? dining : [undefined];
-        for (const table of diningChoices) for (const facing of directions.length ? directions : [undefined]) {
-          if (combinations >= 16 || checks >= searchLimit) break;
-          combinations++;
-          const base = table && accept(table.item, []) ? [table.item] : [];
-          let partial: Option | undefined;
-          const groups: { items: Furniture[]; reduced: number; score: number; family:string }[] = [];
-          for (const sofa of sofas.filter(c => direction(c.item) === facing)) {
-            if (checks >= 5000) break;
-            if (!accept(sofa.item, base)) continue;
-            const tvs = oppositeTV(d, sofa.item, r.room.floorElevation ?? 0).filter(c => accept(c.item, [...base, sofa.item])).slice(0, 2);
-            for (const tv of tvs.length ? tvs : [undefined]) {
-              const group = tv ? [sofa.item, tv.item] : [sofa.item];
-              let coffee: Furniture | undefined, coffeeTier = 0;
-              for (const [tier, size] of catalog.categories["coffee-table"].sizes.entries()) {
-                const p = local(sofa.item, 0, sofa.item.depth / 2 + 600 + size[1] / 2);
-                const f = furniture("coffee-table", size, p.x, p.y, sofa.item.rotation);
-                if (accept(f, [...base, ...group])) { coffee = f; coffeeTier = tier; break; }
+        // 同一沙发参加不同餐位组合时复用电视柜实例，让静态几何检查缓存生效。
+        const tvCandidates = new Map<Furniture, ReturnType<typeof oppositeTV>>();
+        const televisions = (sofa: Furniture) => {
+          let list = tvCandidates.get(sofa);
+          if (!list) { list = oppositeTV(d, sofa, r.room.floorElevation ?? 0); tvCandidates.set(sofa, list); }
+          return list;
+        };
+        // 客餐厅有餐桌候选时只搜有餐桌分支；仅当全部有餐桌方案布局硬失败才回退无餐桌。
+        // 先按“能与沙发共置”排序，避免只取到挡通路的中心点耗尽组合配额。
+        const diningChoices = !dining.length ? [undefined]
+          : r.room.type !== "living_dining" ? dining
+          : (() => {
+              const ranked = dining.map(table => {
+                const sofaHits = sofas.filter(s => canPlace(s.item, [table.item]));
+                let tvHits = 0, fullHits = 0;
+                for (const s of sofaHits) {
+                  const tvs = televisions(s.item).filter(c => canPlace(c.item, [table.item, s.item]));
+                  if (!tvs.length) continue;
+                  tvHits++;
+                  const base = [table.item, s.item, tvs[0].item];
+                  outer: for (const gap of [600, 400, 300]) for (const size of catalog.categories["coffee-table"].sizes)
+                    for (const shift of [0, -200, 200, -400, 400]) {
+                      const p = local(s.item, shift, s.item.depth / 2 + gap + size[1] / 2);
+                      if (canPlace(furniture("coffee-table", size, p.x, p.y, s.item.rotation), base)) { fullHits++; break outer; }
+                    }
+                }
+                return { table, hits: sofaHits.length, tvHits, fullHits };
+              }).sort((a, b) => b.fullHits - a.fullHits || b.tvHits - a.tvHits || b.hits - a.hits || b.table.score - a.table.score);
+              // 完整组优先排序，但几何有解不等于通路有解，不能删除其余餐位。
+              return ranked.map(x => x.table).slice(0, 6);
+            })();
+        const hasDining = (o: Option) => o.items.some(f => f.categoryId === "dining-set");
+        const comboLimit = 16;
+        const evaluated = new Set<string>();
+        const evaluate = (choices: (typeof dining[number] | undefined)[], limit = comboLimit) => {
+          for (const table of choices) for (const facing of directions.length ? directions : [undefined]) {
+            const key = `${table ? dining.indexOf(table) : -1}:${facing}`;
+            if (evaluated.has(key)) continue;
+            if (combinations >= limit || checks >= searchLimit) break;
+            evaluated.add(key); combinations++;
+            const base = table && accept(table.item, []) ? [table.item] : [];
+            let partial: Option | undefined;
+            const groups: { items: Furniture[]; reduced: number; score: number; family:string }[] = [];
+            for (const sofa of sofas.filter(c => direction(c.item) === facing)) {
+              if (checks >= 5000) break;
+              if (!accept(sofa.item, base)) continue;
+              const tvs = televisions(sofa.item).filter(c => accept(c.item, [...base, sofa.item])).slice(0, 2);
+              for (const tv of tvs.length ? tvs : [undefined]) {
+                const group = tv ? [sofa.item, tv.item] : [sofa.item];
+                let coffee: Furniture | undefined, coffeeTier = 0;
+                // 有餐桌时尽量保留茶几：净空 600→200，并允许更大左右偏移避开餐桌。
+                const coffeeShifts = table ? [0, -200, 200, -400, 400, -600, 600] : [0];
+                for (const gap of table ? [600, 400, 300, 200] : [600]) {
+                  for (const [tier, size] of catalog.categories["coffee-table"].sizes.entries()) {
+                    for (const shift of coffeeShifts) {
+                      const p = local(sofa.item, shift, sofa.item.depth / 2 + gap + size[1] / 2);
+                      const f = furniture("coffee-table", size, p.x, p.y, sofa.item.rotation);
+                      if (accept(f, [...base, ...group])) { coffee = f; coffeeTier = tier; break; }
+                    }
+                    if (coffee) break;
+                  }
+                  if (coffee) break;
+                }
+                if (coffee) group.push(coffee);
+                groups.push({ family:`${sofa.wallId}:${sofa.tier}:${tv?.wallId}`, items: [...base, ...group], reduced: sofa.tier + (tv?.tier ?? 0) + coffeeTier + (table?.tier ?? 0), score: sofa.score + (table?.score ?? 0) });
               }
-              if (coffee) group.push(coffee);
-              groups.push({ family:`${sofa.wallId}:${sofa.tier}:${tv?.wallId}`, items: [...base, ...group], reduced: sofa.tier + (tv?.tier ?? 0) + coffeeTier + (table?.tier ?? 0), score: sofa.score + (table?.score ?? 0) });
             }
+            // 先比较几何成立的功能组完整性，再分配至多 8 次通路验证。
+            // 缺电视柜的前几个大沙发不能耗尽小沙发完整组的验证机会。
+            groups.sort((a,b)=>b.items.length-a.items.length||a.items.reduce((s,f)=>s+routePenalty(f),0)-b.items.reduce((s,f)=>s+routePenalty(f),0)||a.reduced-b.reduced||b.score-a.score);
+            // 相同墙面的大沙发相近位置不能独占终检名额；先覆盖同等完整的墙面/标准档组合。
+            const selected:typeof groups=[],families=new Set<string>();
+            for(const g of groups){if(g.items.length===groups[0].items.length&&!families.has(g.family)){families.add(g.family);selected.push(g);if(selected.length===8)break;}}
+            for(const g of groups){if(selected.length===8)break;if(!selected.includes(g))selected.push(g);}
+            for (const group of selected) {
+              const option = makeOption(group.items, group.reduced, group.score);
+              if (!partial || better(option, partial)) partial = option;
+              if (partial.circulation.layoutPassed && !partial.missing.length && partial.reduced === 0) break;
+            }
+            options.push(partial ?? makeOption(base, table?.tier ?? 0, table?.score ?? 0));
           }
-          // 先比较几何成立的功能组完整性，再分配至多 8 次通路验证。
-          // 缺电视柜的前几个大沙发不能耗尽小沙发完整组的验证机会。
-          groups.sort((a,b)=>b.items.length-a.items.length||a.items.reduce((s,f)=>s+routePenalty(f),0)-b.items.reduce((s,f)=>s+routePenalty(f),0)||a.reduced-b.reduced||b.score-a.score);
-          // 相同墙面的大沙发相近位置不能独占终检名额；先覆盖同等完整的墙面/标准档组合。
-          const selected:typeof groups=[],families=new Set<string>();
-          for(const g of groups){if(g.items.length===groups[0].items.length&&!families.has(g.family)){families.add(g.family);selected.push(g);if(selected.length===8)break;}}
-          for(const g of groups){if(selected.length===8)break;if(!selected.includes(g))selected.push(g);}
-          for (const group of selected) {
-            const option = makeOption(group.items, group.reduced, group.score);
-            if (!partial || better(option, partial)) partial = option;
-            if (partial.circulation.layoutPassed && !partial.missing.length && partial.reduced === 0) break;
-          }
-          options.push(partial ?? makeOption(base, table?.tier ?? 0, table?.score ?? 0));
+        };
+        // 为无餐组的安全回退保留每个朝向一次比较，避免全体餐位挡路时配额已耗尽。
+        evaluate(diningChoices, r.room.type === "living_dining" && dining.length ? comboLimit - Math.max(1, directions.length) : comboLimit);
+        const hasSofa = (o: Option) => o.items.some(f => f.categoryId === "sofa");
+        // 强制保餐桌的前提是“餐桌+沙发”几何成立；不能为了孤餐桌丢掉整组会客。
+        // 保留无餐桌会客组供共享区域最终终检回退；局部餐位不能凌驾于整组通路。
+        if (r.room.type === "living_dining" && dining.length) {
+          if (combinations < comboLimit && checks < searchLimit) evaluate([undefined]);
+          livingFallbacks.set(r.id, options.filter(o=>!hasDining(o)&&o.circulation.layoutPassed)
+            .sort((a,b)=>better(a,b)?-1:better(b,a)?1:0).map(o=>o.items));
         }
-        const viable = options.some(o => o.items.length) ? options.filter(o => o.items.length) : options;
+        const diningSofaPreferred = r.room.type === "living_dining" && dining.length
+          ? (() => {
+              const withSofa = options.filter(o => hasDining(o) && hasSofa(o) && o.circulation.layoutPassed);
+              const passable = withSofa.filter(o => o.circulation.passed);
+              const safe = passable.length ? passable : withSofa;
+              const withTv = safe.filter(o => o.items.some(f => f.categoryId === "tv-cabinet"));
+              const withCoffee = withTv.filter(o => o.items.some(f => f.categoryId === "coffee-table"));
+              const pool = withCoffee.length ? withCoffee : withTv.length ? withTv : safe;
+              const passed = pool.filter(o => o.circulation.passed);
+              return passed.length ? passed : pool;
+            })()
+          : [];
+        const viable = diningSofaPreferred.length
+          ? diningSofaPreferred
+          : (options.some(o => o.items.length) ? options.filter(o => o.items.length) : options);
         best = viable.length ? viable.reduce((a, b) => better(b, a) ? b : a) : makeOption([], 0, -Infinity);
       } else {
         // 床等锚点换位后重试附属靠墙件，最多回退两层；全部检查共享房间配额。
-        const lists = template.map(c => wallCandidates(d, r, c, c === "bed" ? 60 : 40, f => accept(f, []), zones));
         let saved: Option | undefined;
         if (r.room.type === "kitchen") for (const run of kitchenOptions(d, r, accept)) {
           if (combinations >= 16 || checks >= searchLimit) break;
@@ -114,6 +193,7 @@ export function defaultLayout(input: Document) {
           if (!saved || better(option, saved)) saved = option;
         }
         if (!saved?.circulation.layoutPassed || saved.missing.length) {
+          const lists = template.map(c => wallCandidates(d, r, c, c === "bed" ? 60 : 40, f => accept(f, []), zones, c === "washing-machine" ? 0 : Infinity));
           for(const state of roomOptions(lists,accept,r.room.type === "bathroom" ? "shower" : undefined,routePenalty,r.room.type === "bedroom" ? "bed" : undefined).slice(0,16-combinations)){
             combinations++;const option=makeOption(state.items,state.reduced,state.score);
             if(!saved||better(option,saved))saved=option;
@@ -128,20 +208,38 @@ export function defaultLayout(input: Document) {
       return best;
     };
     // 缺件或通路不合格时，用剩余配额扩展推拉门旁候选；家具齐全也可能挡路。
-    let best = solve(approaches);
+    // 厨房使用真实门扇/中央通道禁区，让推拉门两侧的连续台面直接参选。
+    // 整门宽的接近区不是门扇扫掠区；仍须通过使用面与完整通路终检。
+    let best = solve(r.room.type === "kitchen" ? reserved : approaches);
     if (!fixed.length && (best.missing.length || !best.circulation.layoutPassed) && combinations < 16 && checks < searchLimit && refinable.some(zone => area(intersection(zone, r.polygon)) > 1)) {
       const refined = solve(reserved);
       // 扩池不能丢掉已验证的核心类别；预算耗尽或没有严格改善就保留原结果。
       if (refined.missing.length <= best.missing.length && best.items.every(f => refined.items.some(n => n.categoryId === f.categoryId)) && better(refined, best)) best = refined;
     }
     canPlace = placementChecker(d, r, reserved, group.polygon);
+    if(!fixed.length&&r.room.type==="bathroom"&&best.circulation.layoutPassed&&["toilet","washbasin"].every(c=>best.items.some(f=>f.categoryId===c))){
+      const items=improveBathroom(d,r,best.items,accept,items=>{const check=checkCirculation(items);return check.layoutPassed&&(!best.circulation.passagePassed||check.passagePassed);},preference,()=>checks<searchLimit);
+      if(items!==best.items)best=makeOption(items,best.reduced,best.score);
+    }
     if(!fixed.length&&!best.missing.length&&best.circulation.layoutPassed){
-      const items=optionalFurniture(d,r,best.items,accept,items=>checkCirculation(items).layoutPassed);
-      if(items.length>best.items.length)best=makeOption(items,best.reduced,best.score);
+      const items=optionalFurniture(d,r,best.items,accept,items=>{const check=checkCirculation(items);return check.layoutPassed&&(!best.circulation.passagePassed||check.passagePassed);},preference);
+      if(items.some((f,i)=>f!==best.items[i]))best=makeOption(items,best.reduced,best.score);
+    }
+    // 首档在常规与推拉门扩池均失败后再试登记的紧凑规格；不放宽任何硬约束。
+    if(!fixed.length&&best.missing.includes("washing-machine")){
+      const candidates=wallCandidates(d,r,"washing-machine",40,f=>accept(f,best.items),reserved).filter(c=>c.tier>0);
+      for(const candidate of candidates){
+        if(combinations>=16||checks>=searchLimit)break;
+        if(!accept(candidate.item,best.items))continue;
+        combinations++;
+        const option=makeOption([...best.items,candidate.item],best.reduced+candidate.tier,best.score);
+        if(option.circulation.layoutPassed&&(!best.circulation.passagePassed||option.circulation.passagePassed)){best=option;break;}
+      }
     }
     const requirements = roomRequirements(d, r, best.items, (f, others) => { checks++; return canPlace(f, [...neighbors, ...others]); });
     best.missing = requirements.missing;
-    const smaller = best.items.some(reducedFurniture);
+    // 减配只统计模板核心件；optional 小规格冰箱等不把整房打成减配。
+    const smaller = best.items.some(f => reducedFurniture(f) && template.includes(f.categoryId));
     best.reduced=Number(smaller || requirements.omitted.length > 0);
     const reasons = [...requirements.reasons, ...best.missing.map(c => `${catalog.categories[c].label} 未找到可用标准位置`), ...best.composition];
     qualities.set(r.id, { missing: best.missing, reduced: best.reduced, composition: best.composition });
@@ -150,6 +248,36 @@ export function defaultLayout(input: Document) {
     const grade = best.missing.length || !best.circulation.passed ? "需调整" : best.reduced ? "减配" : "完整";
     if (!fixed.length) best.items.forEach((f, index) => { let id = `auto-${r.id}-${index}`; while (d.furniture[id]) id += "-new"; d.furniture[id] = f; });
     results.push({ roomId: r.id, grade, reasons, checks, combinations, circulation: best.circulation });
+  }
+  // 共享组必须在其它房间布置后再验证餐位；局部合格不能替代整组使用通路。
+  for(const r of rs.filter(r=>!r.parentRoomId&&r.room.type==="living_dining")){
+    if(Object.values(input.furniture).some(f=>contains(r.polygon,f)))continue;
+    const result=results.find(v=>v.roomId===r.id);if(!result)continue;
+    const group=topology.byRoom.get(r.id)!,evaluator=evaluators.get(group.id)!;
+    const entries=Object.entries(d.furniture).filter(([,f])=>contains(group.polygon,f));
+    if(evaluator.evaluate(entries.map(([,f])=>f)).layoutPassed)continue;
+    const table=entries.find(([,f])=>f.categoryId==="dining-set"&&contains(r.polygon,f));if(!table)continue;
+    const others=entries.filter(([id])=>id!==table[0]).map(([,f])=>f);
+    const check=placementChecker(d,r,reserved,group.polygon);
+    const candidates=diningCandidates(d,rs,r,mainRegions(d,r,reserved),f=>result.checks<5000&&++result.checks>0&&check(f,others),12);
+    // 至多 12 次整组终检。找不到合法餐位时仅在移除餐桌确实恢复通路后回退。
+    const replacement=candidates.find(c=>evaluator.evaluate([...others,c.item]).layoutPassed);
+    if(replacement)d.furniture[table[0]]=replacement.item;
+    else {
+      const adjacent=others.filter(f=>!contains(r.polygon,f));
+      const fallback=livingFallbacks.get(r.id)?.find(items=>items.every(f=>result.checks<5000&&++result.checks>0&&check(f,[...adjacent,...items.filter(o=>o!==f)]))&&evaluator.evaluate([...adjacent,...items]).layoutPassed);
+      if(fallback){
+        for(const [id,f] of entries)if(contains(r.polygon,f))delete d.furniture[id];
+        fallback.forEach((f,i)=>{d.furniture[`auto-${r.id}-${i}`]=f;});
+      }else if(evaluator.evaluate(others).layoutPassed)delete d.furniture[table[0]];
+      else continue;
+    }
+    const items=Object.values(d.furniture).filter(f=>contains(r.polygon,f));
+    const requirements=roomRequirements(d,r,items),template=roomTemplate(d,r,rs)!;
+    const smaller=items.some(f=>template.includes(f.categoryId)&&reducedFurniture(f));
+    qualities.set(r.id,{missing:requirements.missing,reduced:Number(smaller),composition:[]});
+    result.reasons=[...requirements.reasons,...requirements.missing.map(c=>`${catalog.categories[c].label} 未找到可用标准位置`),...(smaller?["部分家具已使用较小标准规格"]:[])];
+    if(result.checks>=5000)result.reasons.push("已达到本房间搜索配额，保留当前方案");
   }
   // 后放房间也可能改变共享通路；整户家具齐备后统一终检，不能沿用中间成功结果。
   const finalChecks = new Map(topology.groups.map(group => [group.id, evaluators.get(group.id)!.evaluate(Object.values(d.furniture).filter(f => contains(group.polygon, f)))]));

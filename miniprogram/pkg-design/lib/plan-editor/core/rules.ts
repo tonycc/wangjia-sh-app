@@ -1,4 +1,5 @@
 import { isOpenShower } from "./shower";
+import { isRug } from "./floor-items";
 import { catalog } from "./layout";
 import type { Document } from "./model";
 import { box, union, area, difference, intersection, contains, bounds, polygon } from "./geometry";
@@ -20,7 +21,7 @@ export function placementProblems(d:Document,rs:Region[]):PlacementProblem[]{
     if(Object.values(d.structuralElements).some(e=>e.kind==="beam"&&e.bottom!=null&&e.top!=null&&base+item.f.height>e.bottom&&base<e.top&&area(intersection(polygon(e.polygon),item.footprint))>1))result.push({id:item.id,message:"家具与低梁冲突"});
   }
   for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
-    const a=entries[i],b=entries[j];if(a.b.maxX<=b.b.minX||b.b.maxX<=a.b.minX||a.b.maxY<=b.b.minY||b.b.maxY<=a.b.minY)continue;
+    const a=entries[i],b=entries[j];if(isRug(a.f)||isRug(b.f))continue;if(a.b.maxX<=b.b.minX||b.b.maxX<=a.b.minX||a.b.maxY<=b.b.minY||b.b.maxY<=a.b.minY)continue;
     if(area(intersection(a.footprint,b.footprint))>1){result.push({id:a.id,message:"家具相互重叠"},{id:b.id,message:"家具相互重叠"});}
   }
   return result.filter((p,i)=>result.findIndex(q=>q.id===p.id&&q.message===p.message)===i).map(p=>({...p,message:`${catalog.categories[d.furniture[p.id].categoryId]?.label??"家具"}：${p.message}`}));

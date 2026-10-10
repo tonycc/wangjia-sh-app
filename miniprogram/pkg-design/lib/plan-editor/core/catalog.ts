@@ -27,7 +27,9 @@ export default {
     "shoe-cabinet": {"label": "鞋柜", "sizes": [[1200, 350, 1000], [800, 350, 1000]], "symbol": "shoe-cabinet"},
     "storage-cabinet": {"label": "储物柜", "sizes": [[1200, 450, 1800], [800, 450, 1800]], "symbol": "storage-cabinet"},
     "refrigerator": {"label": "冰箱", "sizes": [[900, 700, 1800], [600, 650, 1750]], "symbol": "refrigerator"},
-    "vanity": {"label": "浴室柜", "sizes": [[1000, 500, 850], [600, 500, 850]], "symbol": "vanity"}
+    "vanity": {"label": "浴室柜", "sizes": [[1000, 500, 850], [600, 500, 850]], "symbol": "vanity"},
+    "side-table": {"label": "边几", "sizes": [[500, 500, 550], [400, 400, 550]], "symbol": "side-table"},
+    "rug": {"label": "地毯", "sizes": [[2400, 1700, 10], [2000, 1400, 10], [1600, 1200, 10]], "symbol": "rug"}
   },
   templates: {"hallway": [], "bedroom": ["bed", "wardrobe"], "living": ["sofa", "coffee-table", "tv-cabinet"], "living_dining": ["sofa", "coffee-table", "tv-cabinet", "dining-set"], "dining": ["dining-set"], "kitchen": ["sink", "stove", "kitchen-cabinet"], "bathroom": ["toilet", "washbasin", "shower"], "study": ["desk"], "balcony": ["washing-machine"]}
 };

@@ -51,11 +51,20 @@ function adjacent(a: Furniture, b: Furniture): boolean {
 export function kitchenIssues(items: Furniture[]): string[] {
   const modules = items.filter(f => ["sink", "stove", "kitchen-cabinet"].includes(f.categoryId));
   if (!["sink", "stove", "kitchen-cabinet"].every(c => modules.some(f => f.categoryId === c))) return [];
-  const reached = new Set([0]), queue = [0];
-  for (let i = 0; i < queue.length; i++) modules.forEach((f, k) => {
-    if (!reached.has(k) && adjacent(modules[queue[i]], f)) { reached.add(k); queue.push(k); }
-  });
-  const reasons = reached.size === modules.length ? [] : ["厨房柜体未形成连续台面"];
+  // 按相接关系分段：水槽与灶台所在的主台面必须连续；U 形、双排厨房允许另有副台面，
+  // 但副台面须与主台面同高，并且总长不少于 1200 mm 或带有冰箱，零散单柜仍视为未形成连续台面。
+  const runs: Furniture[][] = [], seen = new Set<Furniture>();
+  for (const start of modules) {
+    if (seen.has(start)) continue;
+    const run = [start]; seen.add(start);
+    for (let i = 0; i < run.length; i++) for (const f of modules) if (!seen.has(f) && adjacent(run[i], f)) { seen.add(f); run.push(f); }
+    runs.push(run);
+  }
+  const main = runs.find(run => run.some(f => f.categoryId === "sink"));
+  const fridges = items.filter(f => f.categoryId === "refrigerator");
+  const valid = !!main && main.some(f => f.categoryId === "stove") && runs.every(run => run === main
+    || run.every(f => Math.abs(f.height - main[0].height) <= 2) && (run.reduce((n, f) => n + f.width, 0) >= 1200 || run.some(f => fridges.some(g => adjacent(f, { ...g, height: f.height })))));
+  const reasons = valid ? [] : ["厨房柜体未形成连续台面"];
   if (modules.some(a => a.categoryId === "sink" && modules.some(b => b.categoryId === "stove" && adjacent(a, b))))
     reasons.push("水槽与灶台之间缺少备餐柜");
   return reasons;

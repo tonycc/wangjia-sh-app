@@ -49,7 +49,8 @@ describe("凹角次卧的双人床与衣柜联合改善", () => {
     const before=JSON.stringify(base),accept=placementChecker(input,r,doorZones(input));
     let evaluations=0;
     const result=optionalFurniture(input,r,base,accept,()=>{evaluations++;return false;});
-    expect(evaluations).toBeGreaterThan(0);expect(evaluations).toBeLessThanOrEqual(8);
+    // 补件按类别使用独立配额（换床、衣柜、床头柜、书桌），总通路检查不超过 16 次。
+    expect(evaluations).toBeGreaterThan(0);expect(evaluations).toBeLessThanOrEqual(16);
     expect(result).toEqual(base);expect(JSON.stringify(base)).toBe(before);
   });
 

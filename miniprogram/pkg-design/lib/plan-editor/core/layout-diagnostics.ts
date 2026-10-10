@@ -33,7 +33,7 @@ export function layoutDiagnostics(d: Document, rs = regions(d)) {
     results.push({ roomId: r.id, grade, reasons });
     issues.push(`${r.room.name}：${grade}${reasons.length ? `；${reasons.join("；")}` : ""}`);
   }
-  issues.push(analysis.house.entryReason);
+  issues.push(...analysis.house.notes, analysis.house.entryReason);
   return { issues: [...new Set(issues)], problemIds, results, house: analysis.house };
 }
 // 兼容本开发分支早期的本机缓存：只去除可识别的旧布局结论，保留结构导入提示。
@@ -42,6 +42,6 @@ export function importNotes(notes: string[], rs: Region[]): string[] {
     const prefix = `${r.room.name}：`;
     if (!note.startsWith(prefix)) return false;
     const value = note.slice(prefix.length);
-    return /^(完整|减配|需调整)(；|$)/.test(value) || value.endsWith("未找到标准尺寸位置，需手动调整");
+    return /^(完整|减配|需调整)(；|$)/.test(value) || value.endsWith("未找到标准尺寸位置，需手动调整") || value.endsWith("已按可通行入口处理，请确认");
   }) && !["入户门按外墙洞口推定，请确认", "未识别外墙入户门，暂以客厅门为起点，请确认", "未识别入户门，请确认户型入口"].includes(note));
 }

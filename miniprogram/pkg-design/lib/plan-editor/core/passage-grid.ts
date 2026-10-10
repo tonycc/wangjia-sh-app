@@ -1,4 +1,5 @@
 import { isOpenShower } from "./shower";
+import { isRug } from "./floor-items";
 import type { Furniture, Point } from "./model";
 import { bounds, contains, distance, wallPolygon, type MultiPolygon } from "./geometry";
 export interface GridResult { seen: Uint8Array; indices: number[]; parents: Int32Array }
@@ -10,7 +11,8 @@ function segmentClearance(a: Point, b: Point, c: Point, d: Point): number {
   return Math.min(toSegment(a,c,d),toSegment(b,c,d),toSegment(c,a,b),toSegment(d,a,b));
 }
 // 同一开放组共享静态地面。动态家具只更新附近格子，避免每次遍历全网格 × 全家具。
-export function passageGrid(polygon: MultiPolygon, targets: Point[]) {
+// shift 以格宽为单位平移格心（0 或 0.5）；上层在判为不通时用平移网格重试，消除对齐偏差。
+export function passageGrid(polygon: MultiPolygon, targets: Point[], shift: { x: number; y: number } = { x: 0, y: 0 }) {
   const b = bounds(polygon), width = b.maxX - b.minX, depth = b.maxY - b.minY;
   let cell = Math.max(100, Math.sqrt(width * depth / 20000));
   while (Math.ceil(width / cell) * Math.ceil(depth / cell) > 20000) cell *= 1.01;
@@ -35,7 +37,7 @@ export function passageGrid(polygon: MultiPolygon, targets: Point[]) {
   };
   // 仅缓存静态相邻格边；动态家具仍逐次检查。
   const links=new Float64Array(count*2).fill(-1);
-  const point = (i: number) => i >= count ? targets[i-count] : ({ x: b.minX + (i % cols + .5) * cell, y: b.minY + (Math.floor(i / cols) + .5) * cell });
+  const point = (i: number) => i >= count ? targets[i-count] : ({ x: b.minX + (i % cols + .5 + shift.x) * cell, y: b.minY + (Math.floor(i / cols) + .5 + shift.y) * cell });
   const nodeCount = count + targets.length, ground = new Float64Array(nodeCount);
   for (let i = 0; i < nodeCount; i++) { const p = point(i); ground[i] = contains(polygon, p) ? boundaryDistance(p) : -1; }
   const range = (extent: ReturnType<typeof bounds>) => ({ x0: Math.max(0, Math.floor((extent.minX - b.minX) / cell)), x1: Math.min(cols - 1, Math.floor((extent.maxX - b.minX) / cell)),
@@ -48,7 +50,7 @@ export function passageGrid(polygon: MultiPolygon, targets: Point[]) {
     return indices.sort((a, b) => distance(point(a), p) - distance(point(b), p));
   });
   function evaluate(furniture: Furniture[]) {
-    const clearance = ground.slice(), bodies = furniture.filter(f=>!isOpenShower(f)).map(f => ({ ...f, cos: Math.cos(f.rotation * Math.PI / 180), sin: Math.sin(f.rotation * Math.PI / 180) }));
+    const clearance = ground.slice(), bodies = furniture.filter(f=>!isOpenShower(f)&&!isRug(f)).map(f => ({ ...f, cos: Math.cos(f.rotation * Math.PI / 180), sin: Math.sin(f.rotation * Math.PI / 180) }));
     type Body = typeof bodies[number];
     const bodyDistance = (p: Point, f: Body) => {
       const dx = p.x - f.x, dy = p.y - f.y, x = Math.abs(dx * f.cos + dy * f.sin) - f.width / 2, y = Math.abs(-dx * f.sin + dy * f.cos) - f.depth / 2;

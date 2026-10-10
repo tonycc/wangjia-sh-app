@@ -116,8 +116,8 @@ export class EditorStore {
     const entries = Object.entries(this.document.furniture).filter(([, f]) => contains(r.polygon, f));
     if (entries.some(([, f]) => f.locked)) throw new Error("请先解锁房间内的家具");
     const input = clone(this.document); entries.forEach(([key]) => { delete input.furniture[key]; });
-    for (const [key, room] of Object.entries(input.rooms)) if (key !== id) room.type = "unknown";
-    const result = defaultLayout(input), edits: Edit[] = entries.map(([key, before]) => ({ field: "furniture", id: key, before }));
+    // 其他房间保持真实类型：门向推断、入户门识别和朝门偏好都依赖房间类型。
+    const result = defaultLayout(input, { only: id }), edits: Edit[] = entries.map(([key, before]) => ({ field: "furniture", id: key, before }));
     let serial = 0;
     for (const [key, after] of Object.entries(result.document.furniture)) if (!input.furniture[key]) {
       let fresh: string; do { fresh = `reset-f-${++serial}`; } while (this.issued.has(fresh));

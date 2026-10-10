@@ -1,4 +1,5 @@
 // 漫游仅改变视角，结构、家具与保存文档均保持不变。
+import { isRug } from "./floor-items";
 import type { Document, Point } from "./model";
 import { regions, structuralSurfaces, isConcealedRegion, type Surface, type Region } from "./projection";
 import { add, sub, mul, unit, contains, box, union, bounds, distance, projection, lerp } from "./geometry";
@@ -13,7 +14,8 @@ export function walkSpace(d: Document, rs = regions(d)) {
     return [box(center.x, center.y, o.width, w.thickness + 4, Math.atan2(u.y,u.x)*180/Math.PI)];
   });
   const ground = union(floor, ...thresholds);
-  const furniture = Object.values(d.furniture);
+  // 地毯贴地可行走，不作为漫游障碍。
+  const furniture = Object.values(d.furniture).filter(f => !isRug(f));
   const valid = (p: Point, elevation: number) => {
     if (!contains(ground,p)) return false;
     for(const rings of ground) for(const ring of rings) for(let i=0;i<ring.length;i++){

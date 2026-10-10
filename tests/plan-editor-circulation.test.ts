@@ -205,3 +205,30 @@ it.each([799,801])("旋转 37 度的窄通道 %s mm 仍按连续净空判断",wi
   const r=passageGrid(floor,[rotate(1000,1000),rotate(4000,1000)]).evaluate([]).flood(400);
   expect(r.indices.every(i=>i>=0&&!!r.seen[i])).toBe(width>=800);
 });
+
+it("卫生间常规 700 mm 门只归属卫生间，不让客厅整组带结构问题", () => {
+  const d = house(false); d.rooms.right.type = "bathroom"; d.rooms.right.name = "卫生间"; d.openings.between.width = 700;
+  const topology = passageTopology(d, regions(d));
+  expect(topology.byRoom.get("left")!.structuralReasons).not.toContain("原有门洞净宽不足 800 mm，需核对结构尺寸");
+  expect(topology.byRoom.get("right")!.structuralReasons).not.toContain("原有门洞净宽不足 800 mm，需核对结构尺寸");
+  const result = analyzeCirculation(d);
+  expect(result.checks.get(topology.byRoom.get("left")!.id)!.structuralReasons).toEqual([]);
+  expect(result.house.unreachableRooms).toEqual([]);
+});
+it("公共区域之间的窄门仍按结构问题提示（多门一侧）", () => {
+  const d = house(false); d.openings.between.width = 700;
+  const topology = passageTopology(d, regions(d));
+  expect(topology.byRoom.get("left")!.structuralReasons).toContain("原有门洞净宽不足 800 mm，需核对结构尺寸");
+  d.rooms.right.type = "bedroom"; d.rooms.left.type = "bathroom";
+  // 私密一侧（此处为左侧多门房间）才承担窄门提示。
+  expect(passageTopology(d, regions(d)).byRoom.get("left")!.structuralReasons).toContain("原有门洞净宽不足 800 mm，需核对结构尺寸");
+});
+it.each([[-50, true, true], [-200, true, true], [0, true, false], [-250, false, false]])("下沉 %s mm 的房间按门槛容差判断入口并单独提示", (level, reachable, noted) => {
+  const d = house(false); d.rooms.right.type = "bathroom"; d.rooms.right.name = "卫生间"; d.rooms.right.floorElevation = level as number;
+  const before = JSON.stringify(d), result = analyzeCirculation(d);
+  expect(result.house.unreachableRooms.includes("right")).toBe(!reachable);
+  expect(result.house.notes.some(v => v.startsWith("卫生间：门洞下沿高出地面"))).toBe(noted);
+  expect(layoutDiagnostics(d).issues.some(v => v.includes("已按可通行入口处理"))).toBe(noted);
+  expect(importNotes(layoutDiagnostics(d).issues, regions(d)).some(v => v.includes("已按可通行入口处理"))).toBe(false);
+  expect(JSON.stringify(d)).toBe(before);
+});

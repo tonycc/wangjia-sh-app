@@ -1,4 +1,5 @@
 import { isOpenShower } from "./shower";
+import { isRug } from "./floor-items";
 import { doorDirections } from "./door-directions";
 // 布置共用的几何约束；候选与终检使用同一门区、使用空间口径。
 import type { Document, Furniture, Point } from "./model";
@@ -10,11 +11,13 @@ export function local(f: Furniture, x: number, y: number): Point {
   return { x: f.x + x * Math.cos(a) - y * Math.sin(a), y: f.y + x * Math.sin(a) + y * Math.cos(a) };
 }
 // 宽门前的完整净空作为布置偏好；推拉门没有平开扇扫过的区域。
-export function doorApproaches(d: Document): MultiPolygon[] { return openingZones(d, false); }
-export function doorZones(d: Document): MultiPolygon[] { return openingZones(d, true); }
-function openingZones(d: Document, slidingPassage: boolean): MultiPolygon[] {
+export function doorApproaches(d: Document): MultiPolygon[] { return openingZones(d, false).flatMap(g => g.zones); }
+export function doorZones(d: Document): MultiPolygon[] { return openingZones(d, true).flatMap(g => g.zones); }
+// 每扇门一组禁区（通行带 + 超出通行带的门扇扫掠区）；按门对应时必须用分组，不能按扁平下标。
+export function doorZoneGroups(d: Document, slidingPassage = true): { id: string; zones: MultiPolygon[] }[] { return openingZones(d, slidingPassage); }
+function openingZones(d: Document, slidingPassage: boolean): { id: string; zones: MultiPolygon[] }[] {
   const directions = doorDirections(d);
-  return Object.entries(d.openings).filter(([, o]) => o.kind !== "window").flatMap(([id, o]) => {
+  return Object.entries(d.openings).filter(([, o]) => o.kind !== "window").map(([id, o]) => {
     const w = d.walls[o.wallId], a = d.nodes[w.a], u = unit(sub(d.nodes[w.b], a));
     const p = add(a, mul(u, o.offset));
     // 推拉门仍保留与通行入口一致的中央 800 mm 净空，两侧各向房内延伸 1 m。
@@ -28,7 +31,7 @@ function openingZones(d: Document, slidingPassage: boolean): MultiPolygon[] {
     const extra = swing?.clearance.filter(shape => shape.flat(2).some(([x, y]) =>
       Math.abs((x - p.x) * u.x + (y - p.y) * u.y) > width / 2 + 1e-6
       || Math.abs((x - p.x) * v.x + (y - p.y) * v.y) > 1000 + 1e-6)) ?? [];
-    return [passage, ...extra];
+    return { id, zones: [passage, ...extra] };
   });
 }
 export function entrances(d: Document, r: Region): Point[] {
@@ -47,7 +50,8 @@ export function usage(f: Furniture, singleBedSide: 1 | -1 = 1): MultiPolygon[] {
   if (isOpenShower(f)) return [footprint(f)];
   // 900 方形柜是目录中的独占转角模块，开启面朝局部右前方。
   if(f.categoryId==="kitchen-cabinet"&&f.width===900&&f.depth===900){const p=local(f,700,700);return [box(p.x,p.y,500,500,f.rotation)];}
-  if (f.categoryId === "coffee-table") return [];
+  // 茶几、边几从沙发上取用，地毯贴地，均不单独预留使用区。
+  if (f.categoryId === "coffee-table" || f.categoryId === "side-table" || isRug(f)) return [];
   if (["bed", "kids-bed"].includes(f.categoryId)) return (f.width <= 1000 ? [singleBedSide] : [-1, 1]).map(side => {
     const p = local(f, side * (f.width / 2 + 300), 250);
     return box(p.x, p.y, 600, f.depth - 500, f.rotation);
@@ -61,6 +65,21 @@ export function usage(f: Furniture, singleBedSide: 1 | -1 = 1): MultiPolygon[] {
 }
 // 双人床优先保留双侧通行；仅长边贴地面边界时允许从另一侧上下床。
 // 使用空间规则供候选、编辑诊断和通路终检共用，不保存人为的左右侧标记。
+// 茶几与沙发配套使用：茶几可以放进沙发前方的使用区，但与沙发正面至少留 300 mm 腿部空间。
+// 其他家具仍不能占用沙发使用区；该例外在候选、放置检查、诊断与通路终检中口径一致。
+export function sharesUsage(owner: Furniture, item: Furniture): boolean {
+  if (owner.categoryId !== "sofa" || item.categoryId !== "coffee-table") return false;
+  const a = owner.rotation * Math.PI / 180, front = { x: -Math.sin(a), y: Math.cos(a) };
+  return (item.x - owner.x) * front.x + (item.y - owner.y) * front.y - owner.depth / 2 - item.depth / 2 >= 300 - 1e-6;
+}
+// 通路终检用的「能走到使用区」范围：沙发前有配套茶几时，人从茶几两侧进出，范围向两侧各放宽 300 mm。
+export function accessZones(f: Furniture, others: Furniture[]): MultiPolygon[] {
+  if (f.categoryId === "sofa" && others.some(o => sharesUsage(f, o))) {
+    const p = local(f, 0, f.depth / 2 + 300);
+    return [box(p.x, p.y, f.width + 600, 600, f.rotation)];
+  }
+  return usage(f);
+}
 export const isBed = (f: Furniture) => ["bed", "kids-bed"].includes(f.categoryId);
 export const singleSidedBed = (f: Furniture) => isBed(f) && f.width <= 1000;
 export function usageAlternatives(f: Furniture, room?: MultiPolygon): MultiPolygon[][] {
@@ -74,7 +93,7 @@ export function usageAlternatives(f: Furniture, room?: MultiPolygon): MultiPolyg
   return alternatives;
 }
 export function clearUsageAlternatives(f: Furniture, room: MultiPolygon, others: Furniture[]): MultiPolygon[][] {
-  return usageAlternatives(f,room).filter(zones => zones.every(z => area(difference(z, room)) <= 1 && others.every(o => isOpenShower(o) || area(intersection(z, footprint(o))) <= 1)));
+  return usageAlternatives(f,room).filter(zones => zones.every(z => area(difference(z, room)) <= 1 && others.every(o => isOpenShower(o) || isRug(o) || sharesUsage(f, o) || area(intersection(z, footprint(o))) <= 1)));
 }
 export function usable(f: Furniture, room: MultiPolygon, others: Furniture[]): boolean {
   const items=[...others,f];
@@ -112,12 +131,15 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
           && (r.room.floorElevation ?? 0) < e.top && overlaps(body, e.polygon));
       staticChecks.set(f, valid);
     }
-    return valid && !others.some(o=>overlaps(body,shape(o).body)) && choices.some(zones=>zones.every(z=>others.every(o=>isOpenShower(o)||!overlaps(z,shape(o).body)))) && !others.some(o => {
+    if (valid && isRug(f)) return true;
+    const solid = others.filter(o => !isRug(o));
+    return valid && !solid.some(o=>overlaps(body,shape(o).body)) && choices.some(zones=>zones.every(z=>solid.every(o=>isOpenShower(o)||sharesUsage(f,o)||!overlaps(z,shape(o).body)))) && !solid.some(o => {
       const other=shape(o);
       if(overlaps(body,other.body))return true;
+      if(sharesUsage(o,f))return false;
       // 不能为了容纳新家具，把床的使用侧切换到已被第三件家具占据的一侧。
       return !isOpenShower(f) && !other.choices.some(zones=>zones.every(z=>!overlaps(body,z)
-        && (!isBed(o) || others.every(p=>p===o||!overlaps(z,shape(p).body)))));
+        && (!isBed(o) || solid.every(p=>p===o||!overlaps(z,shape(p).body)))));
     });
   };
 }

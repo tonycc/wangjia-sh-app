@@ -1,14 +1,19 @@
 import { isOpenShower } from "./shower";
+import { isRug } from "./floor-items";
 import type { Document, Furniture } from "./model";
 import { regions, type Region } from "./projection";
 import { catalog } from "./layout-candidates";
-import { usage, isBed, clearUsageAlternatives, footprint, doorZones } from "./layout-space";
+import { accessZones, isBed, clearUsageAlternatives, footprint, doorZoneGroups } from "./layout-space";
 import { millimeterPrecision, contains, area, intersection } from "./geometry";
 import { passageTopology, type PassageGroup, type PassageTopology } from "./circulation-topology";
 import { passageGrid } from "./passage-grid";
 export interface CirculationResult { passed: boolean; layoutPassed: boolean; passagePassed: boolean; reasons: string[]; structuralReasons: string[]; cells: number }
 export function groupCirculation(group: PassageGroup) {
-  const grid = passageGrid(group.accessPolygon ?? group.polygon, group.targets);
+  const floor = group.accessPolygon ?? group.polygon, grid = passageGrid(floor, group.targets);
+  // 格心与走廊中线的偏差最多半格；判为不通时依次换用 x、y 方向平移半格的网格重试，
+  // 任一网格找到精确净空的连续路径即为可通行。仍按精确半径判断，不会放行更窄的通道。
+  const shifted: ReturnType<typeof passageGrid>[] = [];
+  const alternates = () => { if (!shifted.length) for (const shift of [{ x: .5, y: 0 }, { x: 0, y: .5 }, { x: .5, y: .5 }]) shifted.push(passageGrid(floor, group.targets, shift)); return shifted; };
   const doorCount = group.targets.length - group.portals.reduce((s, p) => s + p.candidates.length, 0);
   let offset = doorCount;
   const portalTargets = group.portals.map(p => { const indices = p.candidates.map((_, i) => offset + i); offset += indices.length; return indices; });
@@ -16,12 +21,15 @@ export function groupCirculation(group: PassageGroup) {
     && r.indices.slice(0, doorCount).every(i => i >= 0 && r.seen[i])
     && portalTargets.filter(indices => indices.length).every(indices => indices.some(k => r.indices[k] >= 0 && r.seen[r.indices[k]]));
   const compute = (furniture: Furniture[]): CirculationResult => {
-    const state = grid.evaluate(furniture), access = state.flood(250), reasons: string[] = [];
-    const passage = group.targets.length > 1 ? state.flood(400) : access;
+    const state = grid.evaluate(furniture), reasons: string[] = [];
+    let access = state.flood(250), accessGrid = grid;
+    if (!connected(access)) for (const g of alternates()) { const r = g.evaluate(furniture).flood(250); if (connected(r)) { access = r; accessGrid = g; break; } }
+    let passage = group.targets.length > 1 ? state.flood(400) : access;
+    if (group.targets.length > 1 && !connected(passage)) for (const g of alternates()) { const r = g.evaluate(furniture).flood(400); if (connected(r)) { passage = r; break; } }
     if (!connected(passage) && group.targets.length > 1) reasons.push("房门或开放分区之间未找到连续 800 mm 通道");
     if (group.targets.length && !connected(access)) reasons.push("入口或房内通路受阻");
-    for (const f of furniture) if (!(isBed(f) ? clearUsageAlternatives(f,group.polygon,furniture.filter(o=>o!==f)) : [usage(f)])
-      .some(zones=>zones.every(zone=>grid.reaches(access.seen,zone))))
+    for (const f of furniture) if (!(isBed(f) ? clearUsageAlternatives(f,group.polygon,furniture.filter(o=>o!==f)) : [accessZones(f,furniture)])
+      .some(zones=>zones.every(zone=>accessGrid.reaches(access.seen,zone))))
       reasons.push(`${catalog.categories[f.categoryId]?.label ?? "家具"}的使用空间无法从入口到达`);
     return { passed: !reasons.length && !group.structuralReasons.length, layoutPassed: !reasons.length, passagePassed: connected(access) && portalTargets.every(indices => indices.length > 0),
       reasons: [...new Set([...group.structuralReasons, ...reasons])], structuralReasons: group.structuralReasons, cells: grid.count };
@@ -40,10 +48,10 @@ export function createCirculation(d: Document, r: Region): (furniture: Furniture
   return groupCirculation(group).evaluate;
 }
 export const circulation = (d: Document, r: Region, furniture: Furniture[]) => createCirculation(d, r)(furniture);
-export interface HouseCirculation { passed: boolean; entryReason: string; unreachableRooms: string[]; blockedDoors: string[] }
+export interface HouseCirculation { passed: boolean; entryReason: string; notes: string[]; unreachableRooms: string[]; blockedDoors: string[] }
 export function houseCirculation(d: Document, topology: PassageTopology, checks: Map<string, CirculationResult>): HouseCirculation {
-  const zones = doorZones(d), doorIds = Object.entries(d.openings).filter(([, o]) => o.kind !== "window").map(([id]) => id);
-  const bodies = Object.values(d.furniture).filter(f=>!isOpenShower(f)).map(footprint), blockedDoors = doorIds.filter((_, i) => bodies.some(body => area(intersection(body, zones[i])) > 1));
+  const bodies = Object.values(d.furniture).filter(f=>!isOpenShower(f)&&!isRug(f)).map(footprint);
+  const blockedDoors = doorZoneGroups(d).filter(g => bodies.some(body => g.zones.some(zone => area(intersection(body, zone)) > 1))).map(g => g.id);
   const edges = new Map(topology.groups.map(g => [g.id, new Set<string>()]));
   for (const door of topology.doors) {
     if (blockedDoors.includes(door.id) || millimeterPrecision(door.width) < 500) continue;
@@ -59,7 +67,7 @@ export function houseCirculation(d: Document, topology: PassageTopology, checks:
     for (const next of edges.get(id) ?? []) if (!reached.has(next)) { reached.add(next); queue.push(next); }
   }
   const unreachableRooms = topology.groups.filter(g => !reached.has(g.id)).flatMap(g => g.rooms.map(r => r.id));
-  return { passed: !!entry && !unreachableRooms.length && !blockedDoors.length && [...checks.values()].every(c => c.passagePassed), entryReason: topology.entryReason, unreachableRooms, blockedDoors };
+  return { passed: !!entry && !unreachableRooms.length && !blockedDoors.length && [...checks.values()].every(c => c.passagePassed), entryReason: topology.entryReason, notes: topology.notes ?? [], unreachableRooms, blockedDoors };
 }
 // 编辑后仅派生诊断，不移动、删除或保存家具；同一入口也供自动布局终检使用。
 export function analyzeCirculation(d: Document, rs = regions(d)) {

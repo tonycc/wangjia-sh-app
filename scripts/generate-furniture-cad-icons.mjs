@@ -305,6 +305,23 @@ function storageCabinet(g) {
   ].join("");
 }
 
+// 地毯：外框加内衬边线，两端短流苏；压在沙发、茶几下方绘制。
+function rug(g) {
+  return [
+    g.rect(2, 3, 96, 94, 0.5, "soft"),
+    g.rect(7, 9, 86, 82, 0.5, "detail"),
+    ...[20, 35, 50, 65, 80].flatMap((v) => [g.line(v, 0, v, 3), g.line(v, 97, v, 100)]),
+  ].join("");
+}
+
+// 边几：方形台面加内圆（台灯或圆盘）。
+function sideTable(g) {
+  return [
+    g.rect(6, 6, 88, 88, 1),
+    g.circle(50, 50, 26),
+  ].join("");
+}
+
 function diningTable(g) {
   return [g.rect(4, 4, 92, 92, 2)].join("");
 }
@@ -357,6 +374,8 @@ const iconSpecs = [
   ["shoe-cabinet.svg", "鞋柜", 400, 140, shoeCabinet],
   ["coat-rack.svg", "挂衣架", 400, 240, coatRack],
   ["storage-cabinet.svg", "储物柜", 400, 200, storageCabinet],
+  ["side-table.svg", "边几", 300, 300, sideTable],
+  ["rug.svg", "地毯", 400, 280, rug],
 ];
 
 // 开放湿区用角标和花洒表达，不画实体围挡或淋浴底盘。

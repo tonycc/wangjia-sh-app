@@ -222,7 +222,9 @@ it("真实开放厨房户型补回卧室衣柜，通路和已保存摆放不变"
   const input=sample("kujiale-feb996a6f4ce"),result=defaultLayout(input),r=regions(result.document).find(r=>r.id==="room-59")!;
   const items=Object.values(result.document.furniture).filter(f=>contains(r.polygon,f));
   expect(items.map(f=>f.categoryId)).toEqual(expect.arrayContaining(["bed","wardrobe"]));
-  expect(result.results.find(v=>v.roomId===r.id)!.grade).toBe("减配");
+  // 衣柜按墙段可用长度加宽后不再使用较小标准档，等级由「减配」提升为「完整」。
+  expect(items.find(f=>f.categoryId==="wardrobe")!.width).toBeGreaterThan(1200);
+  expect(result.results.find(v=>v.roomId===r.id)!.grade).toBe("完整");
   expect(result.house.passed).toBe(true);
   expect(defaultLayout(input)).toEqual(result);
   expect(placementProblems(result.document,regions(result.document))).toEqual([]);
@@ -235,7 +237,9 @@ it("卧室先缩衣柜再缩床，真实次卧升级双人床且不改写历史�
   const r=regions(result.document).find(r=>r.id==="room-107")!;
   const items=Object.values(result.document.furniture).filter(f=>contains(r.polygon,f));
   expect(items.find(f=>f.categoryId==="bed")).toMatchObject({width:1800,depth:2000});
-  expect(items.find(f=>f.categoryId==="wardrobe")).toMatchObject({width:1800,depth:600});
+  // 衣柜先取标准档，再按所在墙段的剩余长度加宽（100 mm 取整）。
+  expect(items.find(f=>f.categoryId==="wardrobe")).toMatchObject({depth:600});
+  expect(items.find(f=>f.categoryId==="wardrobe")!.width).toBeGreaterThanOrEqual(1800);
   expect(result.results.find(v=>v.roomId===r.id)!.circulation.layoutPassed).toBe(true);
   expect(result.house.passed).toBe(true);
   expect(placementProblems(result.document,regions(result.document))).toEqual([]);

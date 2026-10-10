@@ -6,13 +6,17 @@ export interface DoorSide { roomId: string; point: Point }
 export interface PassageDoor { id: string; width: number; center: Point; sides: DoorSide[]; approach?: MultiPolygon }
 export interface OpenPortal { id: string; rooms: string[]; center?: Point; zone?: MultiPolygon; candidates: Point[] }
 export interface PassageGroup { id: string; rooms: Region[]; polygon: MultiPolygon; accessPolygon?: MultiPolygon; targets: Point[]; doors: PassageDoor[]; portals: OpenPortal[]; structuralReasons: string[] }
-export interface PassageTopology { groups: PassageGroup[]; byRoom: Map<string, PassageGroup>; doors: PassageDoor[]; reserved: MultiPolygon[]; entry?: PassageDoor; entryReason: string }
+export interface PassageTopology { groups: PassageGroup[]; byRoom: Map<string, PassageGroup>; doors: PassageDoor[]; reserved: MultiPolygon[]; entry?: PassageDoor; entryReason: string; notes: string[] }
+// 门槛石、下沉卫生间等常见高差不超过一级台阶时仍按入口处理，另给提示；超过则视为不可通行。
+export const THRESHOLD_TOLERANCE = 200;
+// 门的归属按私密程度判断：窄门只影响更私密一侧的房间，公共区域不因卫生间、阳台的常规窄门被标红。
+const privacy = (type: string) => ["bathroom", "balcony"].includes(type) ? 2 : ["bedroom", "study", "kitchen"].includes(type) ? 1 : 0;
 export function passageTopology(d: Document, rs: Region[]): PassageTopology {
   // 窗台凹口不是需要步入的独立房间，也不制造跨低墙的通行口。
   const attachments = rs.filter(r => r.parentRoomId);
   rs = rs.filter(r => !r.parentRoomId);
   const locate = (p: Point) => rs.find(r => contains(r.polygon, p));
-  const doors: PassageDoor[] = [];
+  const doors: PassageDoor[] = [], notes: string[] = [];
   // 家具归属与放置仍用房间地面；只为通路网格补门洞附近的可行走范围。
   const ground=rs.length?union(rs[0].polygon,...rs.slice(1).map(r=>r.polygon)):[];
   for (const [id, o] of Object.entries(d.openings)) {
@@ -22,8 +26,11 @@ export function passageTopology(d: Document, rs: Region[]): PassageTopology {
     const sides: DoorSide[] = [];
     for (const side of [-1, 1]) {
       const room = locate(add(center, mul(n, side * (w.thickness / 2 + 25))));
-      if (room && w.bottom + o.sill <= (room.room.floorElevation ?? 0) + 20)
+      const step = room ? millimeterPrecision(w.bottom + o.sill - (room.room.floorElevation ?? 0)) : Infinity;
+      if (room && step <= THRESHOLD_TOLERANCE) {
         sides.push({ roomId: room.id, point: add(center, mul(n, side * (w.thickness / 2 + 450))) });
+        if (step > 20) notes.push(`${room.room.name}：门洞下沿高出地面 ${Math.round(step)} mm，已按可通行入口处理，请确认`);
+      }
     }
     const angle=Math.atan2(u.y,u.x)*180/Math.PI;
     const bridge=box(center.x,center.y,o.width,w.thickness+2,angle);
@@ -96,7 +103,9 @@ export function passageTopology(d: Document, rs: Region[]): PassageTopology {
       portals.push(portal);
     }
     if (!groupDoors.length) structuralReasons.push("未识别可验证的房间入口");
-    if (groupDoors.length > 1 && groupDoors.some(door => millimeterPrecision(door.width) < 800)) structuralReasons.push("原有门洞净宽不足 800 mm，需核对结构尺寸");
+    const rank = (roomId: string) => privacy(rs.find(r => r.id === roomId)!.room.type);
+    const owns = (door: PassageDoor) => Math.max(...door.sides.filter(s => ids.has(s.roomId)).map(s => rank(s.roomId))) >= Math.max(...door.sides.map(s => rank(s.roomId)));
+    if (groupDoors.length > 1 && groupDoors.some(door => millimeterPrecision(door.width) < 800 && owns(door))) structuralReasons.push("原有门洞净宽不足 800 mm，需核对结构尺寸");
     targets.push(...portals.flatMap(p => p.candidates));
     const accessPolygon=union(polygon,...groupDoors.map(door=>door.approach!));
     const group = { id, rooms, polygon, accessPolygon, targets, doors: groupDoors, portals, structuralReasons: [...new Set(structuralReasons)] };
@@ -107,6 +116,6 @@ export function passageTopology(d: Document, rs: Region[]): PassageTopology {
   const exterior = doors.filter(door => door.sides.length === 1);
   const entry = exterior.find(door => living.has(door.sides[0].roomId)) ?? exterior[0]
     ?? doors.find(door => door.sides.some(s => living.has(s.roomId)));
-  return { groups, byRoom, doors, reserved, entry, entryReason: !entry ? "未识别入户门，请确认户型入口"
+  return { groups, byRoom, doors, reserved, notes: [...new Set(notes)], entry, entryReason: !entry ? "未识别入户门，请确认户型入口"
     : exterior.includes(entry) ? "入户门按外墙洞口推定，请确认" : "未识别外墙入户门，暂以客厅门为起点，请确认" };
 }

@@ -2,6 +2,7 @@ import { roomView, inRoomView, clipRoomView } from "./room-view";
 import { structureDisplay, isDisplayAttachment } from "./structure-display";
 import { doorDirections } from "../core/door-directions";
 import { furnitureSymbol } from "../core/dining";
+import { isRug } from "../core/floor-items";
 import { handles } from "../core/handles";
 import { floorMaterials } from "../core/materials";
 import type { Guide } from "../core/snap";
@@ -23,7 +24,9 @@ export function fit(d: Document, width: number, height: number): Viewport {
 // 文档坐标 Y 向上；屏幕坐标 Y 向下。只在投影边界转换，不改写方案。
 export function screen(v: Viewport, p: Point): Point { return { x: (p.x - v.x) * v.scale + v.width / 2, y: (v.y - p.y) * v.scale + v.height / 2 }; }
 export function world(v: Viewport, p: Point): Point { return { x: (p.x - v.width / 2) / v.scale + v.x, y: (v.height / 2 - p.y) / v.scale + v.y }; }
-export function hit(d: Document, p: Point, roomId?: string): string | null { const view = roomView(d, roomId); return inRoomView(view, p) ? Object.entries(d.furniture).reverse().find(([, f]) => inRoomView(view, f) && contains(box(f.x, f.y, f.width, f.depth, f.rotation), p))?.[0] ?? null : null; }
+export function hit(d: Document, p: Point, roomId?: string): string | null { const view = roomView(d, roomId); return inRoomView(view, p) ? layered(d).reverse().find(([, f]) => inRoomView(view, f) && contains(box(f.x, f.y, f.width, f.depth, f.rotation), p))?.[0] ?? null : null; }
+// 地毯压在其他家具下方：先画地毯，点选时最后命中。
+const layered = (d: Document) => { const entries = Object.entries(d.furniture); return [...entries.filter(([, f]) => isRug(f)), ...entries.filter(([, f]) => !isRug(f))]; };
 function fill(ctx: CanvasRenderingContext2D, p: MultiPolygon, color: string) { ctx.fillStyle = color; ctx.beginPath(); for (const poly of p)
   for (const ring of poly) {
     ring.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
@@ -157,7 +160,7 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
   }else structure(ctx,d,v,rs,presentation);
   const view = roomView(d, presentation.onlyRoom, rs);
   ctx.save();transform(ctx,v);clipRoomView(ctx, view);
-  for (const [id, f] of Object.entries(d.furniture)) {
+  for (const [id, f] of layered(d)) {
     if (!inRoomView(view, f)) continue;
     ctx.save();
     ctx.translate(f.x, f.y);

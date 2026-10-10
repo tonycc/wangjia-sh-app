@@ -4,6 +4,7 @@ import type { Region } from "./projection";
 import { area, difference, distance, projection, lerp } from "./geometry";
 import type { PassageTopology } from "./circulation-topology";
 import { entrances, local, usage } from "./layout-space";
+import { backSupport } from "./layout-quality";
 
 export function roomCompositionPreference(d:Document,r:Region,topology:PassageTopology):(items:Furniture[])=>number {
   const connected=topology.doors.filter(o=>o.sides.some(s=>s.roomId===r.id));
@@ -25,7 +26,11 @@ export function roomCompositionPreference(d:Document,r:Region,topology:PassageTo
         return t>=0&&t<=1&&distance(head,lerp(a,b,t))<=w.thickness/2+20
           &&Math.abs(t*distance(a,b)-o.offset)<(o.width+bed.width)/2;
       });
-      const score=Number(both)*4+bed.width/3000+(door?distance(bed,door)/2000:0)-Number(underWindow)*.35;
+      // 床头墙（扣除门洞）两侧各能放下 450 mm 床头柜时加分，两侧余量越均衡越好。
+      const support=backSupport(d,r,bed),left=support?support.offset-bed.width/2-support.free[0]:0,right=support?support.free[1]-support.offset-bed.width/2:0;
+      const headWall=support?Number(left>=450)*.75+Number(right>=450)*.75-Math.min(1,Math.abs(left-right)/2000)*Number(left+right>=900):0;
+      // 床头墙加分最多 0.09，只在同尺寸床位之间起作用，不改变「先缩衣柜再缩床」的尺寸优先级。
+      const score=Number(both)*4+bed.width/3000+(door?distance(bed,door)/2000:0)-Number(underWindow)*.35+headWall*.035;
       bedScores.set(bed,score);return score;
     }
     if(r.room.type==="bathroom"&&doors.length){

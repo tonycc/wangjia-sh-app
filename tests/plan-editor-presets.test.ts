@@ -4,8 +4,9 @@ import { emptyDocument } from "../miniprogram/pkg-design/lib/plan-editor/core/mo
 import { catalog, furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
 import { furnitureSurfaces } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { presets } from "../miniprogram/pkg-design/lib/plan-editor/core/presets";
-it("26 类全部标准档及预设保持真实占地，开放湿区只绘制地面",()=>{
-  const d=emptyDocument("preset","00000000-0000-4000-8000-000000000001","预设回归");expect(Object.keys(catalog.categories)).toHaveLength(26);
+// 第二轮新增边几、地毯两类（目录 v1 未发布，追加类别不改变既有规格）。
+it("28 类全部标准档及预设保持真实占地，开放湿区只绘制地面",()=>{
+  const d=emptyDocument("preset","00000000-0000-4000-8000-000000000001","预设回归");expect(Object.keys(catalog.categories)).toHaveLength(28);
   for(const [category,spec]of Object.entries(catalog.categories))for(const size of spec.sizes)for(const preset of presets(category))for(const angle of [0,37,90]){
     const f={...furniture(category,size,1300,1700,angle),presetId:preset.id};d.furniture={f};const surfaces=furnitureSurfaces(d,[]);
     expect(surfaces.length).toBeGreaterThan(0);expect(Math.min(...surfaces.map(s=>s.bottom))).toBe(0);expect(Math.max(...surfaces.map(s=>s.top))).toBe(isOpenShower(f)?4:size[2]);

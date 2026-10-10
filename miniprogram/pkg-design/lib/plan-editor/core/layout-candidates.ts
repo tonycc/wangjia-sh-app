@@ -18,9 +18,9 @@ export function furniture(categoryId: string, size: number[], x: number, y: numb
   return { categoryId, presetId: `${categoryId}-1`, x, y, rotation: ((rotation % 360) + 360) % 360,
     width: size[0], depth: size[1], height: size[2], origin: "auto", locked: false };
 }
-interface WallSpan { wallId: string; start: number; end: number; side: number }
+export interface WallSpan { wallId: string; start: number; end: number; side: number }
 const spanCache = new WeakMap<Region, { document: Document; spans: WallSpan[] }>();
-function roomWallSpans(d: Document, r: Region): WallSpan[] {
+export function roomWallSpans(d: Document, r: Region): WallSpan[] {
   const cached = spanCache.get(r); if (cached?.document === d) return cached.spans;
   const spans: WallSpan[] = [];
   for (const [wallId, w] of Object.entries(d.walls)) {
@@ -82,12 +82,11 @@ export function sideBedCandidates(d: Document, r: Region, valid: (f: Furniture) 
 export function sofaCandidates(d:Document,r:Region,valid:(f:Furniture,others:Furniture[])=>boolean, reserved: MultiPolygon[] = doorZones(d)):Candidate[]{
   const original=wallCandidates(d,r,"sofa",60,undefined,reserved),paired:Candidate[]=[];
   const checked=original.filter(c=>valid(c.item,[])).map(c=>({candidate:c,paired:oppositeTV(d,c.item,r.room.floorElevation ?? 0).some(tv=>valid(tv.item,[c.item]))}));
-  // 已有几何完整的对向关系时直接使用原池；只有缺失对向关系才扩展，节约预算。
-  if(checked.some(c=>c.paired))return original;
+  // 始终补充由电视柜位置反推的对位沙发（每档最多 8 个）：门窗让正对位置不可用时，沙发跟随电视柜对齐中轴。
   const pairedCounts=catalog.categories.sofa.sizes.map(()=>0);
   const spans=roomWallSpans(d,r),tvs=wallCandidates(d,r,"tv-cabinet",40,undefined,reserved);
   for(const [tier,size] of catalog.categories.sofa.sizes.entries())for(const tv of tvs)for(const span of spans){
-    if(pairedCounts[tier]>=40)continue;
+    if(pairedCounts[tier]>=8)continue;
     const w=d.walls[span.wallId],a=d.nodes[w.a],u=unit(sub(d.nodes[w.b],a)),n=mul(normal(u),span.side);
     const facing=normal({x:Math.cos(tv.item.rotation*Math.PI/180),y:Math.sin(tv.item.rotation*Math.PI/180)});
     if(dot(n,facing)>-.998)continue;
@@ -125,25 +124,37 @@ function collectCandidates(d: Document, r: Region, category: string, limit: numb
       const a = d.nodes[w.a], b = d.nodes[w.b], len = distance(a, b), u = unit(sub(b, a)), n = normal(u);
       if (len < width + 20) continue;
       const openings = Object.values(d.openings).filter(o => o.wallId === wallId);
-      let spans = roomSpans ? roomSpans.filter(s => s.wallId === wallId).map(s => [s.start, s.end, s.side])
-        : [[w.thickness / 2 + 10, len - w.thickness / 2 - 10, 0]];
+      // 第 4、5 项保留本房间完整墙段，门洞拆分后仍按房间墙段计算长度与居中。
+      let spans = roomSpans ? roomSpans.filter(s => s.wallId === wallId).map(s => [s.start, s.end, s.side, s.start, s.end])
+        : [[w.thickness / 2 + 10, len - w.thickness / 2 - 10, 0, w.thickness / 2 + 10, len - w.thickness / 2 - 10]];
       for (const o of openings.filter(o => o.kind !== "window" || height > w.bottom + o.sill - (r.room.floorElevation ?? 0))) {
         const lo = o.offset - o.width / 2 - 10, hi = o.offset + o.width / 2 + 10;
-        spans = spans.flatMap(([start, end, side]) => hi <= start || lo >= end ? [[start, end, side]] : [[start, Math.max(start, lo), side], [Math.min(end, hi), end, side]]);
+        spans = spans.flatMap(([start, end, side, from, to]) => hi <= start || lo >= end ? [[start, end, side, from, to]] : [[start, Math.max(start, lo), side, from, to], [Math.min(end, hi), end, side, from, to]]);
       }
-      for (const [start, end, roomSide] of spans.filter(([a, b]) => b - a >= Math.max(300, width))) {
+      for (const [start, end, roomSide, from, to] of spans.filter(([a, b]) => b - a >= Math.max(300, width))) {
+        const center = (from + to) / 2, spanLength = Math.max(1, to - from);
         const positions=[(start + end) / 2, start + width / 2, end - width / 2];
+        // 本房间墙段正中（未被门洞截断时）也是候选，床、电视柜等居中件不必依赖拆分后的片段中点。
+        if (center - width / 2 >= start - .5 && center + width / 2 <= end + .5 && !positions.some(t => Math.abs(t - center) < 1)) positions.unshift(center);
         // 床靠边时也应留出上下床空间；保留原位置，补充按使用侧净空内移的位置。
         if(["bed","kids-bed"].includes(category)) {
           const left=width<=1000?0:600,right=600;
           if(end-start>=width+left+right)positions.push(start+width/2+600,end-width/2-600);
         }
+        // 书桌可放在窗下：低于窗台时补「与窗居中」和「与窗边对齐」的位置，采光面朝向使用者。
+        const lowWindows = category === "desk" ? openings.filter(o => o.kind === "window" && height <= w.bottom + o.sill - (r.room.floorElevation ?? 0)) : [];
+        for (const o of lowWindows) for (const t of [o.offset, o.offset - (o.width - width) / 2, o.offset + (o.width - width) / 2])
+          if (t - width / 2 >= start - .5 && t + width / 2 <= end + .5 && !positions.some(v => Math.abs(v - t) < 1)) positions.push(t);
         for (const t of positions) for (const side of roomSide ? [roomSide] : [1, -1]) {
           const p = add(add(a, mul(u, t)), mul(n, side * (w.thickness / 2 + depth / 2 + 10)));
           if (!contains(r.polygon, p)) continue;
           const away = doors.length ? Math.min(...doors.map(q => distance(p, q))) : 0;
-          const score = away / 1000 + len / 4000 - Math.abs(t - len / 2) / len - tier * .25
-            - (openings.some(o => o.kind === "window" && Math.abs(o.offset - t) < (o.width + width) / 2) ? 1 : 0);
+          const window = openings.some(o => o.kind === "window" && Math.abs(o.offset - t) < (o.width + width) / 2);
+          // 窗下居中优先于贴窗边；其余挡窗位置仍扣分。
+          const underWindow = lowWindows.some(o => Math.abs(o.offset - t) <= Math.max(0, (o.width - width) / 2) + .5);
+          const centered = lowWindows.some(o => Math.abs(o.offset - t) < 1);
+          const score = away / 1000 + spanLength / 4000 - Math.abs(t - center) / spanLength - tier * .25
+            + (centered ? .75 : underWindow ? .5 : window ? -1 : 0);
           result.push({ item: furniture(category, size, p.x, p.y, Math.atan2(u.y, u.x) * 180 / Math.PI + (side < 0 ? 180 : 0)), score, wallId, tier });
         }
       }

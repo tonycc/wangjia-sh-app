@@ -39,6 +39,89 @@ function clippingInput(p: MultiPolygon): MultiPolygon {
 export const intersection = (a: MultiPolygon, b: MultiPolygon): MultiPolygon => clip.intersection(clippingInput(a), clippingInput(b));
 export const difference = (a: MultiPolygon, ...b: MultiPolygon[]): MultiPolygon => b.length ? clip.difference(clippingInput(a), ...b.map(clippingInput)) : a;
 export const union = (a: MultiPolygon, ...b: MultiPolygon[]): MultiPolygon => clip.union(clippingInput(a), ...b.map(clippingInput));
+// 布置检查的热点只比较「重叠/越界面积是否超过 1 mm²」。家具、使用区、门区多为凸多边形：
+// 以凸形为裁剪窗口，用 Sutherland–Hodgman 把另一方（可为凹形、带洞、多块）逐环裁剪后求面积，
+// 结果与通用布尔运算一致（仅有浮点噪声）；两方都不是凸形时回退到通用布尔运算。
+type Ring = Pair[];
+const rounded = (ring: Pair[]): Ring => {
+  const r = ring.map(([x, y]): Pair => [millimeterPrecision(x), millimeterPrecision(y)]);
+  return r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r;
+};
+const convexCache = new WeakMap<MultiPolygon, Ring | null>();
+function convexRing(p: MultiPolygon): Ring | null {
+  let value = convexCache.get(p);
+  if (value !== undefined) return value;
+  value = null;
+  if (p.length === 1 && p[0].length === 1) {
+    const ring = rounded(p[0][0]);
+    if (ring.length >= 3 && ring.length <= 16) {
+      let sign = 0, convex = true;
+      for (let i = 0; i < ring.length && convex; i++) {
+        const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length], [cx, cy] = ring[(i + 2) % ring.length];
+        const z = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+        if (Math.abs(z) < 1e-9) continue;
+        if (!sign) sign = Math.sign(z); else if (Math.sign(z) !== sign) convex = false;
+      }
+      if (convex && sign) value = sign > 0 ? ring : [...ring].reverse();
+    }
+  }
+  convexCache.set(p, value);
+  return value;
+}
+function ringArea(ring: Ring): number {
+  let s = 0;
+  for (let i = 0; i < ring.length; i++) { const [x, y] = ring[i], [u, v] = ring[(i + 1) % ring.length]; s += x * v - u * y; }
+  return Math.abs(s) / 2;
+}
+// clip 为逆时针凸多边形；subject 可为任意简单环（凹形也成立，退化的零宽连接不影响面积）。
+function clipConvex(subject: Ring, clip: Ring): Ring {
+  let output = subject;
+  for (let i = 0; i < clip.length && output.length; i++) {
+    const [ax, ay] = clip[i], [bx, by] = clip[(i + 1) % clip.length];
+    const side = ([x, y]: Pair) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    const input = output; output = [];
+    for (let j = 0; j < input.length; j++) {
+      const p = input[j], q = input[(j + 1) % input.length], sp = side(p), sq = side(q);
+      if (sp >= 0) output.push(p);
+      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); output.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+  }
+  return output;
+}
+const boundsCache = new WeakMap<MultiPolygon, { minX: number; minY: number; maxX: number; maxY: number }>();
+function cachedBounds(p: MultiPolygon) {
+  let value = boundsCache.get(p);
+  if (!value) { value = bounds(p); boundsCache.set(p, value); }
+  return value;
+}
+const ringsCache = new WeakMap<MultiPolygon, Ring[][]>();
+function roundedRings(p: MultiPolygon): Ring[][] {
+  let value = ringsCache.get(p);
+  if (!value) { value = p.map(rings => rings.map(rounded)); ringsCache.set(p, value); }
+  return value;
+}
+// 区域 p 落在凸形 window 内的面积：外环面积减去洞的面积，多块相加。
+function areaWithin(p: MultiPolygon, window: Ring): number {
+  return roundedRings(p).reduce((sum, rings) => sum + rings.reduce((v, ring, i) => v + (i === 0 ? 1 : -1) * ringArea(clipConvex(ring, window)), 0), 0);
+}
+export function overlapArea(a: MultiPolygon, b: MultiPolygon): number {
+  if (!a.length || !b.length) return 0;
+  const x = cachedBounds(a), y = cachedBounds(b);
+  if (x.maxX <= y.minX || y.maxX <= x.minX || x.maxY <= y.minY || y.maxY <= x.minY) return 0;
+  const p = convexRing(a);
+  if (p) return areaWithin(b, p);
+  const q = convexRing(b);
+  return q ? areaWithin(a, q) : area(intersection(a, b));
+}
+// a 超出 region 的面积；a 为凸形时等于 a 的面积减去 region 落在 a 内的面积。
+export function outsideArea(a: MultiPolygon, region: MultiPolygon): number {
+  const ring = convexRing(a);
+  if (!ring) return area(difference(a, region));
+  if (!region.length) return ringArea(ring);
+  const x = cachedBounds(a), y = cachedBounds(region);
+  if (x.maxX <= y.minX || y.maxX <= x.minX || x.maxY <= y.minY || y.maxY <= x.minY) return ringArea(ring);
+  return Math.max(0, ringArea(ring) - areaWithin(region, ring));
+}
 export function contains(p: MultiPolygon, point: Point): boolean {
   const inRing = (ring: Pair[]): boolean => {
     let inside = false;

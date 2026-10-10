@@ -4,7 +4,7 @@ import { doorDirections } from "./door-directions";
 // 布置共用的几何约束；候选与终检使用同一门区、使用空间口径。
 import type { Document, Furniture, Point } from "./model";
 import type { Region } from "./projection";
-import { add, sub, mul, unit, normal, box, polygon, bounds, contains, area, difference, intersection, distance, type MultiPolygon } from "./geometry";
+import { add, sub, mul, unit, normal, box, polygon, bounds, contains, distance, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
 export const footprint = (f: Furniture) => box(f.x, f.y, f.width, f.depth, f.rotation);
 export function local(f: Furniture, x: number, y: number): Point {
   const a = f.rotation * Math.PI / 180;
@@ -88,12 +88,12 @@ export function usageAlternatives(f: Furniture, room?: MultiPolygon): MultiPolyg
   if(isBed(f)&&room)for(const side of [-1,1]){
     // 50 mm 探测带大部分在房间外，表示长边紧贴墙，而非被其他家具挤占。
     const p=local(f,side*(f.width/2+25),0),strip=box(p.x,p.y,50,f.depth-20,f.rotation);
-    if(area(difference(strip,room))>=50*(f.depth-20)*.75)alternatives.push([full[side===-1?1:0]]);
+    if(outsideArea(strip,room)>=50*(f.depth-20)*.75)alternatives.push([full[side===-1?1:0]]);
   }
   return alternatives;
 }
 export function clearUsageAlternatives(f: Furniture, room: MultiPolygon, others: Furniture[]): MultiPolygon[][] {
-  return usageAlternatives(f,room).filter(zones => zones.every(z => area(difference(z, room)) <= 1 && others.every(o => isOpenShower(o) || isRug(o) || sharesUsage(f, o) || area(intersection(z, footprint(o))) <= 1)));
+  return usageAlternatives(f,room).filter(zones => zones.every(z => outsideArea(z, room) <= 1 && others.every(o => isOpenShower(o) || isRug(o) || sharesUsage(f, o) || overlapArea(z, footprint(o)) <= 1)));
 }
 export function usable(f: Furniture, room: MultiPolygon, others: Furniture[]): boolean {
   const items=[...others,f];
@@ -107,7 +107,7 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
   const boxes = new WeakMap<MultiPolygon, ReturnType<typeof bounds>>();
   const shape = (f: Furniture) => {
     let value = shapes.get(f);
-    if (!value) { value = { body: footprint(f), choices: usageAlternatives(f,usageArea).filter(zones=>zones.every(z=>area(difference(z,usageArea))<=1)) }; shapes.set(f, value); }
+    if (!value) { value = { body: footprint(f), choices: usageAlternatives(f,usageArea).filter(zones=>zones.every(z=>outsideArea(z,usageArea)<=1)) }; shapes.set(f, value); }
     return value;
   };
   const extent = (p: MultiPolygon) => {
@@ -118,7 +118,7 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
   const overlaps = (a: MultiPolygon, b: MultiPolygon) => {
     const x = extent(a), y = extent(b);
     if (x.maxX <= y.minX || y.maxX <= x.minX || x.maxY <= y.minY || y.maxY <= x.minY) return false;
-    return area(intersection(a, b)) > 1;
+    return overlapArea(a, b) > 1;
   };
   const beams = Object.values(d.structuralElements).filter(e => e.kind === "beam" && e.bottom != null && e.top != null)
     .map(e => ({ bottom: e.bottom!, top: e.top!, polygon: polygon(e.polygon) }));
@@ -126,7 +126,7 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
     const { body, choices } = shape(f);
     let valid = staticChecks.get(f);
     if (valid == null) {
-      valid = (!isOpenShower(f) || r.room.type === "bathroom") && area(difference(body, r.polygon)) <= 1 && choices.length > 0
+      valid = (!isOpenShower(f) || r.room.type === "bathroom") && outsideArea(body, r.polygon) <= 1 && choices.length > 0
         && (isOpenShower(f) || !reserved.some(z => overlaps(body, z))) && !beams.some(e => (r.room.floorElevation ?? 0) + f.height > e.bottom
           && (r.room.floorElevation ?? 0) < e.top && overlaps(body, e.polygon));
       staticChecks.set(f, valid);
@@ -159,9 +159,12 @@ export function mainRegions(d: Document, r: Region, reserved: MultiPolygon[]): M
   let cell = Math.max(50, Math.sqrt(width * depth / 40000));
   while (Math.ceil(width / cell) * Math.ceil(depth / cell) > 40000) cell *= 1.01;
   const cols = Math.ceil(width / cell), rows = Math.ceil(depth / cell), free = new Uint8Array(cols * rows);
+  // 先按包围框筛掉与本房间无关的门区，逐格判断时也先比包围框（框外的点必不在多边形内）。
+  const room = bounds(r.polygon), zones = reserved.map(z => ({ z, e: bounds(z) }))
+    .filter(({ e }) => !(e.maxX < room.minX || e.minX > room.maxX || e.maxY < room.minY || e.minY > room.maxY));
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const world = restore(b.minX + (x + .5) * cell, b.minY + (y + .5) * cell);
-    free[y * cols + x] = contains(r.polygon, world) && !reserved.some(z => contains(z, world)) ? 1 : 0;
+    free[y * cols + x] = contains(r.polygon, world) && !zones.some(({ z, e }) => world.x >= e.minX && world.x <= e.maxX && world.y >= e.minY && world.y <= e.maxY && contains(z, world)) ? 1 : 0;
   }
   const result: MainRegion[] = [];
   for (let part = 0; part < 3; part++) {

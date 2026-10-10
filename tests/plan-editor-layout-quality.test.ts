@@ -21,7 +21,7 @@ it("卧室：床头靠墙，大中卧室按床头墙容量配床头柜，衣柜�
   const list = metrics();
   expect(find(list, "bed-centered").every(m => m.passed)).toBe(true);
   expect(find(list, "wardrobe-coverage").every(m => m.passed)).toBe(true);
-  // 7.4 m² 小卧室：1800 床与衣柜使用区之间放不下床头柜；按「先缩衣柜再缩床」约定不为床头柜缩床，暂不纳入断言。
-  expect(find(list, "nightstands").filter(m => m.passed).length).toBeGreaterThanOrEqual(2);
-  expect(list.filter(m => m.passed).length).toBeGreaterThanOrEqual(13);
+  // 7.4 m² 小卧室改用 1500 床后也配上床头柜，对比样本全部指标达标。
+  expect(find(list, "nightstands").every(m => m.passed)).toBe(true);
+  expect(list.every(m => m.passed)).toBe(true);
 });

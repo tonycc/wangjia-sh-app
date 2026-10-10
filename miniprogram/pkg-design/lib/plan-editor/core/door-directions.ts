@@ -1,7 +1,7 @@
 // 开门方向仅由结构和用途派生；推定结果不写回来源字段，也不随家具移动而改变。
 import type { Document, Opening, Point } from "./model";
 import { floors, collinearOpenings } from "./topology";
-import { add, sub, mul, unit, normal, segmentDistance, contains, bounds, area, polygon, wallPolygon, union, difference, intersection, type MultiPolygon } from "./geometry";
+import { add, sub, mul, unit, normal, segmentDistance, contains, bounds, area, polygon, wallPolygon, union, difference, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
 export interface DoorSwing {
   hinge: Point; tip: Point; closed: Point; radius: number; start: number; end: number; anticlockwise: boolean;
   sector: MultiPolygon; leaf: MultiPolygon; clearance: MultiPolygon[];
@@ -48,7 +48,7 @@ export function doorDirections(d: Document): Map<string, DoorDirection> {
   const overlaps = (a: MultiPolygon, b: MultiPolygon) => {
     const x = extent(a), y = extent(b);
     return !(x.maxX <= y.minX || y.maxX <= x.minX || x.maxY <= y.minY || y.maxY <= x.minY)
-      && area(intersection(a, b)) > 1;
+      && overlapArea(a, b) > 1;
   };
   const doors = Object.entries(d.openings).filter(([, o]) => o.kind === "swing_door");
   // 与房间投影一致地匹配锚点，不依赖投影模块，避免 2D/3D 的循环依赖。
@@ -86,8 +86,8 @@ export function doorDirections(d: Document): Map<string, DoorDirection> {
       for (const hinge of ["start", "end"] as const) {
         if (o.hinge && o.hinge !== hinge) continue;
         const opening = { ...o, hinge, swingSide: side.side }, swing = doorSwing(d, opening)!;
-        if (area(difference(swing.sector, available)) > 1
-          || area(difference(swing.leaf, leafAvailable)) > 1
+        if (outsideArea(swing.sector, available) > 1
+          || outsideArea(swing.leaf, leafAvailable) > 1
           || wallBodies.some(wall => (wall.id === o.wallId ? [swing.sector] : swing.clearance).some(shape => overlaps(shape, wall.shape)))
           || Object.values(d.structuralElements).some(e => (e.kind !== "beam" || e.bottom != null && e.top != null && e.bottom < w.bottom + o.head && e.top > w.bottom + o.sill)
             && swing.clearance.some(shape => overlaps(shape, polygon(e.polygon))))) continue;

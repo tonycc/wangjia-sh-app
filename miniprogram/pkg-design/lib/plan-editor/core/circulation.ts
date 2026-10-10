@@ -4,7 +4,7 @@ import type { Document, Furniture } from "./model";
 import { regions, type Region } from "./projection";
 import { catalog } from "./layout-candidates";
 import { accessZones, isBed, clearUsageAlternatives, footprint, doorZoneGroups } from "./layout-space";
-import { millimeterPrecision, contains, area, intersection } from "./geometry";
+import { millimeterPrecision, contains, overlapArea } from "./geometry";
 import { passageTopology, type PassageGroup, type PassageTopology } from "./circulation-topology";
 import { passageGrid } from "./passage-grid";
 export interface CirculationResult { passed: boolean; layoutPassed: boolean; passagePassed: boolean; reasons: string[]; structuralReasons: string[]; cells: number }
@@ -12,8 +12,9 @@ export function groupCirculation(group: PassageGroup) {
   const floor = group.accessPolygon ?? group.polygon, grid = passageGrid(floor, group.targets);
   // 格心与走廊中线的偏差最多半格；判为不通时依次换用 x、y 方向平移半格的网格重试，
   // 任一网格找到精确净空的连续路径即为可通行。仍按精确半径判断，不会放行更窄的通道。
-  const shifted: ReturnType<typeof passageGrid>[] = [];
-  const alternates = () => { if (!shifted.length) for (const shift of [{ x: .5, y: 0 }, { x: 0, y: .5 }, { x: .5, y: .5 }]) shifted.push(passageGrid(floor, group.targets, shift)); return shifted; };
+  // 平移网格按需逐个建立：前一个已连通就不再建后面的网格。
+  const shifts = [{ x: .5, y: 0 }, { x: 0, y: .5 }, { x: .5, y: .5 }], shifted: ReturnType<typeof passageGrid>[] = [];
+  function* alternates() { for (let i = 0; i < shifts.length; i++) { if (!shifted[i]) shifted[i] = passageGrid(floor, group.targets, shifts[i]); yield shifted[i]; } }
   const doorCount = group.targets.length - group.portals.reduce((s, p) => s + p.candidates.length, 0);
   let offset = doorCount;
   const portalTargets = group.portals.map(p => { const indices = p.candidates.map((_, i) => offset + i); offset += indices.length; return indices; });
@@ -51,7 +52,7 @@ export const circulation = (d: Document, r: Region, furniture: Furniture[]) => c
 export interface HouseCirculation { passed: boolean; entryReason: string; notes: string[]; unreachableRooms: string[]; blockedDoors: string[] }
 export function houseCirculation(d: Document, topology: PassageTopology, checks: Map<string, CirculationResult>): HouseCirculation {
   const bodies = Object.values(d.furniture).filter(f=>!isOpenShower(f)&&!isRug(f)).map(footprint);
-  const blockedDoors = doorZoneGroups(d).filter(g => bodies.some(body => g.zones.some(zone => area(intersection(body, zone)) > 1))).map(g => g.id);
+  const blockedDoors = doorZoneGroups(d).filter(g => bodies.some(body => g.zones.some(zone => overlapArea(body, zone) > 1))).map(g => g.id);
   const edges = new Map(topology.groups.map(g => [g.id, new Set<string>()]));
   for (const door of topology.doors) {
     if (blockedDoors.includes(door.id) || millimeterPrecision(door.width) < 500) continue;

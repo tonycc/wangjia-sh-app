@@ -4,7 +4,7 @@ import type { Document, Furniture, Point } from "./model";
 import type { Region } from "./projection";
 import { wallCandidates, sideBedCandidates, catalog, furniture, reducedFurniture, roomWallSpans } from "./layout-candidates";
 import { local, entrances, footprint } from "./layout-space";
-import { distance, area, intersection, add as plus, sub, mul, unit, normal } from "./geometry";
+import { distance, area, add as plus, sub, mul, unit, normal, overlapArea } from "./geometry";
 import { backSupport } from "./layout-quality";
 import { supportedCounter, kitchenIssues } from "./kitchen-layout";
 const BEDROOM_DESK_AREA = 10e6;
@@ -28,7 +28,7 @@ export function rugCandidates(sofa: Furniture, coffee: Furniture): Furniture[] {
   return catalog.categories.rug.sizes.filter(size => size[0] <= sofa.width + 400 && size[0] >= coffee.width + 400).map(size => {
     const p = local(sofa, 0, sofa.depth / 2 - 200 + size[1] / 2);
     return furniture("rug", size, p.x, p.y, sofa.rotation);
-  }).filter(rug => area(intersection(footprint(rug), footprint(coffee))) >= coffee.width * coffee.depth - 1);
+  }).filter(rug => overlapArea(footprint(rug), footprint(coffee)) >= coffee.width * coffee.depth - 1);
 }
 
 // 单椅靠近沙发端部、向会客中心斜转；不能把茶几正下方的主通道当成座位。
@@ -104,11 +104,12 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
     const bed=items.find(f=>f.categoryId==="bed");
     // 床头柜每侧独立 4 次检查；床头使用优先于附加书桌，只有剩余空间可用时再加书桌。
     if(bed)for(const side of [-1,1])add(bedsideCandidates(bed,side),4);
-    // 双人床两侧都放不下床头柜时，改比较同宽、床头靠墙、能配至少一个床头柜的床位，衣柜随之换位。
-    // 不为床头柜缩小床宽（保持「先缩衣柜再缩床、三卧优先双人床」的既有约定）。独立 6 次通路检查。
+    // 双人床两侧都放不下床头柜时，改比较床头靠墙、能配至少一个床头柜的床位，衣柜随之换位，独立 6 次通路检查。
+    // 10 m² 以下的小卧室可为床头柜把床缩到 1500 mm（2026-10-10 确认：小卧室床头柜优先于 1800 床宽，房间记为减配）；
+    // 其余卧室只换同宽床位，仍按「先缩衣柜再缩床」。
     if(bed&&bed.width>=1500&&!items.some(f=>f.categoryId==="nightstand")){
       const rest=items.filter(f=>!["bed","wardrobe"].includes(f.categoryId)),current=items.find(f=>f.categoryId==="wardrobe");
-      const beds=[...wallCandidates(d,r,"bed",60),...sideBedCandidates(d,r,f=>accept(f,rest))].filter(c=>c.item.width>=bed.width&&!!backSupport(d,r,c.item))
+      const beds=[...wallCandidates(d,r,"bed",60),...sideBedCandidates(d,r,f=>accept(f,rest))].filter(c=>c.item.width>=(area(r.polygon)<BEDROOM_DESK_AREA?1500:bed.width)&&!!backSupport(d,r,c.item))
         .sort((a,b)=>b.item.width-a.item.width||b.score-a.score).map(c=>c.item);
       const wardrobes=[...(current?[current]:[]),...wallCandidates(d,r,"wardrobe",40).sort((a,b)=>a.tier-b.tier||b.score-a.score).map(c=>c.item)];
       let evaluations=0;
@@ -208,7 +209,7 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
     if(sofa)for(const side of [1,-1])if(add(sofaSideCandidates(sofa,side),2))break;
     if(sofa&&coffee){
       const seating=["sofa","coffee-table","lounge-chair","side-table"];
-      add(rugCandidates(sofa,coffee).filter(rug=>items.every(f=>seating.includes(f.categoryId)||area(intersection(footprint(rug),footprint(f)))<=1)),3);
+      add(rugCandidates(sofa,coffee).filter(rug=>items.every(f=>seating.includes(f.categoryId)||overlapArea(footprint(rug),footprint(f))<=1)),3);
     }
   }
   if(r.room.type==="balcony"){

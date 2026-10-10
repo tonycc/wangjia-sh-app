@@ -44,7 +44,9 @@ it("参考户型：三卧优先双人床，主卧保持原床头墙，右卧床�
   }
   expect(items(bedrooms[2]).find(f=>f.categoryId==="bed")).toMatchObject({width:1800,rotation:90});
   expect(items(bedrooms[1]).find(f=>f.categoryId==="bed")).toMatchObject({width:1500,rotation:0});
-  expect(items(bedrooms[0]).find(f=>f.categoryId==="bed")).toMatchObject({width:1800,rotation:270});
+  // 7.4 m² 小卧室：1800 床放不下床头柜，按 2026-10-10 确认的规则改用 1500 床、床头转向门侧墙并配一个床头柜。
+  expect(items(bedrooms[0]).find(f=>f.categoryId==="bed")).toMatchObject({width:1500,rotation:90});
+  expect(items(bedrooms[0]).filter(f=>f.categoryId==="nightstand")).toHaveLength(1);
   for(const r of rs.filter(r=>r.room.type==="bathroom")){
     const list=items(r),toilet=list.find(f=>f.categoryId==="toilet")!,basin=list.find(f=>f.categoryId==="washbasin")!;
     expect(toilet.x).toBeLessThan(basin.x);

@@ -7,7 +7,7 @@ import { roomCompositionPreference } from "./room-composition";
 import { roomOptions } from "./room-options";
 import { clone, type Document, type Furniture } from "./model";
 import { regions } from "./projection";
-import { contains, bounds, intersection, area, difference, type MultiPolygon } from "./geometry";
+import { contains, bounds, intersection, area, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
 import { catalog, wallCandidates, sofaCandidates, diningCandidates, oppositeTV, furniture, reducedFurniture } from "./layout-candidates";
 import { placementChecker, doorZones, doorApproaches, doorZoneGroups, mainRegions, local, footprint, usage } from "./layout-space";
 import { groupCirculation, houseCirculation, type CirculationResult } from "./circulation";
@@ -46,6 +46,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
     const routePenalty=(f:Furniture)=>{
       const cached=penalties.get(f);if(cached!==undefined)return cached;
       const body=footprint(f),box=bounds(body);
+      // 累加为连续分值，保留通用布尔运算（快速路径的浮点噪声会改变同分方案的先后）。
       const value=paths.reduce((sum,p)=>box.maxX<=p.box.minX||box.minX>=p.box.maxX||box.maxY<=p.box.minY||box.minY>=p.box.maxY?sum:sum+area(intersection(body,p.polygon))/1e6,0);
       penalties.set(f,value);return value;
     };
@@ -69,7 +70,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
       const checker=placementChecker(d,r,zones,group.polygon),fullBedSpace=new WeakMap<Furniture,boolean>();
       canPlace=(f,others)=>{
         if(r.room.type==="bedroom"&&f.categoryId==="bed"&&f.width>1000){
-          let full=fullBedSpace.get(f);if(full===undefined){full=usage(f).every(z=>area(difference(z,group.polygon))<=1);fullBedSpace.set(f,full);}
+          let full=fullBedSpace.get(f);if(full===undefined){full=usage(f).every(z=>outsideArea(z,group.polygon)<=1);fullBedSpace.set(f,full);}
           if(!full)return false;
         }
         return checker(f,others);
@@ -227,7 +228,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
     // 厨房使用真实门扇/中央通道禁区，让推拉门两侧的连续台面直接参选。
     // 整门宽的接近区不是门扇扫掠区；仍须通过使用面与完整通路终检。
     let best = solve(r.room.type === "kitchen" ? reserved : approaches);
-    if (!fixed.length && (best.missing.length || !best.circulation.layoutPassed) && combinations < 16 && checks < searchLimit && refinable.some(zone => area(intersection(zone, r.polygon)) > 1)) {
+    if (!fixed.length && (best.missing.length || !best.circulation.layoutPassed) && combinations < 16 && checks < searchLimit && refinable.some(zone => overlapArea(zone, r.polygon) > 1)) {
       const refined = solve(reserved);
       // 扩池不能丢掉已验证的核心类别；预算耗尽或没有严格改善就保留原结果。
       if (refined.missing.length <= best.missing.length && best.items.every(f => refined.items.some(n => n.categoryId === f.categoryId)) && better(refined, best)) best = refined;
@@ -253,7 +254,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
         if(option.circulation.layoutPassed&&(!best.circulation.passagePassed||option.circulation.passagePassed)){best=option;break;}
       }
     }
-    const requirements = roomRequirements(d, r, best.items, (f, others) => { checks++; return canPlace(f, [...neighbors, ...others]); });
+    const requirements = roomRequirements(d, r, best.items, (f, others) => { checks++; return canPlace(f, [...neighbors, ...others]); }, rs);
     best.missing = requirements.missing;
     // 减配只统计模板核心件；optional 小规格冰箱等不把整房打成减配。
     const smaller = best.items.some(f => reducedFurniture(f) && template.includes(f.categoryId));
@@ -290,7 +291,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
       else continue;
     }
     const items=Object.values(d.furniture).filter(f=>contains(r.polygon,f));
-    const requirements=roomRequirements(d,r,items),template=roomTemplate(d,r,rs)!;
+    const requirements=roomRequirements(d,r,items,undefined,rs),template=roomTemplate(d,r,rs)!;
     const smaller=items.some(f=>template.includes(f.categoryId)&&reducedFurniture(f));
     qualities.set(r.id,{missing:requirements.missing,reduced:Number(smaller),composition:[]});
     result.reasons=[...requirements.reasons,...requirements.missing.map(c=>`${catalog.categories[c].label} 未找到可用标准位置`),...(smaller?["部分家具已使用较小标准规格"]:[])];

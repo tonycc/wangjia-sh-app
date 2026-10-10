@@ -8,14 +8,15 @@ import { placementChecker, doorZones } from "./layout-space";
 import { passageTopology } from "./circulation-topology";
 export const SHOWER_OMISSION_REASON = "紧凑卫浴未找到淋浴的标准位置，已省略淋浴";
 // 生成与重载共用功能需求：独立洗衣房承担洗衣功能，普通阳台不重复要求。
-export function roomTemplate(d:Document,r:Region,rs=regions(d)):string[]|undefined {
+// 只有普通阳台需要查看其他房间，其余房间不必重算整户分区（性能热点）。
+export function roomTemplate(d:Document,r:Region,rs?:Region[]):string[]|undefined {
   const laundry=(name:string)=>["洗衣房","laundry","laundry_room"].includes(name.trim().toLowerCase());
-  if(r.room.type==="balcony"&&!laundry(r.room.name)&&rs.some(v=>!v.parentRoomId&&["balcony","unknown"].includes(v.room.type)&&laundry(v.room.name)))return [];
+  if(r.room.type==="balcony"&&!laundry(r.room.name)&&(rs??regions(d)).some(v=>!v.parentRoomId&&["balcony","unknown"].includes(v.room.type)&&laundry(v.room.name)))return [];
   if(r.room.type==="unknown"&&laundry(r.room.name))return catalog.templates.balcony;
   return catalog.templates[r.room.type];
 }
-export function roomRequirements(d: Document, r: Region, items: Furniture[], accept?: (f: Furniture, others: Furniture[]) => boolean) {
-  const preferred = roomTemplate(d,r) ?? [];
+export function roomRequirements(d: Document, r: Region, items: Furniture[], accept?: (f: Furniture, others: Furniture[]) => boolean, rs?: Region[]) {
+  const preferred = roomTemplate(d,r,rs) ?? [];
   const has = (category: string) => items.some(f => f.categoryId === category);
   let omitted: string[] = [];
   if (r.room.type === "bathroom" && has("toilet") && has("washbasin") && !has("shower")) {

@@ -1,7 +1,7 @@
 // 功能组的相对关系评分；不依赖房间 ID、屏幕方向或参考图像坐标。
 import type { Document, Furniture } from "./model";
 import type { Region } from "./projection";
-import { area, difference, distance, projection, lerp } from "./geometry";
+import { distance, projection, lerp, outsideArea } from "./geometry";
 import type { PassageTopology } from "./circulation-topology";
 import { entrances, local, usage } from "./layout-space";
 import { backSupport } from "./layout-quality";
@@ -17,7 +17,7 @@ export function roomCompositionPreference(d:Document,r:Region,topology:PassageTo
       const bed=items.find(f=>f.categoryId==="bed");if(!bed)return 0;
       const cached=bedScores.get(bed);if(cached!==undefined)return cached;
       // 有空间时保留双侧上下床，不为更宽的床无谓贴墙；床头尽量远离入口。
-      const both=bed.width>1000&&usage(bed).every(z=>area(difference(z,r.polygon))<=1);
+      const both=bed.width>1000&&usage(bed).every(z=>outsideArea(z,r.polygon)<=1);
       const door=doors.length?closest(bed):undefined;
       const head=local(bed,0,-bed.depth/2);
       const underWindow=Object.values(d.openings).some(o=>{

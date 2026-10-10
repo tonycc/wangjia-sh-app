@@ -1,7 +1,7 @@
 // 通行关系是派生结果；不向文档写入虚拟家具、房间 ID 或推测的入户门标记。
 import type { Document, Point } from "./model";
 import type { Region } from "./projection";
-import { millimeterPrecision, add, sub, mul, unit, normal, distance, contains, union, box, area, difference, intersection, wallPolygon, segmentDistance, dot, cross, polygon as makePolygon, lerp, type MultiPolygon } from "./geometry";
+import { millimeterPrecision, add, sub, mul, unit, normal, distance, contains, union, box, difference, intersection, wallPolygon, segmentDistance, dot, cross, polygon as makePolygon, lerp, type MultiPolygon, outsideArea } from "./geometry";
 export interface DoorSide { roomId: string; point: Point }
 export interface PassageDoor { id: string; width: number; center: Point; sides: DoorSide[]; approach?: MultiPolygon }
 export interface OpenPortal { id: string; rooms: string[]; center?: Point; zone?: MultiPolygon; candidates: Point[] }
@@ -91,7 +91,7 @@ export function passageTopology(d: Document, rs: Region[]): PassageTopology {
           .sort((a, b) => targets.reduce((s, p) => s + distance(p, a), 0) - targets.reduce((s, p) => s + distance(p, b), 0));
         for (const p of candidates) {
           const zone = box(p.x, p.y, 800, 1000, Math.atan2(u.y, u.x) * 180 / Math.PI);
-          if (area(difference(zone, polygon)) > 1) continue;
+          if (outsideArea(zone, polygon) > 1) continue;
           // 通行口必须确实跨越对应两区，不利用旁边第三个房间兜底。
           const n = normal(u), adjacent = [-1, 1].map(side => locate(add(p, mul(n, side * 25)))?.id);
           if (!link.rooms.every(id => adjacent.includes(id))) continue;

@@ -18,7 +18,7 @@ export function layoutDiagnostics(d: Document, rs = regions(d)) {
     if (!template) { issues.push(`${r.room.name}：请选择房间用途`); continue; }
     const entries = Object.entries(d.furniture).filter(([, f]) => contains(r.polygon, f));
     const check = analysis.checks.get(analysis.topology.byRoom.get(r.id)!.id)!;
-    const requirements = roomRequirements(d, r, entries.map(([, f]) => f)), missing = requirements.missing;
+    const requirements = roomRequirements(d, r, entries.map(([, f]) => f), undefined, rs), missing = requirements.missing;
     // 与生成端一致：附加书桌、休闲椅、餐边柜的小标准档不降低核心功能等级。
     const reduced = requirements.omitted.length > 0 || entries.some(([, f]) => template.includes(f.categoryId) && reducedFurniture(f));
     const composition = r.room.type === "kitchen" ? kitchenIssues(entries.map(([, f]) => f)) : [];

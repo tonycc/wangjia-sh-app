@@ -4,7 +4,7 @@ import type { Region } from "./projection";
 import data from "./catalog";
 import { kitchenWallDocument } from "./kitchen-wall-runs";
 import { diningSeats } from "./dining";
-import { add, sub, mul, unit, normal, distance, contains, dot, lerp, box, bounds, intersection, area, difference, type MultiPolygon } from "./geometry";
+import { add, sub, mul, unit, normal, distance, contains, dot, lerp, box, bounds, intersection, area, difference, type MultiPolygon, outsideArea } from "./geometry";
 import { entrances, local, mainRegions, doorZones, type MainRegion } from "./layout-space";
 export const catalog = data as { version: string; categories: Record<string, { label: string; sizes: number[][]; symbol: string }>; templates: Record<string, string[]> };
 export function reducedFurniture(f:Furniture):boolean {
@@ -44,7 +44,7 @@ export function wallCandidates(d: Document, r: Region, category: string, limit =
   // 长墙可以跨越多个房间；始终按本房间实际内墙面取点，不能因一个位置可用就跳过其余墙段。
   const sizes=catalog.categories[category].sizes.slice(0,maxTier+1);
   const precise=collectCandidates(d,r,category,limit,sizes,roomWallSpans(d,r));
-  if(precise.some(c=>valid ? valid(c.item) : area(difference(box(c.item.x,c.item.y,c.item.width,c.item.depth,c.item.rotation),r.polygon))<=1))return precise;
+  if(precise.some(c=>valid ? valid(c.item) : outsideArea(box(c.item.x,c.item.y,c.item.width,c.item.depth,c.item.rotation),r.polygon)<=1))return precise;
   // 没有可用实墙时按主区域试独立摆放；中心点之外保留边缘位置，给使用面留空间。
   const free: Candidate[] = [], parts = mainRegions(d, r, reserved);
   for (const [tier, size] of sizes.entries()) for (const part of parts) for (const turn of [0, 90, 180, 270]) {
@@ -73,6 +73,7 @@ export function sideBedCandidates(d: Document, r: Region, valid: (f: Furniture) 
     if (!valid(item)) continue;
     // 同一侧墙位置优先床头接近房间边界的朝向，避免床头无谓地朝向房间中央。
     const head = local(item, 0, -item.depth / 2 - 25);
+    // 连续分值保留通用布尔运算：快速路径的浮点噪声会改变同分候选的先后。
     const support = area(difference(box(head.x, head.y, item.width, 50, item.rotation), r.polygon)) / (item.width * 50);
     result.push({ ...c, item, score: c.score + support, wallId: `${c.wallId}:side` });
   }

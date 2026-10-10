@@ -97,19 +97,21 @@ export function passageGrid(polygon: MultiPolygon, targets: Point[], shift: { x:
       const seen = new Uint8Array(nodeCount), parents = new Int32Array(nodeCount).fill(-1), queue = new Int32Array(nodeCount);
       let size = 0;
       if (indices[0] != null && indices[0] >= 0) { queue[size++] = indices[0]; seen[indices[0]] = 1; }
+      // 热循环不分配闭包与数组；邻格顺序保持上、下、左、右，结果与原实现一致。
+      const step = (i: number, j: number) => { if (j >= 0 && j < count && !seen[j] && clearance[j] >= safe && connected(i, j)) { seen[j] = 1; parents[j] = i; queue[size++] = j; } };
       for (let head = 0; head < size; head++) {
         const i = queue[head];
-        const visit=(j:number)=>{seen[j]=1;parents[j]=i;queue[size++]=j;};
         if(i>=count){
-          for(const j of targetNeighbors[i-count])if(!seen[j])visit(j);
+          for(const j of targetNeighbors[i-count])if(!seen[j]){seen[j]=1;parents[j]=i;queue[size++]=j;}
           // 入口之间只接入扫掠圆全程合法的线段；不缩小 500/800 mm 净宽，不跨墙、孔洞或家具。
-          for(const j of indices)if(j>=0&&!seen[j]&&clearSegment(point(i),point(j),radius))visit(j);
+          for(const j of indices)if(j>=0&&!seen[j]&&clearSegment(point(i),point(j),radius)){seen[j]=1;parents[j]=i;queue[size++]=j;}
         }else{
-          const neighbors = [i - cols, i + cols];
-          if (i % cols > 0) neighbors.push(i - 1);
-          if (i % cols < cols - 1) neighbors.push(i + 1);
-          for (const j of neighbors) if (j >= 0 && j < count && !seen[j] && clearance[j] >= safe && connected(i,j))visit(j);
-          for(const j of connectors.get(i)??[])if(!seen[j])visit(j);
+          const column = i % cols;
+          step(i, i - cols); step(i, i + cols);
+          if (column > 0) step(i, i - 1);
+          if (column < cols - 1) step(i, i + 1);
+          const extra = connectors.get(i);
+          if (extra) for(const j of extra)if(!seen[j]){seen[j]=1;parents[j]=i;queue[size++]=j;}
         }
       }
       return { seen, indices, parents };

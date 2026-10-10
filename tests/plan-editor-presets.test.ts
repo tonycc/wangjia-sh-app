@@ -29,3 +29,17 @@ it("餐组标准档的座数在固定符号和 3D 中一致，旧四座保持兼
     expect(furnitureSurfaces(d,[]).filter(s=>s.id.includes("-chair-"))).toHaveLength(seats);
   }
 });
+
+it("家具符号描边按屏幕像素计算：整屋视图不细于 0.8 px，外框不细于 1.2 px，放大后不超过 2 px", async () => {
+  const { strokePixels, drawSymbol } = await import("../miniprogram/pkg-design/lib/plan-editor/view2d/symbol");
+  // 2400 mm 沙发在 0.034 px/mm 下：原稿 2.62 的外框只有约 0.5 px，抬到 1.2 px；细节线抬到 0.8 px。
+  expect(strokePixels("outline", 2.62, 0.2)).toBe(1.2);expect(strokePixels("detail", 2.23, 0.2)).toBe(0.8);
+  expect(strokePixels("outline", 2.62, 3)).toBe(2);
+  const widths: number[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, { get: (t, k) => typeof k === "string" && k in t ? t[k] : () => undefined,
+    set: (t, k, v) => { if (k === "lineWidth") widths.push(v as number); t[k as string] = v; return true; } }) as unknown as CanvasRenderingContext2D;
+  drawSymbol(ctx, "sofa", 2400, 950, 0.034);
+  // 描边线宽以家具毫米坐标给出：换算回屏幕像素都在 [0.8, 2] 之间，与符号横竖拉伸无关。
+  expect(widths.length).toBeGreaterThan(0);
+  for (const w of widths) { expect(w * 0.034).toBeGreaterThanOrEqual(0.8 - 1e-9); expect(w * 0.034).toBeLessThanOrEqual(2 + 1e-9); }
+});

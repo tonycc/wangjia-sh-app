@@ -14,7 +14,7 @@ interface Host {
   ctx: CanvasRenderingContext2D | null; canvas3d: { toDataURL(type?: string): string } | null;
   alive: boolean; planId: string;
   setData(patch: Record<string, unknown>, callback?: () => void): void;
-  focusSpace(): void; redraw(): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
+  focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
   reportError(error: unknown): void; closeDrawer(): void; openDrawer(event: WechatMiniprogram.BaseEvent): void;
   switchMode(): Promise<void>; undo(): void; redo(): void; toggleWalk(): void;
   persistPlan(): void; save(): void; deletePlan(): Promise<void>;
@@ -37,7 +37,7 @@ export const shellControls = {
       this.setData({ spaceChoices, selectedSpace: spaceChoices.some(r => r.id === this.data.selectedSpace) ? this.data.selectedSpace : "" });
     }
     try {
-      if (this.data.mode === "3d") this.three?.draw();
+      if (this.data.mode === "3d") this.three?.draw(); else this.redraw({ menu: false });
       const canvas = this.data.mode === "3d" ? this.canvas3d : this.ctx?.canvas;
       const drawerPreview = canvas?.toDataURL("image/png");
       if (!drawerPreview?.startsWith("data:image/png")) throw Error("画布暂未就绪，请重试");

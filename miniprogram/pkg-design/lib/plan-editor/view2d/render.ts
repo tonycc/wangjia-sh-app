@@ -165,7 +165,7 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rotation * Math.PI / 180);
-    drawSymbol(ctx, furnitureSymbol(f), f.width, f.depth);
+    drawSymbol(ctx, furnitureSymbol(f), f.width, f.depth, v.scale);
     if (id === selected || problems.has(id)) {
       ctx.strokeStyle = problems.has(id) ? "#b54e40" : "#396c52";
       ctx.lineWidth = 2 / v.scale;

@@ -13,6 +13,7 @@ import { EditorStore } from "../lib/plan-editor/core/store";
 import { readOnly, type Document } from "../lib/plan-editor/core/model";
 import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
+import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
 import { Plan3D } from "../lib/plan-editor/view3d/render";
 type Canvas = {
   width: number;
@@ -28,7 +29,7 @@ Page({
   canvas3d: null as { toDataURL(type?: string): string } | null,
   three: null as Plan3D | null, viewport: null as Viewport | null, preview: null as Document | null,
   background: undefined as BackgroundLayer|undefined,
-  guides: [] as Guide[], panelKey: "",
+  guides: [] as Guide[], panelKey: "", menu: null as ItemMenu | null,
   transitionTimer: null as ReturnType<typeof setInterval>|null, viewProgress:0, viewTarget:0, transitionView:null as {x:number;y:number;scale:number}|null,
   problemIds: new Set<string>(),
   importIssues: [] as string[],
@@ -111,7 +112,8 @@ Page({
     if (this.data.drawer === "room") this.createSelectorQuery().select(".space-selector").boundingClientRect().exec((result: ({height:number}|null)[]) => apply(result[0]?.height ?? 0));
     else apply(0);
   },
-  redraw() {
+  // menu=false：面板截图前重绘，不把操作浮窗画进截图。
+  redraw(options: { menu?: boolean } = {}) {
     if (!this.store)
       return;
     const d = this.preview ?? this.store.document;
@@ -121,8 +123,15 @@ Page({
       this.problemIds = diagnostic.problemIds; this.validatedDocument = this.store.document;
       this.setData({ issues: [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100) });
     }
-    if (this.ctx && this.viewport)
+    if (this.ctx && this.viewport) {
       render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.three?.walkPose ?? undefined, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
+      // 选中家具的操作浮窗画在画布最上层；拖动、平移、缩放过程中不画，松手后在新位置出现。
+      const item = this.store.selected ? d.furniture[this.store.selected] : undefined;
+      const locked = this.data.readonly || !!item?.locked;
+      this.menu = item && options.menu !== false && this.data.mode === "2d" && !this.data.drawer && !this.data.transitioning && !this.drag?.moved
+        ? { ...menuPosition(this.viewport, item, !locked), actions: [{ id: "rotate", label: "旋转", disabled: locked }, { id: "replace", label: "替换", disabled: locked }, { id: "delete", label: "删除", disabled: locked }] } : null;
+      if (this.menu) drawItemMenu(this.ctx, this.menu);
+    }
     if (this.data.mode === "3d")
       this.three?.update(d, this.store.selected, this.roomRegions ?? undefined);
     const item = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
@@ -175,6 +184,17 @@ Page({
       return;
     const p = e.touches[0], q = world(this.viewport, { x: p.x, y: p.y });
     if (this.data.mode === "2d" && this.data.tool !== "furniture") { this.toolTap(q); this.drag = null; return; }
+    // 点在操作浮窗上：执行对应操作，不开始拖动或改选。
+    const action = this.data.mode === "2d" && e.touches.length === 1 ? menuHit(this.menu, p) : null;
+    if (action) {
+      this.drag = null;
+      if (action !== "inside") {
+        if (action.id === "rotate") this.rotateFurniture({ currentTarget: { dataset: { delta: 90 } } } as unknown as WechatMiniprogram.TouchEvent);
+        else if (action.id === "replace") this.replaceFurniture();
+        else this.deleteFurniture();
+      }
+      return;
+    }
     const selected = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
     const handle = this.data.mode === "2d" && selected && !this.data.readonly ? hitHandle(selected, q, this.viewport.scale) : null;
     const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q, this.data.selectedSpace) : null;
@@ -230,9 +250,21 @@ Page({
     const f = this.preview.furniture[this.drag.id];
     this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
   } this.preview = null; this.drag = null; this.guides = []; this.redraw();
-    if (tapped && this.store?.selected) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
+    // 2D 点选只在画布上显示操作浮窗，选中后可直接拖动；3D 不拖动家具，仍打开详情面板。
+    if (tapped && this.store?.selected && this.data.mode === "3d") this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
+  clearSelection() { if (!this.store) return; this.store.selected = null; this.redraw(); },
+  // 浮窗画在画布上，替换款式用系统选项菜单选择。
+  replaceFurniture() {
+    if (this.data.itemLocked || this.data.readonly || !this.data.presetChoices.length) return;
+    wx.showActionSheet({ itemList: this.data.presetChoices.map(p => p.label),
+      success: r => this.changePreset({ detail: { value: r.tapIndex } } as unknown as WechatMiniprogram.PickerChange) });
+  },
+  deleteFurniture() {
+    if (this.data.itemLocked) return;
+    this.editFurniture((store, id) => { if (id) { store.remove(id); if (!store.document.furniture[id]) store.selected = null; } });
+  },
   editFurniture(action: (store: EditorStore, id: string) => void) {
     if (this.data.transitioning || !this.store || this.data.readonly || this.data.mode !== "2d") return;
     this.preview = null; this.drag = null; this.guides = [];
@@ -244,6 +276,7 @@ Page({
     if (key === "angle") this.setData({ [key]: e.detail.value });
   },
   rotateFurniture(e: WechatMiniprogram.TouchEvent) {
+    if (this.data.itemLocked) return;
     const delta = Number(e.currentTarget.dataset.delta ?? 0);
     if (!delta && !this.data.angle.trim()) { this.reportError(new Error("请输入角度")); return; }
     this.editFurniture((store, id) => { const f = store.document.furniture[id]; if (f) store.rotate(id, delta ? f.rotation + delta : Number(this.data.angle)); });

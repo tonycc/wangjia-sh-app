@@ -297,6 +297,13 @@ Page({
   pollingTimer: null as number | null,
   hasRedirected: false,
   waitStartedAt: 0,
+  // 同一时刻只允许一个状态请求，避免弱网下多个响应乱序覆盖或重复跳转。
+  pollInFlight: false,
+  // 本页被其他页面覆盖或小程序切到后台时暂停轮询；redirectTo 作用于栈顶页，
+  // 隐藏时跳转会关掉用户正在使用的页面（如咨询表单）。
+  pageVisible: false,
+  pageAlive: false,
+  pollingStopped: false,
 
   stopPolling() {
     if (this.pollingTimer !== null) {
@@ -307,6 +314,7 @@ Page({
 
   startPolling() {
     this.stopPolling();
+    this.pollingStopped = false;
     this.pollingTimer = setInterval(() => {
       void this.pollJob();
     }, env.pollingIntervalMs);
@@ -314,6 +322,7 @@ Page({
 
   onLoad(options: Record<string, string | undefined>) {
     const jobId = options.jobId ? decodeURIComponent(options.jobId) : getLatestRenderJob()?.id ?? "";
+    this.pageAlive = true;
     this.hasRedirected = false;
     this.waitStartedAt = Date.now();
 
@@ -322,12 +331,27 @@ Page({
       return;
     }
 
+    // 首次轮询由紧随其后的 onShow 启动。
     this.setData({ jobId });
+  },
+
+  onShow() {
+    this.pageVisible = true;
+    if (!this.data.jobId || this.hasRedirected || this.data.waitBudgetExceeded || this.pollingStopped) {
+      return;
+    }
     void this.pollJob();
     this.startPolling();
   },
 
+  onHide() {
+    this.pageVisible = false;
+    this.stopPolling();
+  },
+
   onUnload() {
+    this.pageAlive = false;
+    this.pageVisible = false;
     this.stopPolling();
   },
 
@@ -346,6 +370,7 @@ Page({
   handleContinueWait() {
     this.waitStartedAt = Date.now();
     this.hasRedirected = false;
+    this.pollingStopped = false;
     this.setData({
       errorMessage: "",
       networkRetryCount: 0,
@@ -384,7 +409,7 @@ Page({
   async pollJob() {
     const jobId = this.data.jobId;
 
-    if (!jobId || this.hasRedirected || this.data.waitBudgetExceeded) {
+    if (!jobId || this.hasRedirected || this.data.waitBudgetExceeded || this.pollInFlight || !this.pageAlive) {
       return;
     }
 
@@ -408,6 +433,7 @@ Page({
       return;
     }
 
+    this.pollInFlight = true;
     this.setData({
       errorMessage: "",
       loading: true,
@@ -415,6 +441,9 @@ Page({
 
     try {
       const job = await getRenderJob(jobId);
+      if (!this.pageAlive || this.hasRedirected) {
+        return;
+      }
       saveLatestRenderJob(job);
 
       this.setData({
@@ -436,6 +465,10 @@ Page({
       });
 
       if (isRenderJobResultReady(job.status)) {
+        if (!this.pageVisible) {
+          // 页面不在栈顶时不跳转；回到本页后 onShow 重新拉取并跳转。
+          return;
+        }
         this.hasRedirected = true;
         this.stopPolling();
         wx.redirectTo({
@@ -446,8 +479,12 @@ Page({
 
       if (isRenderJobFailed(job.status)) {
         this.stopPolling();
+        this.pollingStopped = true;
       }
     } catch (error) {
+      if (!this.pageAlive || this.hasRedirected) {
+        return;
+      }
       const errorMessage = getErrorMessage(error, "任务状态刷新失败");
 
       this.setData({
@@ -461,7 +498,10 @@ Page({
         waitTone: "warning",
       });
     } finally {
-      this.setData({ loading: false });
+      this.pollInFlight = false;
+      if (this.pageAlive) {
+        this.setData({ loading: false });
+      }
     }
   },
 });

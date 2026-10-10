@@ -98,11 +98,30 @@ function writeStorage<TValue>(key: string, value: TValue): void {
 
 const RECENT_FLOORPLAN_LIMIT = 8;
 
-function selectedPlanHistoryStorageKey(): string {
-  // 历史记录按登录用户隔离；未登录时使用临时访客空间，避免不同账号
-  // 共用一台设备时互相看到户型记录。
+// 户型、风格、最近任务等流程缓存都按登录用户隔离；未登录时使用临时访客空间，
+// 避免不同账号共用一台设备时看到上一个账号的户型或效果图。
+export function userScopedStorageKey(key: string): string {
   const userId = getSession()?.user_id ?? "guest";
-  return `${MINIAPP_STORAGE_KEYS.selectedPlanHistory}:${userId}`;
+  return `${key}:${userId}`;
+}
+
+function selectedPlanHistoryStorageKey(): string {
+  return userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedPlanHistory);
+}
+
+// 旧版本把以下缓存存成全设备共享的键；删除它们，防止跨账号残留。
+export function purgeLegacySharedCache(): void {
+  for (const key of [
+    MINIAPP_STORAGE_KEYS.latestRenderJob,
+    MINIAPP_STORAGE_KEYS.selectedPlan,
+    MINIAPP_STORAGE_KEYS.selectedStyleTemplate,
+  ]) {
+    try {
+      wx.removeStorageSync(key);
+    } catch {
+      // 清理失败不影响启动
+    }
+  }
 }
 
 export function getSelectedPlanHistory(): FloorPlanSearchResult[] {
@@ -138,30 +157,30 @@ export function saveSelectedPlanHistory(plans: FloorPlanSearchResult[]): void {
 }
 
 export function saveSelectedPlan(plan: FloorPlanSearchResult): void {
-  writeStorage(MINIAPP_STORAGE_KEYS.selectedPlan, plan);
+  writeStorage(userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedPlan), plan);
   saveSelectedPlanHistory([plan]);
   // 换户型后清空下游流程残留，避免旧流程的空间命名/风格模板污染新流程
-  wx.removeStorageSync(MINIAPP_STORAGE_KEYS.selectedStyleTemplate);
+  wx.removeStorageSync(userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedStyleTemplate));
 }
 
 export function getSelectedPlan(): FloorPlanSearchResult | null {
-  return readStorage<FloorPlanSearchResult>(MINIAPP_STORAGE_KEYS.selectedPlan);
+  return readStorage<FloorPlanSearchResult>(userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedPlan));
 }
 
 export function saveSelectedStyleTemplate(style: StyleTemplate): void {
-  writeStorage(MINIAPP_STORAGE_KEYS.selectedStyleTemplate, style);
+  writeStorage(userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedStyleTemplate), style);
 }
 
 export function getSelectedStyleTemplate(): StyleTemplate | null {
-  return readStorage<StyleTemplate>(MINIAPP_STORAGE_KEYS.selectedStyleTemplate);
+  return readStorage<StyleTemplate>(userScopedStorageKey(MINIAPP_STORAGE_KEYS.selectedStyleTemplate));
 }
 
 export function saveLatestRenderJob(job: RenderJob): void {
-  writeStorage(MINIAPP_STORAGE_KEYS.latestRenderJob, job);
+  writeStorage(userScopedStorageKey(MINIAPP_STORAGE_KEYS.latestRenderJob), job);
 }
 
 export function getLatestRenderJob(): RenderJob | null {
-  return readStorage<RenderJob>(MINIAPP_STORAGE_KEYS.latestRenderJob);
+  return readStorage<RenderJob>(userScopedStorageKey(MINIAPP_STORAGE_KEYS.latestRenderJob));
 }
 
 export function getErrorMessage(error: unknown, fallback = "操作失败"): string {

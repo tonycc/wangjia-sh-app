@@ -76,3 +76,9 @@ it("3D 点选家具仍打开详情面板", () => {
   tap(h,200,300);
   expect(h.openDrawer).toHaveBeenCalled();
 });
+it("3D 漫游只查看：点到家具不选中、不弹面板，只尝试瞬移到地面", () => {
+  const {h,store}=host("3d");
+  const teleport=vi.fn(()=>false);h.three.teleport=teleport;h.data.walking=true;
+  tap(h,200,300);
+  expect(store.selected).toBeNull();expect(h.openDrawer).not.toHaveBeenCalled();expect(teleport).toHaveBeenCalledWith(200,300);
+});

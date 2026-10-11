@@ -202,3 +202,9 @@ it("名称洗衣房且用途未知时映射为阳台，其它自定义名仍不�
   other.rooms[0].roomName = "杂物间";
   expect(Object.values(importStructure(other, "p", "自定义名").document.rooms)[0].type).toBe("unknown");
 });
+it.each([["主卫","bathroom"],["次卫","bathroom"],["客卫","bathroom"],["公卫","bathroom"],["卫生间2","bathroom"],["洗手间","bathroom"],["主卫走廊","unknown"]])("用途未知时明确卫生间名称 %s 映射到 %s", (name, expected) => {
+  const room = snapshot();
+  room.rooms[0].roomType = "自定义";
+  room.rooms[0].roomName = name;
+  expect(Object.values(importStructure(room, "p", "卫生间名称").document.rooms)[0].type).toBe(expected);
+});

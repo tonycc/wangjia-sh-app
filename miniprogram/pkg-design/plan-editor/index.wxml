@@ -1,6 +1,7 @@
 <view class="editor {{drawer === 'room' ? 'space-open' : ''}}">
   <view class="view-bar">
     <view class="view-switch"><button class="view-tab {{mode === '2d' ? 'active' : ''}}" data-mode="2d" bindtap="chooseView" disabled="{{loading || transitioning || advancing}}">2D</button><button class="view-tab {{mode === '3d' ? 'active' : ''}}" data-mode="3d" bindtap="chooseView" disabled="{{loading || transitioning || advancing}}">3D</button></view>
+    <button wx:if="{{mode === '3d' && !transitioning}}" class="walk-toggle {{walking ? 'active' : ''}}" bindtap="toggleWalk" disabled="{{loading || advancing}}"><image src="../assets/editor/walk.svg"/><text>{{walking ? '退出漫游' : '漫游'}}</text></button>
   </view>
   <view wx:if="{{error || readonly}}" class="error">{{error || '此方案版本较新，请更新小程序后编辑。'}}</view>
   <view class="viewport">
@@ -8,7 +9,6 @@
     <canvas id="plan3d" type="webgl" hidden="{{drawer || (mode !== '3d' && !transitioning)}}" style="opacity: {{transitioning ? viewOpacity : 1}}" class="canvas" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel"/>
     <image wx:if="{{drawerPreview}}" src="{{drawerPreview}}" class="canvas" mode="scaleToFill" bindtap="closeDrawer"/>
     <cover-view wx:if="{{loading}}" class="loading">正在打开方案…</cover-view>
-    <cover-view wx:if="{{mode === '3d' && walking && !drawer}}" class="joystick" catchtouchstart="joystickStart" catchtouchmove="joystickMove" catchtouchend="stopJoystick" catchtouchcancel="stopJoystick"><cover-view class="joystick-knob" style="transform: translate({{joystickX}}px,{{joystickY}}px)"></cover-view></cover-view>
     <view wx:if="{{drawer === 'room'}}" class="space-selector" catchtouchmove="noop">
       <scroll-view scroll-y class="space-scroll">
         <view class="space-grid">
@@ -18,7 +18,10 @@
       </scroll-view>
     </view>
   </view>
-  <view class="dock-area"><view class="dock">
+  <view class="dock-area"><view wx:if="{{mode === '3d' && walking}}" class="dock walk-dock">
+    <view class="walk-pad" catchtouchstart="joystickStart" catchtouchmove="joystickMove" catchtouchend="stopJoystick" catchtouchcancel="stopJoystick"><view class="walk-knob" style="transform: translate({{joystickX * 0.5}}px, {{joystickY * 0.5}}px)"/></view>
+    <scroll-view scroll-x class="walk-rooms" enhanced show-scrollbar="{{false}}"><view class="walk-room-list"><button wx:for="{{walkRooms}}" wx:key="id" class="walk-room {{walkRoom === item.id ? 'is-active' : ''}}" data-id="{{item.id}}" bindtap="goWalkRoom">{{item.label}}</button></view></scroll-view>
+  </view><view wx:else class="dock">
     <button class="dock-item" data-drawer="more" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/more.svg"/><text>更多</text></button>
     <button class="dock-item" data-drawer="room" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/room.svg"/><text>空间</text></button>
     <button class="dock-item" data-drawer="goods" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/goods.svg"/><text>商品</text></button>
@@ -30,10 +33,10 @@
     <scroll-view scroll-y class="drawer-body">
       <view wx:if="{{error}}" class="error">{{error}}</view>
       <view wx:if="{{drawer === 'more'}}" class="panel-content">
-        <view class="panel-grid"><button data-action="undo" bindtap="drawerAction" disabled="{{!canUndo || readonly}}">撤销</button><button data-action="redo" bindtap="drawerAction" disabled="{{!canRedo || readonly}}">重做</button><button wx:if="{{mode === '3d'}}" data-action="toggleWalk" bindtap="drawerAction">{{walking ? '返回鸟瞰' : '进入漫游'}}</button></view>
-        <view class="panel-grid"><button data-action="regenerateLayout" bindtap="drawerAction" disabled="{{readonly}}">重新生成布局</button><button data-action="save" bindtap="drawerAction" disabled="{{readonly}}">保存到本机</button><button data-action="deletePlan" bindtap="drawerAction" class="danger">删除本机方案</button></view>
-        <button wx:if="{{issues.length}}" class="diagnostic-toggle" bindtap="toggleDiagnostics">布局检查 · {{issues.length}} {{showDiagnostics ? '收起' : '展开'}}</button>
-        <view wx:if="{{showDiagnostics}}" class="issues"><view wx:for="{{issues}}" wx:key="index">{{item}}</view></view>
+        <view class="action-list">
+          <button class="action-row" data-action="regenerateLayout" bindtap="drawerAction" disabled="{{readonly}}"><view class="action-text"><text class="action-title">重新生成布局</text><text class="action-desc">清空家具，按最新规则重新摆放</text></view><text class="action-arrow">›</text></button>
+          <button class="action-row" data-action="deletePlan" bindtap="drawerAction"><view class="action-text"><text class="action-title">重新识别空间</text><text class="action-desc">重新确认房间类型，当前布局将清除</text></view><text class="action-arrow">›</text></button>
+        </view>
       </view>
       <view wx:if="{{drawer === 'goods'}}" class="panel-content panel-grid"><button wx:for="{{furnitureChoices}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGoods">{{item.label}}</button><text wx:if="{{!furnitureChoices.length}}" class="empty">暂无家具</text></view>
       <view wx:if="{{drawer === 'furniture'}}" class="panel-content">

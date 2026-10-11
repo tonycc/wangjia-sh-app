@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { emptyDocument } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
-import { walkSpace, moveWalk, startWalk, rayPick, teleportPoint } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
+import { walkSpace, moveWalk, startWalk, rayPick, teleportPoint, roomViewpoint } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
 import { normalize } from "../miniprogram/pkg-design/lib/plan-editor/core/topology";
 import { furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
 import { distanceForScale, scaleForDistance } from "../miniprogram/pkg-design/lib/plan-editor/view3d/camera";
@@ -40,4 +40,34 @@ it("点选尊重遮挡，不能隔墙替换或瞬移；直接可见家具可选"
 });
 it("二维缩放与三维距离在不同画幅及视场下可逆",()=>{
   for(const height of [400,900])for(const scale of [.01,.08,.2])for(const fov of [10,50])expect(scaleForDistance(height,distanceForScale(height,scale,fov),fov)).toBeCloseTo(scale,10);
+});
+it("漫游起点优先客餐厅，朝向开阔方向：沿视线前方 1.5 m 内可走", () => {
+  const { readFileSync } = require("node:fs") as { readFileSync: (file: string, encoding: string) => string };
+  const { defaultLayout } = require("../miniprogram/pkg-design/lib/plan-editor/core/layout") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/layout");
+  const { regions } = require("../miniprogram/pkg-design/lib/plan-editor/core/projection") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/projection");
+  const { contains } = require("../miniprogram/pkg-design/lib/plan-editor/core/geometry") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/geometry");
+  const d = defaultLayout(JSON.parse(readFileSync("tests/fixtures/plan-editor-bed-head-wall.json", "utf8"))).document;
+  const pose = startWalk(d)!, space = walkSpace(d);
+  expect(regions(d).find(r => contains(r.polygon, pose))?.room.type).toBe("living_dining");
+  for (let s = 100; s <= 1500; s += 100) expect(space.valid({ x: pose.x + Math.sin(pose.yaw) * s, y: pose.y + Math.cos(pose.yaw) * s }, pose.elevation)).toBe(true);
+});
+it("逐房间漫游：每个房间的观察点在本房间空地上、靠近主门并朝向房间中心", () => {
+  const { readFileSync } = require("node:fs") as { readFileSync: (file: string, encoding: string) => string };
+  const { defaultLayout } = require("../miniprogram/pkg-design/lib/plan-editor/core/layout") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/layout");
+  const { regions, isConcealedRegion } = require("../miniprogram/pkg-design/lib/plan-editor/core/projection") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/projection");
+  const { contains, distance } = require("../miniprogram/pkg-design/lib/plan-editor/core/geometry") as typeof import("../miniprogram/pkg-design/lib/plan-editor/core/geometry");
+  const d = defaultLayout(JSON.parse(readFileSync("tests/fixtures/plan-editor-bed-head-wall.json", "utf8"))).document, space = walkSpace(d);
+  for (const r of regions(d).filter(r => !r.parentRoomId && !isConcealedRegion(r))) {
+    const pose = roomViewpoint(d, r.id, space)!;
+    expect(pose).not.toBeNull();
+    expect(contains(r.polygon, pose)).toBe(true);
+    expect(space.valid(pose, pose.elevation)).toBe(true);
+    if (distance(pose, r.room.anchor) > 500) {
+      const toCenter = Math.atan2(r.room.anchor.x - pose.x, r.room.anchor.y - pose.y);
+      expect(Math.abs(Math.sin(pose.yaw - toCenter))).toBeLessThan(1e-9);
+    }
+  }
+  // 次卧（门在左墙上端）：观察点在门内侧附近，距门不超过 1.2 m。
+  const bedroom = regions(d).find(r => r.id === "room-144")!, pose = roomViewpoint(d, bedroom.id, space)!;
+  expect(distance(pose, { x: 2095, y: 1617 })).toBeLessThan(1200);
 });

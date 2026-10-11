@@ -30,7 +30,8 @@ export function surfaceMeshes(t:ThreeNamespace,surfaces:Surface[],target:ThreeOb
       }
       texture=new t.DataTexture(pixels,size,size,t.RGBFormat);texture.wrapS=texture.wrapT=t.RepeatWrapping;texture.needsUpdate=true;
     }
-    const material=new t.MeshLambertMaterial({color:s0.color,side:t.DoubleSide,map:texture,opacity:s0.opacity??1,transparent:s0.opacity!=null,depthWrite:s0.opacity==null});
+    // 无纹理的面不传 map，避免 three.js 每个材质都告警「'map' parameter is undefined」。
+    const material=new t.MeshLambertMaterial({color:s0.color,side:t.DoubleSide,...(texture?{map:texture}:{}),opacity:s0.opacity??1,transparent:s0.opacity!=null,depthWrite:s0.opacity==null});
     target.add(new t.Mesh(geometry,material));
   }
 }

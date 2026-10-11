@@ -37,9 +37,10 @@ function roomType(v: unknown): string {
 function resolveRoomType(raw: Raw): string {
   const typed = roomType(raw.roomType ?? raw.room_type ?? raw.type);
   if (typed !== "unknown") return typed;
-  // 仅对明确洗衣房名称兜底；其它自定义名仍保持 unknown，不按名称猜测用途。
+  // 仅对明确的洗衣房、卫生间名称兜底（主卫、次卫等，2026-10-11 确认）；其它自定义名仍保持 unknown，不按名称猜测用途。
   const name = text(raw.name ?? raw.roomName).trim().toLowerCase();
-  return name === "洗衣房" || name === "laundry" || name === "laundry_room" ? "balcony" : "unknown";
+  if (name === "洗衣房" || name === "laundry" || name === "laundry_room") return "balcony";
+  return /^(主卫|次卫|客卫|公卫|卫生间|洗手间)\d*$/.test(name) ? "bathroom" : "unknown";
 }
 // 实墙实体已相接、中心线却未闭合时，只补源房间边界支持的虚拟连接。
 // 不延长实墙、不扩大 50mm 补缝规则，也不跨越门洞或真实空隙。

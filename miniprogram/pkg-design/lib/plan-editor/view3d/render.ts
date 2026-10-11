@@ -1,6 +1,6 @@
 import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
-import { startWalk, moveWalk, walkSpace, rayPick, teleportPoint, type WalkPose, type Ray } from "../core/navigation";
+import { startWalk, moveWalk, walkSpace, rayPick, teleportPoint, roomViewpoint, type WalkPose, type Ray } from "../core/navigation";
 import { birdviewDistance, distanceForScale, scaleForDistance, ease } from "./camera";
 import type { Document } from "../core/model";
 import { structuralSurfaces, furnitureSurfaces, regions, type Region } from "../core/projection";
@@ -126,6 +126,20 @@ export class Plan3D {
     this.draw();const target={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
     const lookTo=this.walk?{x:this.walk.x+Math.sin(this.walk.yaw)*1000,y:this.walk.elevation+1600,z:-(this.walk.y+Math.cos(this.walk.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
     const lookFrom=before?{x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:-(before.y+Math.cos(before.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
+    const started=Date.now();this.flying=true;
+    this.flight=setInterval(()=>{const t=ease((Date.now()-started)/600),lerp=(a:number,b:number)=>a+(b-a)*t;
+      this.camera.position.set(lerp(origin.x,target.x),lerp(origin.y,target.y),lerp(origin.z,target.z));this.camera.lookAt(lerp(lookFrom.x,lookTo.x),lerp(lookFrom.y,lookTo.y),lerp(lookFrom.z,lookTo.z));
+      if(this.visible)this.renderer.render(this.scene,this.camera);if(t===1){this.stopFlight();this.draw();}
+    },16);return true;
+  }
+  // 漫游中飞到指定房间的观察点，沿用进入漫游的 0.6 秒过渡。
+  goToRoom(roomId:string){
+    if(this.flying||!this.walk||!this.space||!this.document)return false;
+    const pose=roomViewpoint(this.document,roomId,this.space);if(!pose)return false;
+    const before=this.walk,origin={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
+    this.walk=pose;const target={x:pose.x,y:pose.elevation+1600,z:-pose.y};
+    const lookFrom={x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:-(before.y+Math.cos(before.yaw)*1000)};
+    const lookTo={x:pose.x+Math.sin(pose.yaw)*1000,y:pose.elevation+1600,z:-(pose.y+Math.cos(pose.yaw)*1000)};
     const started=Date.now();this.flying=true;
     this.flight=setInterval(()=>{const t=ease((Date.now()-started)/600),lerp=(a:number,b:number)=>a+(b-a)*t;
       this.camera.position.set(lerp(origin.x,target.x),lerp(origin.y,target.y),lerp(origin.z,target.z));this.camera.lookAt(lerp(lookFrom.x,lookTo.x),lerp(lookFrom.y,lookTo.y),lerp(lookFrom.z,lookTo.z));

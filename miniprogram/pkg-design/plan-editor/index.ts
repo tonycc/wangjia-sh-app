@@ -23,7 +23,7 @@ type Canvas = {
 Page({
   ...editorControls, ...navigationControls, ...shellControls,
   joystickTimer: null as ReturnType<typeof setInterval> | null, joystickOrigin: null as {x:number;y:number} | null,
-  data: { ...controlData, ...navigationData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", issues: [] as string[], selected: "", canUndo: false, canRedo: false, readonly: false,
+  data: { ...controlData, ...navigationData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", selected: "", readonly: false,
     itemLabel: "", itemLocked: false, angle: "", itemWidth: "", itemDepth: "" },
   store: null as EditorStore | null, localPlan: null as LocalPlan | null, ctx: null as CanvasRenderingContext2D | null,
   canvas3d: null as { toDataURL(type?: string): string } | null,
@@ -32,7 +32,7 @@ Page({
   guides: [] as Guide[], panelKey: "", menu: null as ItemMenu | null,
   transitionTimer: null as ReturnType<typeof setInterval>|null, viewProgress:0, viewTarget:0, transitionView:null as {x:number;y:number;scale:number}|null,
   problemIds: new Set<string>(),
-  importIssues: [] as string[],
+  importIssues: [] as string[], layoutIssues: [] as string[],
   validatedDocument: null as Document|null,
   roomRegions: null as ReturnType<typeof regions> | null,
   drag: null as {
@@ -66,7 +66,8 @@ Page({
       });
       this.importIssues=issues;
       this.roomRegions = regions(this.store.document);
-      this.setData({ issues, loading: false, readonly: readOnly(this.store.document) });
+      this.layoutIssues = issues;
+      this.setData({ loading: false, readonly: readOnly(this.store.document) });
       this.createCanvas();
     }
     catch (e) {
@@ -121,7 +122,8 @@ Page({
     if(this.validatedDocument!==this.store.document){
       const rs = this.roomRegions ?? regions(this.store.document), diagnostic = layoutDiagnostics(this.store.document, rs);
       this.problemIds = diagnostic.problemIds; this.validatedDocument = this.store.document;
-      this.setData({ issues: [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100) });
+      // 布局检查结果不在小程序展示，仅保留供运营平台上报。
+      this.layoutIssues = [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100);
     }
     if (this.ctx && this.viewport) {
       render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.three?.walkPose ?? undefined, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
@@ -142,7 +144,7 @@ Page({
         angle: String(item?.rotation ?? 0), itemWidth: String(item?.width ?? 0), itemDepth: String(item?.depth ?? 0) });
     }
     this.refreshControls();
-    this.setData({ selected: this.store.selected ?? "", canUndo: this.store.canUndo, canRedo: this.store.canRedo });
+    this.setData({ selected: this.store.selected ?? "" });
     if (this.data.drawer && this.data.mode === "2d" && this.ctx) {
       try { this.setData({ drawerPreview: this.ctx.canvas.toDataURL("image/png") }); } catch { /* 关闭面板后重绘。 */ }
     }
@@ -243,15 +245,16 @@ Page({
   touchEnd() {
     const tapped = !!this.drag && !this.drag.moved;
     if(this.data.mode==="3d"&&this.drag&&!this.drag.moved&&this.store){
-      const id=this.three?.pick(this.drag.x,this.drag.y)??null;this.store.selected=id;
-      if(!id&&this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
+      // 漫游只查看不编辑：点击只用于瞬移到地面，点到家具不选中、不弹面板。
+      if(this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
+      else this.store.selected=this.three?.pick(this.drag.x,this.drag.y)??null;
     }
     if (this.preview && this.drag?.id && this.store) {
     const f = this.preview.furniture[this.drag.id];
     this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
   } this.preview = null; this.drag = null; this.guides = []; this.redraw();
     // 2D 点选只在画布上显示操作浮窗，选中后可直接拖动；3D 不拖动家具，仍打开详情面板。
-    if (tapped && this.store?.selected && this.data.mode === "3d") this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
+    if (tapped && this.store?.selected && this.data.mode === "3d" && !this.data.walking) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
   clearSelection() { if (!this.store) return; this.store.selected = null; this.redraw(); },
@@ -281,7 +284,6 @@ Page({
     if (!delta && !this.data.angle.trim()) { this.reportError(new Error("请输入角度")); return; }
     this.editFurniture((store, id) => { const f = store.document.furniture[id]; if (f) store.rotate(id, delta ? f.rotation + delta : Number(this.data.angle)); });
   },
-  undo() { if(this.data.transitioning)return; this.store?.undo(); this.redraw(); }, redo() { if(this.data.transitioning)return; this.store?.redo(); this.redraw(); },
   reportError(e: unknown) { if (this.alive)
     this.setData({ error: e instanceof Error ? e.message : "方案保存失败，请重试" }); },
   persistPlan() {
@@ -289,11 +291,10 @@ Page({
     this.localPlan.save(this.store.document);
   },
   saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
-  save() { try { this.persistPlan(); this.setData({ error: "" }); wx.showToast({ title: "已保存到本机", icon: "success" }); } catch (e) { this.reportError(e); } },
-  // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，可用「撤销」恢复。
+  // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，不可恢复。
   async regenerateLayout() {
     if (!this.store || this.data.readonly || this.data.transitioning) return;
-    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放。可通过「撤销」恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.store || !this.alive) return;
     wx.showLoading({ title: "正在生成", mask: true });
     try { this.store.regenerateLayout(); this.setData({ error: "" }); this.redraw(); }
@@ -301,7 +302,7 @@ Page({
     finally { wx.hideLoading(); }
   },
   async deletePlan() {
-    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "删除本机方案", content: "将删除当前设备上的布局，再次选择此户型可重新生成。", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新识别空间", content: "将清除当前布局并回到空间确认页，重新确认房间类型后自动生成布局。", confirmText: "继续", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.localPlan) return;
     try {
       this.localPlan.remove(); this.localPlan = null; this.store = null;

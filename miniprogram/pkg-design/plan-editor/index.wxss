@@ -5,6 +5,11 @@ page { height: 100%; color: #303030; background: #f5f5f4; }
 .view-switch { display: flex; background: #fff; border-radius: 40rpx; padding: 4rpx; }
 .view-switch .view-tab { width: 66rpx; height: 52rpx; padding: 0; margin: 0; border-radius: 30rpx; font-size: 26rpx; line-height: 52rpx; color: #aaa; background: transparent; font-weight: 600; }
 .view-switch .active { color: #3f4444; background: #eceeed; }
+.view-bar .walk-toggle { display: flex; align-items: center; gap: 8rpx; width: auto; min-width: 0; height: 60rpx; margin: 0; padding: 0 24rpx; border-radius: 30rpx; background: #fff; color: #3f4444; font-size: 24rpx; font-weight: 600; line-height: 60rpx; }
+.walk-toggle image { width: 30rpx; height: 30rpx; }
+.view-bar .walk-toggle.active { background: #3f4444; color: #fff; }
+.view-bar .walk-toggle.active image { filter: invert(1); }
+.view-bar .walk-toggle[disabled] { opacity: .45; }
 .viewport { position: relative; flex: 1; min-height: 0; }
 .canvas { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .loading { position: absolute; top: 45%; left: 25%; width: 50%; padding: 24rpx 0; text-align: center; background: #fff; border-radius: 16rpx; font-size: 26rpx; }
@@ -31,10 +36,21 @@ page { height: 100%; color: #303030; background: #f5f5f4; }
 .drawer .field-row button { width: 100rpx; flex-shrink: 0; }
 .field-row + .panel-grid, .panel-grid + .panel-grid { margin-top: 20rpx; }
 .size-hint, .empty { font-size: 24rpx; color: #888; padding: 16rpx 0; }
-.drawer .diagnostic-toggle { width: 100%; margin-top: 18rpx; text-align: left; }
-.issues { font-size: 23rpx; color: #9b754d; line-height: 1.6; padding-top: 14rpx; }
-.joystick { position: absolute; left: 28rpx; bottom: 28rpx; width: 160rpx; height: 160rpx; border-radius: 50%; background: rgba(80,80,80,.15); }
-.joystick-knob { position: absolute; left: 50rpx; top: 50rpx; width: 60rpx; height: 60rpx; border-radius: 50%; background: #777; }
+.action-list { overflow: hidden; background: #f6f6f7; border-radius: 20rpx; }
+.drawer .panel-content .action-row { display: flex; align-items: center; width: 100%; min-height: 116rpx; margin: 0; padding: 0 28rpx; background: transparent; border-radius: 0; text-align: left; line-height: 1.3; }
+.drawer .panel-content .action-row + .action-row { border-top: 1rpx solid #ebebec; }
+.drawer .panel-content .action-row[disabled] { opacity: .45; background: transparent; }
+.action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.action-title { font-size: 28rpx; font-weight: 600; color: #303030; }
+.action-desc { font-size: 22rpx; color: #999; }
+.action-arrow { flex-shrink: 0; margin-left: 16rpx; font-size: 36rpx; color: #c4c4c4; }
+.walk-dock { padding: 0 28rpx 0 14rpx; gap: 22rpx; }
+.walk-pad { position: relative; flex-shrink: 0; width: 96rpx; height: 96rpx; border-radius: 50%; background: #eceeed; box-shadow: inset 0 0 0 2rpx #dfe1e0; }
+.walk-knob { position: absolute; left: 26rpx; top: 26rpx; width: 44rpx; height: 44rpx; border-radius: 50%; background: #3f4444; box-shadow: 0 4rpx 10rpx rgba(0,0,0,.18); }
+.walk-rooms { flex: 1; min-width: 0; white-space: nowrap; }
+.walk-room-list { display: inline-flex; gap: 14rpx; padding-right: 8rpx; }
+.dock .walk-room { flex-shrink: 0; width: auto; height: 60rpx; margin: 0; padding: 0 22rpx; border-radius: 30rpx; background: #f2f3f4; color: #555; font-size: 24rpx; line-height: 60rpx; }
+.dock .walk-room.is-active { background: #3f4444; color: #fff; font-weight: 600; }
 
 .space-selector { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 24rpx 32rpx 12rpx; background: #fff; border-radius: 20rpx 20rpx 0 0; }
 .space-scroll { max-height: 35vh; }

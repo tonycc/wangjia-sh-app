@@ -4,7 +4,7 @@ import { doorDirections } from "../core/door-directions";
 import { furnitureSymbol } from "../core/dining";
 import { isRug } from "../core/floor-items";
 import { handles } from "../core/handles";
-import { floorMaterials } from "../core/materials";
+import { floorMaterials, WET_ROOM_TYPES } from "../core/materials";
 import type { Guide } from "../core/snap";
 import type { Document, Point } from "../core/model";
 import { box, bounds, area, polygon, wallPolygon, add, mul, sub, unit, normal, contains, type MultiPolygon } from "../core/geometry";
@@ -60,7 +60,7 @@ function structure(ctx:CanvasRenderingContext2D,d:Document,v:Viewport,rs:Region[
     if (view && !view.ids.has(r.id)) continue;
     const material=floorMaterials.find(m=>m.id===r.room.floorMaterialId);
     const confirmationColor = r.id === presentation.selectedRoom ? "#ffe9d8"
-      : ["bathroom", "balcony"].includes(r.room.type) ? "#f1f7f8" : "#fffaf5";
+      : WET_ROOM_TYPES.has(r.room.type) ? "#f1f7f8" : "#fffaf5";
     fill(ctx,r.polygon,(presentation.confirmation || presentation.schematic) ? confirmationColor : material?.color??"#e9e0d4");
     if(material && !presentation.confirmation && !presentation.schematic){
       ctx.save();ctx.clip("evenodd");const b=bounds(r.polygon);ctx.strokeStyle="rgba(90,75,60,.10)";ctx.lineWidth=1/v.scale;

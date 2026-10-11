@@ -5,7 +5,7 @@ import type { Plan3D } from "../lib/plan-editor/view3d/render";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { catalog } from "../lib/plan-editor/core/layout";
 import { getSelectedPlan } from "../../services/api";
-export const shellData = { drawer: "", drawerPreview: "", showDiagnostics: false, advancing: false, selectedSpace: "",
+export const shellData = { drawer: "", drawerPreview: "", advancing: false, selectedSpace: "",
   spaceChoices: [] as { id: string; label: string }[],
   furnitureChoices: [] as { id: string; label: string }[] };
 interface Host {
@@ -16,8 +16,8 @@ interface Host {
   setData(patch: Record<string, unknown>, callback?: () => void): void;
   focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
   reportError(error: unknown): void; closeDrawer(): void; openDrawer(event: WechatMiniprogram.BaseEvent): void;
-  switchMode(): Promise<void>; undo(): void; redo(): void; toggleWalk(): void;
-  persistPlan(): void; save(): void; deletePlan(): Promise<void>; regenerateLayout(): Promise<void>;
+  switchMode(): Promise<void>; toggleWalk(): void;
+  persistPlan(): void; deletePlan(): Promise<void>; regenerateLayout(): Promise<void>;
 }
 export const shellControls = {
   noop() {},
@@ -42,13 +42,13 @@ export const shellControls = {
       const drawerPreview = canvas?.toDataURL("image/png");
       if (!drawerPreview?.startsWith("data:image/png")) throw Error("画布暂未就绪，请重试");
       this.three?.setVisible(false);
-      this.setData({ drawer, drawerPreview, showDiagnostics: false,
+      this.setData({ drawer, drawerPreview,
         furnitureChoices: Object.entries(this.store.document.furniture).filter(([, item]) => inRoomView(this.data.mode === "2d" ? roomView(this.store!.document, this.data.selectedSpace) : undefined, item)).map(([id, item]) => ({ id, label: catalog.categories[item.categoryId]?.label ?? "家具" })) }, () => { if (drawer === "room") this.focusSpace(); });
     } catch (error) { this.reportError(error); }
   },
   closeDrawer(this: Host) {
     const wasRoom = this.data.drawer === "room";
-    this.setData({ drawer: "", drawerPreview: "", showDiagnostics: false }, () => {
+    this.setData({ drawer: "", drawerPreview: "" }, () => {
       if (!this.alive) return;
       this.three?.setVisible(this.data.mode === "3d");
       if (wasRoom) this.focusSpace(); else this.redraw();
@@ -56,9 +56,9 @@ export const shellControls = {
   },
   drawerAction(this: Host, event: WechatMiniprogram.BaseEvent) {
     const action = String(event.currentTarget.dataset.action);
-    if (!["undo", "redo", "toggleWalk", "save", "deletePlan", "regenerateLayout"].includes(action)) return;
+    if (!["deletePlan", "regenerateLayout"].includes(action)) return;
     this.closeDrawer();
-    void this[action as "undo" | "redo" | "toggleWalk" | "save" | "deletePlan" | "regenerateLayout"]();
+    void this[action as "deletePlan" | "regenerateLayout"]();
   },
   selectSpace(this: Host, event: WechatMiniprogram.BaseEvent) {
     const id = String(event.currentTarget.dataset.id ?? "");
@@ -66,7 +66,6 @@ export const shellControls = {
     this.store.selected = null;
     this.setData({ selectedSpace: id }, () => this.focusSpace());
   },
-  toggleDiagnostics(this: Host) { this.setData({ showDiagnostics: !this.data.showDiagnostics }); },
   selectGoods(this: Host, event: WechatMiniprogram.BaseEvent) {
     const id = String(event.currentTarget.dataset.id);
     if (!this.store?.document.furniture[id] || !inRoomView(this.data.mode === "2d" ? roomView(this.store.document, this.data.selectedSpace) : undefined, this.store.document.furniture[id])) return;

@@ -2,7 +2,7 @@ import { isOpenShower } from "./shower";
 import { doorDirections } from "./door-directions";
 import { windowRecessPairs, RECESS_TYPE, ENCLOSED_TYPE, enclosedRecessPairs } from "./window-recess";
 import { diningSeats } from "./dining";
-import { floorMaterials } from "./materials";
+import { floorMaterialOf } from "./materials";
 import { presetColor } from "./presets";
 import type { Document, Room } from "./model";
 import { floors, collinearOpenings } from "./topology";
@@ -43,8 +43,10 @@ export function regions(document: Document): Region[] {
 export function structuralSurfaces(d: Document, rs = regions(d)): Surface[] {
   const surfaces: Surface[] = [];
   const directions = doorDirections(d);
-  for (const r of rs)
-    surfaces.push({ id: r.id, materialId:isConcealedRegion(r) ? undefined : r.room.floorMaterialId, polygon: r.polygon, bottom: (r.room.floorElevation ?? 0) - 30, top: r.room.floorElevation ?? 0, color: isConcealedRegion(r) ? 0x656964 : floorMaterials.find(m => m.id === r.room.floorMaterialId)?.color3d ?? 0xe3d9cb });
+  for (const r of rs) {
+    const floor = floorMaterialOf(r.room);
+    surfaces.push({ id: r.id, materialId:isConcealedRegion(r) ? undefined : floor?.id, polygon: r.polygon, bottom: (r.room.floorElevation ?? 0) - 30, top: r.room.floorElevation ?? 0, color: isConcealedRegion(r) ? 0x656964 : floor?.color3d ?? 0xe3d9cb });
+  }
   for (const [id, w] of Object.entries(d.walls)) {
     if (w.structure === "virtual") {
       const a=d.nodes[w.a],b=d.nodes[w.b],center=mul(add(a,b),0.5),n=normal(unit(sub(b,a)));

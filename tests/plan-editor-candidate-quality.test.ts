@@ -300,10 +300,11 @@ it("真实推拉门卫浴为回退保留预算，补齐合法的马桶洗手台�
   expect(layoutDiagnostics(reopened).results.map(v=>[v.roomId,v.grade])).toEqual(result.results.map(v=>[v.roomId,v.grade]));
 });
 
-it("常规穿行次卧允许单床从内侧上下床，保留标准衣柜和 800 mm 通路",()=>{
+it("常规穿行次卧按卧室 600 mm 门间通路放下 1500 床，保留标准衣柜",()=>{
   const input=sample("kujiale-250c13a82903"),result=defaultLayout(input),r=regions(result.document).find(r=>r.id==="room-127")!;
   const items=Object.values(result.document.furniture).filter(f=>contains(r.polygon,f));
-  expect(items.find(f=>f.categoryId==="bed")).toMatchObject({width:900,depth:2000});
+  // 2026-10-11 卧室门间通路由 800 mm 放宽到 600 mm，原 900 单人床升为 1500 床。
+  expect(items.find(f=>f.categoryId==="bed")).toMatchObject({width:1500,depth:2000});
   expect(items.find(f=>f.categoryId==="wardrobe")).toMatchObject({width:1200,depth:600});
   expect(result.results.find(v=>v.roomId===r.id)).toMatchObject({grade:"减配",reasons:["部分家具已使用较小标准规格"],circulation:{passed:true}});
   expect(result.house.passed).toBe(true);expect(placementProblems(result.document,regions(result.document))).toEqual([]);

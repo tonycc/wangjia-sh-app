@@ -314,6 +314,15 @@ function rug(g) {
   ].join("");
 }
 
+// 梳妆台：台面、背侧镜面弧线和前方圆凳。
+function dresser(g) {
+  return [
+    g.rect(3, 4, 94, 62, 1),
+    g.path([[30, 4], [30, 14], [70, 14], [70, 4]]),
+    g.circle(50, 84, 12),
+  ].join("");
+}
+
 // 边几：方形台面加内圆（台灯或圆盘）。
 function sideTable(g) {
   return [
@@ -376,6 +385,7 @@ const iconSpecs = [
   ["storage-cabinet.svg", "储物柜", 400, 200, storageCabinet],
   ["side-table.svg", "边几", 300, 300, sideTable],
   ["rug.svg", "地毯", 400, 280, rug],
+  ["dresser.svg", "梳妆台", 400, 180, dresser],
 ];
 
 // 开放湿区用角标和花洒表达，不画实体围挡或淋浴底盘。

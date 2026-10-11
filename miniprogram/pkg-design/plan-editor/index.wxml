@@ -31,7 +31,7 @@
       <view wx:if="{{error}}" class="error">{{error}}</view>
       <view wx:if="{{drawer === 'more'}}" class="panel-content">
         <view class="panel-grid"><button data-action="undo" bindtap="drawerAction" disabled="{{!canUndo || readonly}}">撤销</button><button data-action="redo" bindtap="drawerAction" disabled="{{!canRedo || readonly}}">重做</button><button wx:if="{{mode === '3d'}}" data-action="toggleWalk" bindtap="drawerAction">{{walking ? '返回鸟瞰' : '进入漫游'}}</button></view>
-        <view class="panel-grid"><button data-action="save" bindtap="drawerAction" disabled="{{readonly}}">保存到本机</button><button data-action="deletePlan" bindtap="drawerAction" class="danger">删除本机方案</button></view>
+        <view class="panel-grid"><button data-action="regenerateLayout" bindtap="drawerAction" disabled="{{readonly}}">重新生成布局</button><button data-action="save" bindtap="drawerAction" disabled="{{readonly}}">保存到本机</button><button data-action="deletePlan" bindtap="drawerAction" class="danger">删除本机方案</button></view>
         <button wx:if="{{issues.length}}" class="diagnostic-toggle" bindtap="toggleDiagnostics">布局检查 · {{issues.length}} {{showDiagnostics ? '收起' : '展开'}}</button>
         <view wx:if="{{showDiagnostics}}" class="issues"><view wx:for="{{issues}}" wx:key="index">{{item}}</view></view>
       </view>

@@ -29,7 +29,7 @@ it.each([0,37,90,180,270])("双人床旋转 %s 度后仍须有一条完整的可
   expect(check(centered,[furniture("coffee-table",[400,800,450],f.x,f.y,rotation)])).toBe(false);
 });
 
-it("参考户型：三卧优先双人床，主卧保持原床头墙，右卧床头转向下侧",()=>{
+it("参考户型：三卧优先双人床，主卧与小卧室床头靠门对面墙，右卧床头转向下侧",()=>{
   const input=JSON.parse(readFileSync("tests/fixtures/plan-editor-functional-comparison.json","utf8")) as Document;
   const snapshot=JSON.stringify(input),result=defaultLayout(input),rs=regions(result.document);
   const items=(r:typeof rs[number])=>Object.values(result.document.furniture).filter(f=>contains(r.polygon,f));
@@ -42,11 +42,12 @@ it("参考户型：三卧优先双人床，主卧保持原床头墙，右卧床�
     for(const f of list)expect(check(f,list.filter(o=>o!==f))).toBe(true);
     expect(result.results.find(v=>v.roomId===r.id)!.circulation.passed).toBe(true);
   }
-  expect(items(bedrooms[2]).find(f=>f.categoryId==="bed")).toMatchObject({width:1800,rotation:90});
+  // 主卧按标准朝向：床头靠门对面墙，门在床尾斜侧（2026-10-11 确认床朝向优先级）。
+  expect(items(bedrooms[2]).find(f=>f.categoryId==="bed")).toMatchObject({width:1800,rotation:270});
   expect(items(bedrooms[1]).find(f=>f.categoryId==="bed")).toMatchObject({width:1500,rotation:0});
-  // 7.4 m² 小卧室：1800 床放不下床头柜，按 2026-10-10 确认的规则改用 1500 床、床头转向门侧墙并配一个床头柜。
-  expect(items(bedrooms[0]).find(f=>f.categoryId==="bed")).toMatchObject({width:1500,rotation:90});
-  expect(items(bedrooms[0]).filter(f=>f.categoryId==="nightstand")).toHaveLength(1);
+  // 7.4 m² 小卧室：能配床头柜的 1500 床位只有床头靠门墙一种，朝向优先，改为床头靠门对面墙的 1800 床，不配床头柜。
+  expect(items(bedrooms[0]).find(f=>f.categoryId==="bed")).toMatchObject({width:1800,rotation:270});
+  expect(items(bedrooms[0]).filter(f=>f.categoryId==="nightstand")).toHaveLength(0);
   for(const r of rs.filter(r=>r.room.type==="bathroom")){
     const list=items(r),toilet=list.find(f=>f.categoryId==="toilet")!,basin=list.find(f=>f.categoryId==="washbasin")!;
     expect(toilet.x).toBeLessThan(basin.x);

@@ -17,7 +17,7 @@ interface Host {
   focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
   reportError(error: unknown): void; closeDrawer(): void; openDrawer(event: WechatMiniprogram.BaseEvent): void;
   switchMode(): Promise<void>; undo(): void; redo(): void; toggleWalk(): void;
-  persistPlan(): void; save(): void; deletePlan(): Promise<void>;
+  persistPlan(): void; save(): void; deletePlan(): Promise<void>; regenerateLayout(): Promise<void>;
 }
 export const shellControls = {
   noop() {},
@@ -56,9 +56,9 @@ export const shellControls = {
   },
   drawerAction(this: Host, event: WechatMiniprogram.BaseEvent) {
     const action = String(event.currentTarget.dataset.action);
-    if (!["undo", "redo", "toggleWalk", "save", "deletePlan"].includes(action)) return;
+    if (!["undo", "redo", "toggleWalk", "save", "deletePlan", "regenerateLayout"].includes(action)) return;
     this.closeDrawer();
-    void this[action as "undo" | "redo" | "toggleWalk" | "save" | "deletePlan"]();
+    void this[action as "undo" | "redo" | "toggleWalk" | "save" | "deletePlan" | "regenerateLayout"]();
   },
   selectSpace(this: Host, event: WechatMiniprogram.BaseEvent) {
     const id = String(event.currentTarget.dataset.id ?? "");

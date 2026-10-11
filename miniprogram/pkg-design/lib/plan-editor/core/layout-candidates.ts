@@ -75,6 +75,9 @@ export function sideBedCandidates(d: Document, r: Region, valid: (f: Furniture) 
     const head = local(item, 0, -item.depth / 2 - 25);
     // 连续分值保留通用布尔运算：快速路径的浮点噪声会改变同分候选的先后。
     const support = area(difference(box(head.x, head.y, item.width, 50, item.rotation), r.polygon)) / (item.width * 50);
+    // 床头必须靠墙：床头外侧 50 mm 条带至少 60% 落在房间外（墙体）。允许床头一端越过墙端或转角，
+    // 但不能顶着衣柜侧板或悬在房间中部（条带全在房内时为 0）。
+    if (support < .6) continue;
     result.push({ ...c, item, score: c.score + support, wallId: `${c.wallId}:side` });
   }
   return result.sort((a,b) => a.tier-b.tier || b.score-a.score).slice(0,32);

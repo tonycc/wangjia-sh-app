@@ -13,6 +13,8 @@ export function roomTemplate(d:Document,r:Region,rs?:Region[]):string[]|undefine
   const laundry=(name:string)=>["洗衣房","laundry","laundry_room"].includes(name.trim().toLowerCase());
   if(r.room.type==="balcony"&&!laundry(r.room.name)&&(rs??regions(d)).some(v=>!v.parentRoomId&&["balcony","unknown"].includes(v.room.type)&&laundry(v.room.name)))return [];
   if(r.room.type==="unknown"&&laundry(r.room.name))return catalog.templates.balcony;
+  // 储物间、储藏室、杂物间、衣帽间等收纳空间默认留空，不再提示选择用途。
+  if(r.room.type==="unknown"&&/储物|储藏|杂物|衣帽/.test(r.room.name))return [];
   return catalog.templates[r.room.type];
 }
 export function roomRequirements(d: Document, r: Region, items: Furniture[], accept?: (f: Furniture, others: Furniture[]) => boolean, rs?: Region[]) {

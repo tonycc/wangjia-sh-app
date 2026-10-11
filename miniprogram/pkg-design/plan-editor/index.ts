@@ -290,6 +290,16 @@ Page({
   },
   saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
   save() { try { this.persistPlan(); this.setData({ error: "" }); wx.showToast({ title: "已保存到本机", icon: "success" }); } catch (e) { this.reportError(e); } },
+  // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，可用「撤销」恢复。
+  async regenerateLayout() {
+    if (!this.store || this.data.readonly || this.data.transitioning) return;
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放。可通过「撤销」恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    if (!confirmed || !this.store || !this.alive) return;
+    wx.showLoading({ title: "正在生成", mask: true });
+    try { this.store.regenerateLayout(); this.setData({ error: "" }); this.redraw(); }
+    catch (e) { this.reportError(e); }
+    finally { wx.hideLoading(); }
+  },
   async deletePlan() {
     const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "删除本机方案", content: "将删除当前设备上的布局，再次选择此户型可重新生成。", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.localPlan) return;

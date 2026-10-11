@@ -3,11 +3,11 @@ import { roomOptions } from "./room-options";
 import type { Document, Furniture, Point } from "./model";
 import type { Region } from "./projection";
 import { wallCandidates, sideBedCandidates, catalog, furniture, reducedFurniture, roomWallSpans } from "./layout-candidates";
-import { local, entrances, footprint } from "./layout-space";
+import { local, entrances, footprint, backToWindow } from "./layout-space";
 import { distance, area, add as plus, sub, mul, unit, normal, overlapArea } from "./geometry";
 import { backSupport } from "./layout-quality";
 import { supportedCounter, kitchenIssues } from "./kitchen-layout";
-const BEDROOM_DESK_AREA = 10e6;
+const BEDROOM_DESK_AREA = 10e6, DRESSER_AREA = 15e6, OPEN_BALCONY_AREA = 6.5e6;
 
 export function bedsideCandidates(bed: Furniture, side: number): Furniture[] {
   return catalog.categories.nightstand.sizes.map(size => {
@@ -31,6 +31,27 @@ export function rugCandidates(sofa: Furniture, coffee: Furniture): Furniture[] {
   }).filter(rug => overlapArea(footprint(rug), footprint(coffee)) >= coffee.width * coffee.depth - 1);
 }
 
+// 大客厅分区：沙发正面到电视柜正面超过 4.4 m 时，沙发与茶几一起向电视柜平移到约 3.2 m 观看距离，
+// 沙发背后留出的区域（至少 1.2 m）做休闲角：两把单椅相对、中间一张边几。
+export const VIEWING_GAP = 3200, FLOAT_FROM = 4400, CORNER_DEPTH = 1200;
+const forwardOf = (f: Furniture) => { const a = f.rotation * Math.PI / 180; return { x: -Math.sin(a), y: Math.cos(a) }; };
+export function viewingGap(sofa: Furniture, tv: Furniture): number {
+  const fwd = forwardOf(sofa);
+  return (tv.x - sofa.x) * fwd.x + (tv.y - sofa.y) * fwd.y - sofa.depth / 2 - tv.depth / 2;
+}
+// 休闲角候选：以沙发背后区域中心为基准，沿沙发方向居中或左右错开，两把单椅正面相对。
+export function leisureCorners(sofa: Furniture, behind: number): Furniture[][] {
+  const result: Furniture[][] = [], tableSize = catalog.categories["side-table"].sizes[0], a = sofa.rotation * Math.PI / 180;
+  for (const size of catalog.categories["lounge-chair"].sizes) for (const along of [0, -sofa.width / 2, sofa.width / 2]) {
+    if (size[1] + 200 > behind) continue;
+    const center = local(sofa, along, -sofa.depth / 2 - behind / 2), spread = tableSize[0] / 2 + 100 + size[1] / 2;
+    const at = (x: number) => ({ x: center.x + Math.cos(a) * x, y: center.y + Math.sin(a) * x }), left = at(-spread), right = at(spread);
+    result.push([furniture("lounge-chair", size, left.x, left.y, sofa.rotation - 90), furniture("side-table", tableSize, center.x, center.y, sofa.rotation),
+      furniture("lounge-chair", size, right.x, right.y, sofa.rotation + 90)]);
+  }
+  return result;
+}
+
 // 单椅靠近沙发端部、向会客中心斜转；不能把茶几正下方的主通道当成座位。
 export function conversationSeats(items: Furniture[]): Furniture[] {
   const coffee=items.find(f=>f.categoryId==="coffee-table"),sofa=items.find(f=>f.categoryId==="sofa");
@@ -46,7 +67,7 @@ export function conversationSeats(items: Furniture[]): Furniture[] {
 }
 
 // entry：推定入户门的中心与所在房间；入户收纳只补在入户门旁。
-export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f:Furniture,others:Furniture[])=>boolean,passes:(items:Furniture[])=>boolean,preference:(items:Furniture[])=>number=()=>0,entry?:{roomId:string;center:Point}):Furniture[]{
+export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f:Furniture,others:Furniture[])=>boolean,passes:(items:Furniture[])=>boolean,preference:(items:Furniture[])=>number=()=>0,entry?:{roomId:string;center:Point},bedRank:(bed:Furniture)=>number=()=>0):Furniture[]{
   let items=[...base];
   // 每类附加件使用各自的通路检查配额（默认 8 次），前一类用完不影响后一类。
   // 先过滤几何，再消耗通路配额；非法的前八个墙位不能遮蔽后面的合法位置。
@@ -99,18 +120,21 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
         return false;
       };
       // 先保留原有床头靠墙解；失败后联合比较长边贴墙的床和换位衣柜。
-      if(!improve(beds,4))improve(sideBedCandidates(d,r,f=>accept(f,rest)),6);
+      // 仍是 900 单人床时再试 1200 床（床头靠墙，另计 4 次通路检查），避免单人床因居中分略高压过可放下的 1200 床。
+      if(!improve(beds,4)&&!improve(sideBedCandidates(d,r,f=>accept(f,rest)),6)&&previousBed.width<1200)
+        improve(wallCandidates(d,r,"bed",60).filter(c=>c.item.width===1200),evaluations+4);
     }
     const bed=items.find(f=>f.categoryId==="bed");
     // 床头柜每侧独立 4 次检查；床头使用优先于附加书桌，只有剩余空间可用时再加书桌。
     if(bed)for(const side of [-1,1])add(bedsideCandidates(bed,side),4);
     // 双人床两侧都放不下床头柜时，改比较床头靠墙、能配至少一个床头柜的床位，衣柜随之换位，独立 6 次通路检查。
+    // 原床头不对窗时，换位后也不让床头对窗；换位不能让床与门的朝向变差，同宽时朝向好的床位先试。
     // 10 m² 以下的小卧室可为床头柜把床缩到 1500 mm（2026-10-10 确认：小卧室床头柜优先于 1800 床宽，房间记为减配）；
     // 其余卧室只换同宽床位，仍按「先缩衣柜再缩床」。
     if(bed&&bed.width>=1500&&!items.some(f=>f.categoryId==="nightstand")){
       const rest=items.filter(f=>!["bed","wardrobe"].includes(f.categoryId)),current=items.find(f=>f.categoryId==="wardrobe");
-      const beds=[...wallCandidates(d,r,"bed",60),...sideBedCandidates(d,r,f=>accept(f,rest))].filter(c=>c.item.width>=(area(r.polygon)<BEDROOM_DESK_AREA?1500:bed.width)&&!!backSupport(d,r,c.item))
-        .sort((a,b)=>b.item.width-a.item.width||b.score-a.score).map(c=>c.item);
+      const beds=[...wallCandidates(d,r,"bed",60),...sideBedCandidates(d,r,f=>accept(f,rest))].filter(c=>c.item.width>=(area(r.polygon)<BEDROOM_DESK_AREA?1500:bed.width)&&!!backSupport(d,r,c.item)&&(backToWindow(d,r,bed)||!backToWindow(d,r,c.item))&&bedRank(c.item)<=bedRank(bed))
+        .sort((a,b)=>b.item.width-a.item.width||bedRank(a.item)-bedRank(b.item)||b.score-a.score).map(c=>c.item);
       const wardrobes=[...(current?[current]:[]),...wallCandidates(d,r,"wardrobe",40).sort((a,b)=>a.tier-b.tier||b.score-a.score).map(c=>c.item)];
       let evaluations=0;
       search:for(const next of beds){
@@ -126,7 +150,9 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
         }
       }
     }
-    if(area(r.polygon)>=BEDROOM_DESK_AREA)add(wallCandidates(d,r,"desk",24).map(c=>c.item),4);
+    // 15 m² 以上的大卧室（多为主卧）优先配梳妆台，放不下再配书桌；10 m² 以上的卧室配书桌。
+    if(!(area(r.polygon)>=DRESSER_AREA&&add(wallCandidates(d,r,"dresser",24).map(c=>c.item),4))&&area(r.polygon)>=BEDROOM_DESK_AREA)
+      add(wallCandidates(d,r,"desk",24).map(c=>c.item),4);
     // 床头柜、书桌之后，衣柜按所在墙段的剩余长度加宽（最宽 3600 mm）。
     const wardrobe=items.find(f=>f.categoryId==="wardrobe");
     if(wardrobe)widen(wardrobe,3600);
@@ -187,8 +213,28 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
     }
   }
   if(r.room.type==="study")add(wallCandidates(d,r,"bookshelf",24).map(c=>c.item));
+  let corner=false;
   if(r.room.type==="living"||r.room.type==="living_dining"){
-    add(conversationSeats(items));
+    // 大客厅：会客组离墙居中，背后做休闲角；放不下时保持靠墙，仍按原方式补单椅。共用 6 次通路检查。
+    const sofa0=items.find(f=>f.categoryId==="sofa"),tv=items.find(f=>f.categoryId==="tv-cabinet"),coffee0=items.find(f=>f.categoryId==="coffee-table");
+    if(sofa0&&tv&&viewingGap(sofa0,tv)>=FLOAT_FROM){
+      const gap=viewingGap(sofa0,tv),fwd=forwardOf(sofa0);let evaluations=0,shift=0;
+      for(const step of [gap-VIEWING_GAP,gap-VIEWING_GAP-400,gap-VIEWING_GAP-800].filter(s=>s>=CORNER_DEPTH)){
+        if(evaluations>=3)break;
+        const moved=(f:Furniture)=>({...f,x:f.x+fwd.x*step,y:f.y+fwd.y*step}),sofa=moved(sofa0),coffee=coffee0&&moved(coffee0);
+        const rest=items.filter(f=>f!==sofa0&&f!==coffee0);
+        if(!accept(sofa,rest)||(coffee&&!accept(coffee,[...rest,sofa])))continue;
+        const next=[...rest,sofa,...(coffee?[coffee]:[])];
+        evaluations++;if(passes(next)){items=next;shift=step;break;}
+      }
+      const sofa=items.find(f=>f.categoryId==="sofa")!;
+      if(shift)for(const group of leisureCorners(sofa,shift)){
+        if(evaluations>=6)break;
+        if(!group.every((f,i)=>accept(f,[...items,...group.slice(0,i)])))continue;
+        evaluations++;if(passes([...items,...group])){items=[...items,...group];corner=true;break;}
+      }
+    }
+    if(!corner)add(conversationSeats(items));
     const dining=items.find(f=>f.categoryId==="dining-set");
     // 餐边柜服务餐区，过远的空墙不应生成孤立柜子。
     if(dining)add(wallCandidates(d,r,"sideboard",24).filter(c=>distance(c.item,dining)<=3000)
@@ -206,7 +252,8 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
   // 会客区最后补边几和地毯：边几一张即可；地毯只与沙发、茶几、单椅、边几重叠，不压电视柜、餐桌和柜体。
   if(r.room.type==="living"||r.room.type==="living_dining"){
     const sofa=items.find(f=>f.categoryId==="sofa"),coffee=items.find(f=>f.categoryId==="coffee-table");
-    if(sofa)for(const side of [1,-1])if(add(sofaSideCandidates(sofa,side),2))break;
+    // 已有休闲角时不再在扶手旁加边几。
+    if(sofa&&!corner)for(const side of [1,-1])if(add(sofaSideCandidates(sofa,side),2))break;
     if(sofa&&coffee){
       const seating=["sofa","coffee-table","lounge-chair","side-table"];
       add(rugCandidates(sofa,coffee).filter(rug=>items.every(f=>seating.includes(f.categoryId)||overlapArea(footprint(rug),footprint(f))<=1)),3);
@@ -214,8 +261,8 @@ export function optionalFurniture(d:Document,r:Region,base:Furniture[],accept:(f
   }
   if(r.room.type==="balcony"){
     add(wallCandidates(d,r,"sink",24).map(c=>c.item));
-    // 阳台补高柜收纳（不挡窗由墙位候选按窗台高度过滤），有洗衣房时阳台也不只剩一个水槽柜。
-    add(wallCandidates(d,r,"storage-cabinet",24).map(c=>c.item));
+    // 阳台补高柜收纳（不挡窗由布置检查保证）；6.5 m² 以上的大阳台留作晾晒，不放储物柜。
+    if(area(r.polygon)<OPEN_BALCONY_AREA)add(wallCandidates(d,r,"storage-cabinet",24).map(c=>c.item));
   }
   return items;
 }

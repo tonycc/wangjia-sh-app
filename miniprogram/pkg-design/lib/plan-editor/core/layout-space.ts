@@ -4,7 +4,7 @@ import { doorDirections } from "./door-directions";
 // 布置共用的几何约束；候选与终检使用同一门区、使用空间口径。
 import type { Document, Furniture, Point } from "./model";
 import type { Region } from "./projection";
-import { add, sub, mul, unit, normal, box, polygon, bounds, contains, distance, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
+import { add, sub, mul, dot, unit, normal, box, polygon, bounds, contains, distance, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
 export const footprint = (f: Furniture) => box(f.x, f.y, f.width, f.depth, f.rotation);
 export function local(f: Furniture, x: number, y: number): Point {
   const a = f.rotation * Math.PI / 180;
@@ -68,13 +68,16 @@ export function usage(f: Furniture, singleBedSide: 1 | -1 = 1): MultiPolygon[] {
 // 茶几与沙发配套使用：茶几可以放进沙发前方的使用区，但与沙发正面至少留 300 mm 腿部空间。
 // 其他家具仍不能占用沙发使用区；该例外在候选、放置检查、诊断与通路终检中口径一致。
 export function sharesUsage(owner: Furniture, item: Furniture): boolean {
+  // 休闲角的边几放在两把单椅之间，属于单椅的配套使用件。
+  if (owner.categoryId === "lounge-chair" && item.categoryId === "side-table") return true;
   if (owner.categoryId !== "sofa" || item.categoryId !== "coffee-table") return false;
   const a = owner.rotation * Math.PI / 180, front = { x: -Math.sin(a), y: Math.cos(a) };
   return (item.x - owner.x) * front.x + (item.y - owner.y) * front.y - owner.depth / 2 - item.depth / 2 >= 300 - 1e-6;
 }
 // 通路终检用的「能走到使用区」范围：沙发前有配套茶几时，人从茶几两侧进出，范围向两侧各放宽 300 mm。
 export function accessZones(f: Furniture, others: Furniture[]): MultiPolygon[] {
-  if (f.categoryId === "sofa" && others.some(o => sharesUsage(f, o))) {
+  // 沙发配茶几、单椅配边几：人从配套件两侧进出，可达范围向两侧各放宽 300 mm。
+  if (others.some(o => sharesUsage(f, o) && (f.categoryId === "sofa" || overlapArea(footprint(o), usage(f)[0]) > 1))) {
     const p = local(f, 0, f.depth / 2 + 300);
     return [box(p.x, p.y, f.width + 600, 600, f.rotation)];
   }
@@ -99,6 +102,43 @@ export function usable(f: Furniture, room: MultiPolygon, others: Furniture[]): b
   const items=[...others,f];
   // 使用区可共享，但不能被本体占用；每件家具必须存在一个完整可用的使用面组合。
   return items.every(item => clearUsageAlternatives(item,room,items.filter(o=>o!==item)).length>0);
+}
+// 窗前摆放规则（家具离开窗的墙 300 mm 以内、与窗洞水平重叠 50 mm 以上）。窗台按房间地面起算的绝对高度。
+// 硬规则 blocksWindow（布置检查统一调用，所有摆放路径都经过）：背面或正面对窗、或床/沙发侧面对窗时，家具高于窗台即挡窗。
+// 橱柜、马桶等端头靠近窗边的转角关系不算挡窗；开放淋浴区、地毯贴地不受限。
+// 软规则 backToWindow：床头、沙发靠背、洗手台/浴室柜背面对窗（即使低于窗台）不利于采光、开窗或用镜，
+// 由方案比较尽量避开，但不为此丢掉核心家具或把双人床缩成单人床（见 layout.ts 的比较顺序）。
+const BACK_NOT_TO_WINDOW = new Set(["bed", "kids-bed", "sofa", "washbasin", "vanity"]);
+const SIDE_TO_WINDOW = new Set(["bed", "kids-bed", "sofa"]);
+// 各面对窗的实际高度（与 3D 模型一致）：床只有床头板到全高，床侧和床尾是床垫高度；沙发侧面是扶手、正面是坐垫。
+function faceHeight(f: Furniture, toward: number): number {
+  if (isBed(f)) return toward > .7 ? f.height : f.height * .7;
+  if (f.categoryId === "sofa") return toward > .7 ? f.height : toward < -.7 ? f.height * .55 : f.height * .8;
+  return f.height;
+}
+function windowFaces(d: Document, r: Region, f: Furniture): { toward: number; high: boolean }[] {
+  if (isOpenShower(f) || isRug(f)) return [];
+  const a = f.rotation * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), back = { x: Math.sin(a), y: -Math.cos(a) };
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: f.x + ux * i * f.width / 2 - uy * j * f.depth / 2, y: f.y + uy * i * f.width / 2 + ux * j * f.depth / 2 }));
+  const floor = r.room.floorElevation ?? 0, faces: { toward: number; high: boolean }[] = [];
+  for (const o of Object.values(d.openings)) {
+    if (o.kind !== "window") continue;
+    const w = d.walls[o.wallId], start = d.nodes[w.a], u = unit(sub(d.nodes[w.b], start)), n = normal(u);
+    const side = Math.sign(dot(sub(f, start), n)) || 1, gap = Math.min(...corners.map(p => side * dot(sub(p, start), n))) - w.thickness / 2;
+    if (gap > 300) continue;
+    const along = corners.map(p => dot(sub(p, start), u)), lo = Math.max(Math.min(...along), o.offset - o.width / 2), hi = Math.min(Math.max(...along), o.offset + o.width / 2);
+    if (hi - lo <= 50) continue;
+    // toward > 0.7：背面朝窗；< -0.7：正面朝窗；其余为侧面朝窗。
+    const toward = -side * dot(back, n);
+    faces.push({ toward, high: floor + faceHeight(f, toward) > w.bottom + o.sill });
+  }
+  return faces;
+}
+export function blocksWindow(d: Document, r: Region, f: Furniture): boolean {
+  return windowFaces(d, r, f).some(({ toward, high }) => high && (Math.abs(toward) > .7 || SIDE_TO_WINDOW.has(f.categoryId)));
+}
+export function backToWindow(d: Document, r: Region, f: Furniture): boolean {
+  return BACK_NOT_TO_WINDOW.has(f.categoryId) && windowFaces(d, r, f).some(({ toward }) => toward > .7);
 }
 // 同一候选会参加多组比较；静态裁剪只做一次，组合冲突先做包围框排除。
 export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[], usageArea = r.polygon) {
@@ -126,7 +166,7 @@ export function placementChecker(d: Document, r: Region, reserved: MultiPolygon[
     const { body, choices } = shape(f);
     let valid = staticChecks.get(f);
     if (valid == null) {
-      valid = (!isOpenShower(f) || r.room.type === "bathroom") && outsideArea(body, r.polygon) <= 1 && choices.length > 0
+      valid = (!isOpenShower(f) || r.room.type === "bathroom") && outsideArea(body, r.polygon) <= 1 && choices.length > 0 && !blocksWindow(d, r, f)
         && (isOpenShower(f) || !reserved.some(z => overlaps(body, z))) && !beams.some(e => (r.room.floorElevation ?? 0) + f.height > e.bottom
           && (r.room.floorElevation ?? 0) < e.top && overlaps(body, e.polygon));
       staticChecks.set(f, valid);

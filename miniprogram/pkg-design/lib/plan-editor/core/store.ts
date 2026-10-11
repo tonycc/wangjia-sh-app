@@ -66,6 +66,18 @@ export class EditorStore {
     this.selected = id;
     return id;
   }
+  // 清空全部家具（含手动调整与锁定件），按当前布局规则重新自动布局；整体记为一步编辑，可撤销。
+  regenerateLayout() {
+    this.editable();
+    const before = this.document.furniture, after = defaultLayout({ ...this.document, furniture: {} }).document.furniture, edits: Edit[] = [];
+    for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (JSON.stringify(before[id]) === JSON.stringify(after[id])) continue;
+      if (after[id]) this.issued.add(id);
+      edits.push({ field: "furniture", id, before: before[id], after: after[id] });
+    }
+    this.selected = null;
+    this.record(edits);
+  }
   move(id: string, x: number, y: number) { this.updateFurniture(id, { x, y }); }
   updateFurniture(id: string, patch: Partial<Furniture>) {
     this.editable();

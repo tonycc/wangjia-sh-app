@@ -3,13 +3,13 @@ import { RECESS_NOTE } from "./window-recess";
 import { roomRequirements, roomTemplate } from "./room-requirements";
 import { optionalFurniture } from "./optional-layout";
 import { improveBathroom } from "./bathroom-composition";
-import { roomCompositionPreference } from "./room-composition";
+import { bedDoorRank, roomCompositionPreference } from "./room-composition";
 import { roomOptions } from "./room-options";
 import { clone, type Document, type Furniture } from "./model";
 import { regions } from "./projection";
 import { contains, bounds, intersection, area, type MultiPolygon, overlapArea, outsideArea } from "./geometry";
 import { catalog, wallCandidates, sofaCandidates, diningCandidates, oppositeTV, furniture, reducedFurniture } from "./layout-candidates";
-import { placementChecker, doorZones, doorApproaches, doorZoneGroups, mainRegions, local, footprint, usage } from "./layout-space";
+import { placementChecker, doorZones, doorApproaches, doorZoneGroups, mainRegions, local, footprint, usage, backToWindow, isBed } from "./layout-space";
 import { groupCirculation, houseCirculation, type CirculationResult } from "./circulation";
 import { passageTopology } from "./circulation-topology";
 import { kitchenOptions, kitchenIssues } from "./kitchen-layout";
@@ -21,7 +21,7 @@ const SEARCH_LIMIT = 5000;
 export const searchLimitFor = (type: string) => type === "bathroom" ? 4960 : type === "living_dining" ? 4700 : SEARCH_LIMIT;
 // 茶几与沙发正面的净距：先取 400 mm（常用 350–450 mm），放不下再试其他值，最后退回使用区外 600 mm。
 const COFFEE_GAPS = [400, 450, 350, 600];
-interface Option { quality: number; composition: string[]; items: Furniture[]; missing: string[]; reduced: number; sleepTier: number; core: number; score: number; circulation: CirculationResult }
+interface Option { quality: number; composition: string[]; items: Furniture[]; missing: string[]; reduced: number; sleepTier: number; core: number; score: number; circulation: CirculationResult; windowFacing: number; bedSize: number; bedFacing: number; bedRank: number }
 // options.only：只为该房间生成家具，其他房间保持原样并作为邻居参与通路检查（单房重排使用）。
 export function defaultLayout(input: Document, options: { only?: string } = {}) {
   const d = clone(input), issues: string[] = [], results: RoomLayoutResult[] = [], rs = regions(d), reserved = doorZones(d);
@@ -50,7 +50,20 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
       const value=paths.reduce((sum,p)=>box.maxX<=p.box.minX||box.minX>=p.box.maxX||box.maxY<=p.box.minY||box.minY>=p.box.maxY?sum:sum+area(intersection(body,p.polygon))/1e6,0);
       penalties.set(f,value);return value;
     };
-    const preference = roomCompositionPreference(d,r,topology);
+    const preference = roomCompositionPreference(d,r,topology), doorRank = bedDoorRank(d,r,topology), bedOrders = new WeakMap<Furniture, number>();
+    // 卧室候选组合的搜索顺序：同床宽档、同样是否床头对窗时，朝向好的床位先试（搜索在首个齐全方案处停止）。
+    const hasDoor = topology.doors.some(o => o.sides.some(s => s.roomId === r.id));
+    const bedOrder = (items: Furniture[]) => {
+      const bed = items.find(isBed);
+      if (!bed) return 0;
+      let value = bedOrders.get(bed);
+      if (value === undefined) {
+        const size = catalog.categories.bed.sizes.findIndex(s => s[0] === bed.width && s[1] === bed.depth);
+        value = -((Math.max(0, size) + Number(backToWindow(d, r, bed))) * 4 + doorRank(bed));
+        bedOrders.set(bed, value);
+      }
+      return value;
+    };
     const fixed = Object.values(d.furniture).filter(f => contains(r.polygon, f));
     // 卫浴保留 40 次终态淋浴检查，避免搜索配额耗尽被误判成空间不足。
     const searchLimit = searchLimitFor(r.room.type);
@@ -64,7 +77,14 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
       const penalty = items.reduce((sum, f) => sum + routePenalty(f), 0);
       // 同等功能完整性和通路下先缩衣柜，再降低床的标准档。
       const sleepTier = r.room.type === "bedroom" ? catalog.categories.bed.sizes.findIndex(size => items.some(f => f.categoryId === "bed" && f.width === size[0] && f.depth === size[1])) : 0;
-      return { items, missing, reduced, sleepTier: sleepTier < 0 ? catalog.categories.bed.sizes.length : sleepTier, composition, quality: compositionScore(d, r, items), score: score - penalty, core, circulation: checkCirculation(items) };
+      // 床头对窗按床小一档计：宁可 1500 床避开窗，也不放床头对窗的 1800 床；但不会为避窗把双人床缩成单人床。
+      // 沙发靠背、洗手台背面对窗计入 windowFacing，排在核心件之后、质量分之前比较。
+      const facing = items.filter(f => backToWindow(d, r, f)), bedFacing = facing.some(isBed) ? 1 : 0;
+      // 床与主门的朝向分级（标准 < 垂直 < 门冲床尾 < 床头靠门墙），只在床宽档与床头对窗相同的方案之间比较。
+      const bed = r.room.type === "bedroom" ? items.find(isBed) : undefined;
+      return { items, missing, reduced, sleepTier: (sleepTier < 0 ? catalog.categories.bed.sizes.length : sleepTier) + bedFacing, windowFacing: facing.filter(f => !isBed(f)).length,
+        bedSize: sleepTier, bedFacing, bedRank: bed ? doorRank(bed) : 0,
+        composition, quality: compositionScore(d, r, items), score: score - penalty, core, circulation: checkCirculation(items) };
     };
     const solve = (zones: MultiPolygon[]): Option => {
       const checker=placementChecker(d,r,zones,group.polygon),fullBedSpace=new WeakMap<Furniture,boolean>();
@@ -211,7 +231,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
         }
         if (!saved?.circulation.layoutPassed || saved.missing.length) {
           const lists = template.map(c => wallCandidates(d, r, c, c === "bed" ? 60 : 40, f => accept(f, []), zones, c === "washing-machine" ? 0 : Infinity));
-          for(const state of roomOptions(lists,accept,r.room.type === "bathroom" ? "shower" : undefined,routePenalty,r.room.type === "bedroom" ? "bed" : undefined).slice(0,16-combinations)){
+          for(const state of roomOptions(lists,accept,r.room.type === "bathroom" ? "shower" : undefined,routePenalty,r.room.type === "bedroom" ? "bed" : undefined,r.room.type === "bedroom" && hasDoor ? bedOrder : undefined).slice(0,16-combinations)){
             combinations++;const option=makeOption(state.items,state.reduced,state.score);
             if(!saved||better(option,saved))saved=option;
             // 当前池已放齐所有可用类别且均为首档时，继续比较无法补齐空池类别。
@@ -240,7 +260,7 @@ export function defaultLayout(input: Document, options: { only?: string } = {}) 
     }
     if(!fixed.length&&!best.missing.length&&best.circulation.layoutPassed){
       const entry=topology.entry&&topology.entry.sides[0]?{roomId:topology.entry.sides[0].roomId,center:topology.entry.center}:undefined;
-      const items=optionalFurniture(d,r,best.items,accept,items=>{const check=checkCirculation(items);return check.layoutPassed&&(!best.circulation.passagePassed||check.passagePassed);},preference,entry);
+      const items=optionalFurniture(d,r,best.items,accept,items=>{const check=checkCirculation(items);return check.layoutPassed&&(!best.circulation.passagePassed||check.passagePassed);},preference,entry,doorRank);
       if(items.some((f,i)=>f!==best.items[i]))best=makeOption(items,best.reduced,best.score);
     }
     // 首档在常规与推拉门扩池均失败后再试登记的紧凑规格；不放宽任何硬约束。
@@ -315,8 +335,12 @@ function better(a: Option, b: Option): boolean {
   // 完整使用空间不满足时仍优先保留房间间可达性，不能为多放一件堵断阳台等后续房间。
   // 质量分（居中、床头柜空间、衣柜占墙、茶几距离、电视中轴）排在功能完整之后、床尺寸档之前；按 0.25 分取整，避免微小差异压过尺寸档。
   const q = (o: Option) => Math.round(o.quality * 4) / 4;
-  const left = [Number(a.circulation.layoutPassed), Number(a.circulation.passagePassed), a.core, -a.composition.length, q(a), -a.sleepTier, -a.missing.length - a.reduced, a.score];
-  const right = [Number(b.circulation.layoutPassed), Number(b.circulation.passagePassed), b.core, -b.composition.length, q(b), -b.sleepTier, -b.missing.length - b.reduced, b.score];
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return left[i] > right[i];
+  const left = [Number(a.circulation.layoutPassed), Number(a.circulation.passagePassed), a.core, -a.composition.length, -a.windowFacing, q(a), -a.sleepTier, -a.missing.length - a.reduced, a.score];
+  const right = [Number(b.circulation.layoutPassed), Number(b.circulation.passagePassed), b.core, -b.composition.length, -b.windowFacing, q(b), -b.sleepTier, -b.missing.length - b.reduced, b.score];
+  // 床的朝向排在通路、核心件、避窗之后，质量分之前；但只比较同床宽档、同样是否床头对窗的方案，不为朝向缩床或让床头对窗。
+  for (let i = 0; i < left.length; i++) {
+    if (i === 5 && a.bedRank !== b.bedRank && a.bedSize === b.bedSize && a.bedFacing === b.bedFacing) return a.bedRank < b.bedRank;
+    if (left[i] !== right[i]) return left[i] > right[i];
+  }
   return false;
 }

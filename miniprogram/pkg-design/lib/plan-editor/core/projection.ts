@@ -116,7 +116,7 @@ export function furnitureSurfaces(d: Document, rs = regions(d)): Surface[] {
       return [make("base", 0, 0, 1, 1, 0, 0.45, 0xcac1b5), make("mattress", 0, 0.03, 0.94, 0.94, 0.45, 0.7, 0xf2eee5), make("head", 0, alternate ? -.45 : -.47, 1, alternate ? .1 : .06, 0, 1, 0xb8ad9f)];
     if (f.categoryId === "sofa")
       return [make("base", 0, 0, 1, 1, 0, 0.55, 0xc3cdc7), make("back", 0, alternate ? -.39 : -.43, 1, alternate ? .22 : .14, 0, 1, 0xb1bdb5), make("left", -0.45, 0, 0.1, 1, 0, 0.8, 0xb1bdb5), make("right", 0.45, 0, 0.1, 1, 0, 0.8, 0xb1bdb5)];
-    if (["dining-table", "coffee-table", "desk", "side-table"].includes(f.categoryId))
+    if (["dining-table", "coffee-table", "desk", "side-table", "dresser"].includes(f.categoryId))
       return [make("top", 0, 0, 1, 1, 0.92, 1, 0xbbaa90), ...[-0.4, 0.4].flatMap(x => [-0.4, 0.4].map(y => make(`leg-${x}-${y}`, x, y, 0.06, 0.06, 0, 0.92, 0x8d8070)))];
     const body=make("body",0,0,1,1,0,1,0xcad1c8);
     return alternate ? [body,make("front",0,.49,.9,.02,.15,.85,0xa88e73)] : [body];

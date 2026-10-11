@@ -15,6 +15,9 @@ export function groupCirculation(group: PassageGroup) {
   // 平移网格按需逐个建立：前一个已连通就不再建后面的网格。
   const shifts = [{ x: .5, y: 0 }, { x: 0, y: .5 }, { x: .5, y: .5 }], shifted: ReturnType<typeof passageGrid>[] = [];
   function* alternates() { for (let i = 0; i < shifts.length; i++) { if (!shifted[i]) shifted[i] = passageGrid(floor, group.targets, shifts[i]); yield shifted[i]; } }
+  // 房门之间的连续通道：卧室内（如卧室门到阳台门、主卫门）按床尾通道 600 mm（2026-10-11 确认），其余空间 800 mm。
+  // 卧室按 550 mm 扫掠圆判定：格心连同半格平移网格间距 50 mm，净宽不小于 600 mm 的通道必然有格心落入合法带。
+  const bedroomOnly = group.rooms.every(r => r.room.type === "bedroom"), passageRadius = bedroomOnly ? 275 : 400, passageWidth = bedroomOnly ? 600 : 800;
   const doorCount = group.targets.length - group.portals.reduce((s, p) => s + p.candidates.length, 0);
   let offset = doorCount;
   const portalTargets = group.portals.map(p => { const indices = p.candidates.map((_, i) => offset + i); offset += indices.length; return indices; });
@@ -25,9 +28,9 @@ export function groupCirculation(group: PassageGroup) {
     const state = grid.evaluate(furniture), reasons: string[] = [];
     let access = state.flood(250), accessGrid = grid;
     if (!connected(access)) for (const g of alternates()) { const r = g.evaluate(furniture).flood(250); if (connected(r)) { access = r; accessGrid = g; break; } }
-    let passage = group.targets.length > 1 ? state.flood(400) : access;
-    if (group.targets.length > 1 && !connected(passage)) for (const g of alternates()) { const r = g.evaluate(furniture).flood(400); if (connected(r)) { passage = r; break; } }
-    if (!connected(passage) && group.targets.length > 1) reasons.push("房门或开放分区之间未找到连续 800 mm 通道");
+    let passage = group.targets.length > 1 ? state.flood(passageRadius) : access;
+    if (group.targets.length > 1 && !connected(passage)) for (const g of alternates()) { const r = g.evaluate(furniture).flood(passageRadius); if (connected(r)) { passage = r; break; } }
+    if (!connected(passage) && group.targets.length > 1) reasons.push(`房门或开放分区之间未找到连续 ${passageWidth} mm 通道`);
     if (group.targets.length && !connected(access)) reasons.push("入口或房内通路受阻");
     for (const f of furniture) if (!(isBed(f) ? clearUsageAlternatives(f,group.polygon,furniture.filter(o=>o!==f)) : [accessZones(f,furniture)])
       .some(zones=>zones.every(zone=>accessGrid.reaches(access.seen,zone))))

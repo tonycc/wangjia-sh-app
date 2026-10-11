@@ -31,6 +31,9 @@ export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
 export type RenderSpaceTaskSummary = components["schemas"]["RenderSpaceTaskSummary"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
 export type CreatePlanRenderJobRequest = components["schemas"]["CreatePlanRenderJobRequest"];
+export type PlanRenderCamera = components["schemas"]["PlanRenderCamera"];
+export type PlanRenderCameraPreviewRequest = components["schemas"]["PlanRenderCameraPreviewRequest"];
+export type PlanRenderCameraPreview = components["schemas"]["PlanRenderCameraPreview"];
 
 export type FloorPlanSearchQuery =
   paths["/api/v1/floorplans/search"]["get"]["parameters"]["query"];
@@ -538,6 +541,18 @@ export function createPlanRenderJob(
     path: "/api/v1/plan-render-jobs",
     body,
     headers: { "Idempotency-Key": idempotencyKey },
+  });
+}
+
+/** 预览方案各房间的服务端自动机位（与建单不传机位时一致），用于绘制视角缩略图；不建单、不扣额。 */
+export function previewPlanRenderCameras(
+  body: PlanRenderCameraPreviewRequest,
+): Promise<PlanRenderCameraPreview> {
+  return request<PlanRenderCameraPreview>({
+    auth: true,
+    method: "POST",
+    path: "/api/v1/plan-render-cameras",
+    body,
   });
 }
 

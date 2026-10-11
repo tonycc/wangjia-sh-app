@@ -3,7 +3,7 @@ import { planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/p
 
 const api=vi.hoisted(()=>({ApiError:class ApiError extends Error { constructor(message:string, public statusCode:number, public detail?:unknown){ super(message); } },getErrorMessage:vi.fn((e:unknown,f:string)=>e instanceof Error&&e.message?e.message:f),getLatestRenderJob:vi.fn(()=>null),getRenderJob:vi.fn(),listUserRenderJobs:vi.fn(),saveLatestRenderJob:vi.fn(),
   getSelectedPlan:vi.fn(()=>({plan_id:"plan-1",name:"保利·天汇",area_square_meters:110})),getSelectedStyleTemplate:vi.fn(()=>({id:"s",name:"温暖原木"})),getSession:vi.fn(()=>({user_id:"u1"})),
-  createIdempotencyKey:vi.fn((scope:string)=>`${scope}-key`),createPlanRenderJob:vi.fn(),getRenderSpaceTaskSummary:vi.fn(),retryRenderScene:vi.fn(),
+  createIdempotencyKey:vi.fn((scope:string)=>`${scope}-key`),createPlanRenderJob:vi.fn(),getRenderSpaceTaskSummary:vi.fn(),retryRenderScene:vi.fn(),previewPlanRenderCameras:vi.fn(),
   getApiErrorCode:vi.fn((e:{detail?:{code?:string}})=>e?.detail?.code??null)}));
 const {ApiError}=api;
 const document={source:{kujialePlanId:"plan-1",structureSnapshotId:"snap-1"},rooms:{
@@ -11,6 +11,8 @@ const document={source:{kujialePlanId:"plan-1",structureSnapshotId:"snap-1"},roo
 const local=vi.hoisted(()=>({planStorage:vi.fn()}));
 vi.mock("../miniprogram/services/api",()=>api);
 vi.mock("../miniprogram/services/plan-document/local",()=>local);
+const loader=vi.hoisted(()=>({loadThumbnailModule:vi.fn(()=>Promise.reject(new Error("未加载")))}));
+vi.mock("../miniprogram/pages/render-result/thumbnail-loader",()=>loader);
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
 
 const scene=(over:Record<string,unknown>={})=>({id:"sc1",job_id:"j1",room_type:"卧室",status:"PENDING",assets:[],plan_room_id:"b",...over});
@@ -95,4 +97,25 @@ it("同一房间正在生成时提示并重新同步服务端状态", async () =
   await h.handleGenerateRoom();
   expect(wx.showToast).toHaveBeenCalledWith({title:"该房间正在生成，请稍候",icon:"none"});
   expect(api.getRenderSpaceTaskSummary).toHaveBeenCalledTimes(2);
+});
+
+it("底部空间栏按服务端出图机位绘制视角缩略图，已出图房间仍显示效果图", async () => {
+  const {h,wx}=await page();
+  const camera={eye:{x:1,y:2},target:{x:3,y:4},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68};
+  api.previewPlanRenderCameras.mockResolvedValue({cameras:[{room_id:"a",camera},{room_id:"b",camera},{room_id:"d",camera:null,error_code:"no_safe_camera"}]});
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[job({status:"SUCCEEDED"},{status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1"})]});
+  const capture=vi.fn((_d:unknown,_c:unknown)=>Promise.resolve(`wxfile://thumb-${capture.mock.calls.length}`));
+  const Renderer=class{capture=capture;dispose=vi.fn();};
+  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer} as never);
+  Object.assign(wx,{getWindowInfo:()=>({statusBarHeight:44,windowWidth:375,pixelRatio:2}),createSelectorQuery:()=>({select:()=>({fields:()=>({exec:(cb:(r:unknown[])=>void)=>cb([{node:{},width:240,height:320}])})})})});
+  h.onLoad({mode:"plan"});
+  for(let i=0;i<6;i++)await flush();
+  expect(api.previewPlanRenderCameras).toHaveBeenCalledWith(expect.objectContaining({plan_id:"plan-1",room_ids:["a","b","d"]}));
+  expect(capture).toHaveBeenCalledTimes(2);
+  const rooms=h.data.rooms as {id:string;thumbUrl:string;isReady:boolean;imageUrl:string}[];
+  expect(rooms.find(r=>r.id==="a")?.thumbUrl).toMatch(/^wxfile:\/\/thumb-/);
+  expect(rooms.find(r=>r.id==="d")?.thumbUrl).toBe("");
+  const bedroom=rooms.find(r=>r.id==="b")!;
+  expect([bedroom.isReady,bedroom.imageUrl]).toEqual([true,"https://img/a.png"]);
+  h.onUnload();
 });

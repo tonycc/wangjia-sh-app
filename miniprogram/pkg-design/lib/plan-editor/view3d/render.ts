@@ -8,6 +8,7 @@ import { bounds, polygon } from "../core/geometry";
 import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
 import { styledOpeningSurfaces } from "./openings";
+export interface ShotCamera { eye:{x:number;y:number}; target:{x:number;y:number}; eye_height_mm:number; target_height_mm:number; fov_horizontal_deg:number }
 export class Plan3D {
   private three: ThreeNamespace;
   private scene: ThreeObject;
@@ -165,6 +166,16 @@ export class Plan3D {
     this.walk={...this.walk,...p};this.draw();return true;
   }
 
+  // 按服务端出图机位（文档毫米，水平视场）取景并立即绘制一帧，供视角缩略图导出。
+  shoot(c:ShotCamera,elevation=0){
+    this.stopFlight();if(this.walk)this.lastWalk={...this.walk};this.walk=null;this.space=null;
+    this.group.scale.y=this.furniture.scale.y=1;
+    const half=c.fov_horizontal_deg*Math.PI/360;
+    this.camera.fov=2*Math.atan(Math.tan(half)/Math.max(.01,this.aspect))*180/Math.PI;this.camera.updateProjectionMatrix();
+    this.camera.position.set(c.eye.x,elevation+c.eye_height_mm,-c.eye.y);
+    this.camera.lookAt(c.target.x,elevation+c.target_height_mm,-c.target.y);
+    this.renderer.render(this.scene,this.camera);
+  }
   draw() {
     if(!this.visible||this.flying)return;
     if(this.walk){const w=this.walk;this.camera.position.set(w.x,w.elevation+1600,-w.y);this.camera.lookAt(w.x+Math.sin(w.yaw)*Math.cos(w.pitch)*1000,w.elevation+1600+Math.sin(w.pitch)*1000,-(w.y+Math.cos(w.yaw)*Math.cos(w.pitch)*1000));}

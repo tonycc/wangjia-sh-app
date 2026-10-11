@@ -23,13 +23,18 @@ import {
   getSelectedStyleTemplate,
   getSession,
   listUserRenderJobs,
+  previewPlanRenderCameras,
   retryRenderScene,
   saveLatestRenderJob,
 } from "../../services/api";
 import { planStorage } from "../../services/plan-document/local";
 import type { Document } from "../../services/plan-document/model";
+import type { PlanRenderCamera } from "../../services/api";
 import type { PlanRoomTask, RoomView } from "./plan-rooms";
 import { planRoomView, planRooms, planTaskState, planTasksFromJobs } from "./plan-rooms";
+// 仅类型引用：缩略图渲染器在设计分包内，运行时经 require.async 按需加载。
+import type { RoomThumbnailRenderer } from "../../pkg-design/lib/plan-editor/view3d/thumbnails";
+import { loadThumbnailModule } from "./thumbnail-loader";
 
 
 const ROOM_TYPE_TEXT: Record<string, string> = {
@@ -177,6 +182,11 @@ Page({
   planTimer: null as number | null,
   planPollInFlight: false,
   pageVisible: false,
+  // 方案模式视角缩略图：房间 ID → 本地图片；渲染器在页面卸载时释放。
+  planThumbs: {} as Record<string, string>,
+  thumbRenderer: null as RoomThumbnailRenderer | null,
+  thumbRun: 0,
+  unloaded: false,
 
   onShow() {
     this.pageVisible = true;
@@ -190,7 +200,11 @@ Page({
 
   onUnload() {
     this.pageVisible = false;
+    this.unloaded = true;
     this.stopPlanPolling();
+    this.thumbRun += 1;
+    this.thumbRenderer?.dispose();
+    this.thumbRenderer = null;
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -334,12 +348,15 @@ Page({
     });
     this.renderPlanRooms();
     void this.restorePlanTasks();
+    void this.loadPlanThumbnails();
   },
 
   renderPlanRooms() {
     const document = this.planDocument;
     if (!document) return;
-    const rooms = planRooms(document).map(room => planRoomView(room.id, room.name, this.planTasks[room.id]));
+    const rooms = planRooms(document).map(room => planRoomView(
+      room.id, room.name, this.planTasks[room.id], this.planThumbs[room.id],
+    ));
     this.setData({ rooms });
     this.applyIndex(Math.min(this.data.currentIndex, Math.max(rooms.length - 1, 0)));
   },
@@ -356,6 +373,67 @@ Page({
     } catch {
       // 恢复历史结果是非阻断兜底；房间仍可直接生成。
     }
+  },
+
+  // 按服务端自动取景的机位（与建单时一致）在本机逐房间截图，填入底部空间栏；失败时保留文字占位。
+  async loadPlanThumbnails() {
+    const document = this.planDocument;
+    if (!document) return;
+    const run = ++this.thumbRun;
+    const rooms = planRooms(document);
+    const cameras: Record<string, PlanRenderCamera> = {};
+    try {
+      const preview = await previewPlanRenderCameras({
+        plan_id: document.source.kujialePlanId,
+        document,
+        room_ids: rooms.map(room => room.id),
+      });
+      for (const item of preview.cameras ?? []) {
+        if (item.camera) cameras[item.room_id] = item.camera;
+      }
+    } catch {
+      return;
+    }
+    if (run !== this.thumbRun || this.planDocument !== document) return;
+    const renderer = await this.ensureThumbRenderer();
+    if (!renderer) return;
+    // 当前查看的房间优先截图。
+    const current = this.data.rooms[this.data.currentIndex]?.id;
+    const ordered = [...rooms].sort((a, b) => Number(b.id === current) - Number(a.id === current));
+    for (const room of ordered) {
+      const camera = cameras[room.id];
+      if (!camera) continue;
+      try {
+        const url = await renderer.capture(document, camera, document.rooms[room.id]?.floorElevation ?? 0);
+        if (run !== this.thumbRun) return;
+        this.planThumbs = { ...this.planThumbs, [room.id]: url };
+        this.renderPlanRooms();
+      } catch {
+        // 单个房间截图失败不影响其余房间。
+      }
+    }
+  },
+
+  ensureThumbRenderer(): Promise<RoomThumbnailRenderer | null> {
+    if (this.thumbRenderer) return Promise.resolve(this.thumbRenderer);
+    return new Promise(resolve => {
+      loadThumbnailModule()
+        .then(({ RoomThumbnailRenderer: Renderer }) => {
+          wx.createSelectorQuery().select("#thumb3d").fields({ node: true, size: true }).exec(
+            (result: { node?: WechatMiniprogram.Canvas; width: number; height: number }[]) => {
+              const item = result[0];
+              if (!item?.node || this.unloaded) { resolve(null); return; }
+              try {
+                this.thumbRenderer = new Renderer(item.node, item.width, item.height, wx.getWindowInfo().pixelRatio);
+                resolve(this.thumbRenderer);
+              } catch {
+                resolve(null);
+              }
+            },
+          );
+        })
+        .catch(() => resolve(null));
+    });
   },
 
   attachPlanJob(job: RenderJob) {

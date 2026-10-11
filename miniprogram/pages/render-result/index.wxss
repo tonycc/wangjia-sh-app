@@ -401,3 +401,13 @@
   font-size: 24rpx;
   font-weight: 600;
 }
+
+/* 视角缩略图截图画布：移出可视区域，尺寸为 3:4 竖幅与出图一致 */
+.thumb-canvas {
+  position: fixed;
+  left: -1000px;
+  top: 0;
+  width: 240px;
+  height: 320px;
+  pointer-events: none;
+}

@@ -24,6 +24,8 @@ export interface RoomView {
   sourceLabel: string;
   statusText: string;
   sizeText: string;
+  // 仅方案模式使用：按出图机位在本机绘制的视角缩略图，效果图未生成时显示在底部空间栏。
+  thumbUrl?: string;
   // 仅方案模式使用：房间生成状态与大图区按钮文字（空串表示不显示按钮）。
   planState?: PlanRoomState;
   actionText?: string;
@@ -60,9 +62,10 @@ export function planTaskState(task?: PlanRoomTask): PlanRoomState {
   return "running";
 }
 
-export function planRoomView(id: string, name: string, task?: PlanRoomTask): RoomView {
+export function planRoomView(id: string, name: string, task?: PlanRoomTask, thumbUrl = ""): RoomView {
   const base: RoomView = {
     id,
+    thumbUrl,
     roomName: name,
     shortName: name.charAt(0) || "图",
     imageUrl: "",

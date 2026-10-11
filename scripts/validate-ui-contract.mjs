@@ -301,10 +301,11 @@ for (const snippet of [
     failures.push(`渲染共享模型缺少 D4 selected-only 或稳定失败分类: ${snippet}`);
   }
 }
+// RENDER-DOC：方案模式在结果页逐房间生成并就地重试失败房间（2026-10-11 确认），
+// 因此允许 retryRenderScene / createPlanRenderJob；旧整户建单接口仍禁止。
 for (const forbidden of [
   "displayable[0]",
-  "retryRenderScene",
-  "createRenderJob",
+  "createRenderJob(",
   "failure_summary",
   "failure_reason",
 ]) {

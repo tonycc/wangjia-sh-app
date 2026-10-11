@@ -14,6 +14,7 @@
       <view class="ph-icon"></view>
       <text class="ph-title">{{placeholderTitle}}</text>
       <text class="ph-sub">{{placeholderSub}}</text>
+      <button wx:if="{{mode === 'plan' && activeRoom.actionText && !showFloorplan}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{generating ? '提交中…' : activeRoom.actionText}}</button>
     </view>
 
     <!-- Nav overlay -->
@@ -50,8 +51,9 @@
         </text>
         <text class="room-title">{{activeRoom.roomName}}</text>
         <text class="room-sub">我的设计 · {{areaText}} · {{counterText}}</text>
-        <text class="quality-sub">{{activeRoom.qualityText}}</text>
+        <text class="quality-sub">{{mode === 'plan' && styleName ? '风格：' + styleName : activeRoom.qualityText}}</text>
       </view>
+      <view wx:if="{{mode === 'plan' && activeRoom.planState === 'ready' && !showFloorplan}}" class="regen-chip" bindtap="handleGenerateRoom">重新生成</view>
     </view>
   </view>
 

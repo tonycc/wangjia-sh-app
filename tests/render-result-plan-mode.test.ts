@@ -1,0 +1,98 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
+
+const api=vi.hoisted(()=>({ApiError:class ApiError extends Error { constructor(message:string, public statusCode:number, public detail?:unknown){ super(message); } },getErrorMessage:vi.fn((e:unknown,f:string)=>e instanceof Error&&e.message?e.message:f),getLatestRenderJob:vi.fn(()=>null),getRenderJob:vi.fn(),listUserRenderJobs:vi.fn(),saveLatestRenderJob:vi.fn(),
+  getSelectedPlan:vi.fn(()=>({plan_id:"plan-1",name:"保利·天汇",area_square_meters:110})),getSelectedStyleTemplate:vi.fn(()=>({id:"s",name:"温暖原木"})),getSession:vi.fn(()=>({user_id:"u1"})),
+  createIdempotencyKey:vi.fn((scope:string)=>`${scope}-key`),createPlanRenderJob:vi.fn(),getRenderSpaceTaskSummary:vi.fn(),retryRenderScene:vi.fn(),
+  getApiErrorCode:vi.fn((e:{detail?:{code?:string}})=>e?.detail?.code??null)}));
+const {ApiError}=api;
+const document={source:{kujialePlanId:"plan-1",structureSnapshotId:"snap-1"},rooms:{
+  d:{type:"bathroom",name:"卫生间"},b:{type:"bedroom",name:"主卧"},c:{type:"window_recess",name:"主卧飘窗"},a:{type:"living_dining",name:"客餐厅"}}};
+const local=vi.hoisted(()=>({planStorage:vi.fn()}));
+vi.mock("../miniprogram/services/api",()=>api);
+vi.mock("../miniprogram/services/plan-document/local",()=>local);
+afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
+
+const scene=(over:Record<string,unknown>={})=>({id:"sc1",job_id:"j1",room_type:"卧室",status:"PENDING",assets:[],plan_room_id:"b",...over});
+const job=(over:Record<string,unknown>={},sceneOver:Record<string,unknown>={})=>({id:"j1",status:"QUEUED",scenes:[scene(sceneOver)],...over});
+const readyAsset={id:"as1",scene_id:"sc1",image_url:"https://img/a.png",width:768,height:1024,status:"selected"};
+
+async function page(){
+  let definition:Record<string,unknown>={};vi.stubGlobal("Page",(v:Record<string,unknown>)=>{definition=v;});
+  const wx={getWindowInfo:()=>({statusBarHeight:44,windowWidth:375}),getMenuButtonBoundingClientRect:()=>({left:280}),showToast:vi.fn(),
+    showModal:vi.fn((o:{success:(r:{confirm:boolean})=>void})=>o.success({confirm:true}))};
+  vi.stubGlobal("wx",wx);vi.stubGlobal("setInterval",vi.fn(()=>7));vi.stubGlobal("clearInterval",vi.fn());
+  local.planStorage.mockReturnValue({read:()=>({id:"r",importIssues:[],document})});
+  vi.resetModules();
+  await import("../miniprogram/pages/render-result/index");
+  const h={...definition,data:{...(definition.data as object)},setData(p:object){Object.assign(this.data,p);}} as Record<string,any>;
+  return {h,wx};
+}
+const flush=()=>new Promise(r=>setTimeout(r,0));
+
+it("房间状态：未生成、生成中、已出图、失败分别给出对应按钮", () => {
+  expect(planRoomView("b","主卧").actionText).toBe("生成主卧效果图");
+  expect(planTaskState({jobId:"j1",jobStatus:"RENDERING",scene:scene({status:"RENDERING"})} as never)).toBe("running");
+  const ready=planRoomView("b","主卧",{jobId:"j1",jobStatus:"SUCCEEDED",scene:scene({status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1"})} as never);
+  expect([ready.planState,ready.isReady,ready.imageUrl,ready.actionText]).toEqual(["ready",true,"https://img/a.png","重新生成"]);
+  const failed=planRoomView("b","主卧",{jobId:"j1",jobStatus:"FAILED",scene:scene({status:"FAILED",failure_code:"provider_timeout"})} as never);
+  expect([failed.planState,failed.actionText]).toEqual(["failed","重试"]);
+  // 任务已终止但场景仍为待处理时按失败处理，避免永远显示生成中。
+  expect(planTaskState({jobId:"j1",jobStatus:"EXPIRED",scene:scene()} as never)).toBe("failed");
+  const tasks=planTasksFromJobs([job({id:"new"}),job({id:"old"}),job({id:"legacy"},{plan_room_id:null})] as never);
+  expect(Object.keys(tasks)).toEqual(["b"]);expect(tasks.b.jobId).toBe("new");
+});
+
+it("从风格页进入按本机方案列出房间，并恢复服务端已有的房间任务", async () => {
+  const {h}=await page();
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[job({status:"SUCCEEDED"},{status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1"})],active_job_ids:[]});
+  h.onLoad({mode:"plan"});h.onShow();
+  expect(local.planStorage).toHaveBeenCalledWith("u1","plan-1");
+  expect(h.data.rooms.map((r:{roomName:string})=>r.roomName)).toEqual(["客餐厅","主卧","卫生间"]);
+  expect(h.data.activeRoom.actionText).toBe("生成客餐厅效果图");expect(h.data.styleName).toBe("温暖原木");
+  await flush();
+  expect(api.getRenderSpaceTaskSummary).toHaveBeenCalledWith("snap-1","s");
+  h.handleSelectIndex({currentTarget:{dataset:{index:1}}});
+  expect(h.data.heroMode).toBe("image");expect(h.data.activeRoom.imageUrl).toBe("https://img/a.png");
+  expect(setInterval).not.toHaveBeenCalled();
+});
+
+it("点击生成提交本房间并开始轮询，完成后展示效果图", async () => {
+  const {h}=await page();
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[],active_job_ids:[]});
+  api.createPlanRenderJob.mockResolvedValue(job({},{plan_room_id:"a"}));
+  h.onLoad({mode:"plan"});h.onShow();await flush();
+  await h.handleGenerateRoom();
+  expect(api.createPlanRenderJob).toHaveBeenCalledWith(
+    {plan_id:"plan-1",document,room_id:"a",style_template_id:"s"},"plan-render-a-key");
+  expect(h.data.activeRoom.planState).toBe("running");expect(h.data.generating).toBe(false);
+  expect(setInterval).toHaveBeenCalledTimes(1);
+  api.getRenderJob.mockResolvedValue(job({status:"SUCCEEDED"},{plan_room_id:"a",status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1"}));
+  await h.pollPlanTasks();
+  expect(api.getRenderJob).toHaveBeenCalledWith("j1");
+  expect(h.data.heroMode).toBe("image");expect(clearInterval).toHaveBeenCalledWith(7);
+});
+
+it("失败房间先走免费重试；重试次数用完时确认后才新建任务", async () => {
+  const {h,wx}=await page();
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[job({status:"FAILED"},{plan_room_id:"a",status:"FAILED"})],active_job_ids:[]});
+  h.onLoad({mode:"plan"});h.onShow();await flush();
+  expect(h.data.activeRoom.actionText).toBe("重试");
+  api.retryRenderScene.mockRejectedValueOnce(new ApiError("该空间重试次数已用完",409,"该空间重试次数已用完"));
+  api.createPlanRenderJob.mockResolvedValue(job({id:"j2"},{plan_room_id:"a"}));
+  await h.handleGenerateRoom();
+  expect(api.retryRenderScene).toHaveBeenCalledWith("j1","sc1");
+  expect(wx.showModal).toHaveBeenCalledTimes(1);
+  expect(api.createPlanRenderJob).toHaveBeenCalledTimes(1);
+  expect(h.data.activeRoom.planState).toBe("running");
+});
+
+it("同一房间正在生成时提示并重新同步服务端状态", async () => {
+  const {h,wx}=await page();
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[],active_job_ids:[]});
+  h.onLoad({mode:"plan"});h.onShow();await flush();
+  api.createPlanRenderJob.mockRejectedValue(new ApiError("该房间正在生成，请稍候",409,{code:"room_render_in_progress",message:"该房间正在生成，请稍候"}));
+  await h.handleGenerateRoom();
+  expect(wx.showToast).toHaveBeenCalledWith({title:"该房间正在生成，请稍候",icon:"none"});
+  expect(api.getRenderSpaceTaskSummary).toHaveBeenCalledTimes(2);
+});

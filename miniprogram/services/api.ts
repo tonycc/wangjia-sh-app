@@ -30,6 +30,7 @@ export type RenderJobListItem = components["schemas"]["RenderJobListItem"];
 export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
 export type RenderSpaceTaskSummary = components["schemas"]["RenderSpaceTaskSummary"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
+export type CreatePlanRenderJobRequest = components["schemas"]["CreatePlanRenderJobRequest"];
 
 export type FloorPlanSearchQuery =
   paths["/api/v1/floorplans/search"]["get"]["parameters"]["query"];
@@ -56,6 +57,8 @@ type ReverseRenderJobQuotaResponse =
   paths["/api/v1/render-jobs/{job_id}/quota-reversal"]["post"]["responses"][200]["content"]["application/json"];
 type GetStructureSnapshotResponse =
   paths["/api/v1/structure-snapshots/{snapshot_id}"]["get"]["responses"][200]["content"]["application/json"];
+type CreatePlanRenderJobResponse =
+  paths["/api/v1/plan-render-jobs"]["post"]["responses"][201]["content"]["application/json"];
 type CreateConsultLeadResponse =
   paths["/api/v1/leads"]["post"]["responses"][201]["content"]["application/json"];
 
@@ -521,6 +524,20 @@ export function getRenderJob(jobId: string): Promise<GetRenderJobResponse> {
     auth: true,
     method: "GET",
     path: `/api/v1/render-jobs/${jobId}`,
+  });
+}
+
+/** 按本机户型方案为单个房间建效果图任务；服务端自动取景，一次扣 1 次生成额度。 */
+export function createPlanRenderJob(
+  body: CreatePlanRenderJobRequest,
+  idempotencyKey: string,
+): Promise<CreatePlanRenderJobResponse> {
+  return request<CreatePlanRenderJobResponse>({
+    auth: true,
+    method: "POST",
+    path: "/api/v1/plan-render-jobs",
+    body,
+    headers: { "Idempotency-Key": idempotencyKey },
   });
 }
 

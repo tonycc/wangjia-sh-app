@@ -375,3 +375,29 @@
   color: #534C40;
   font-weight: 700;
 }
+
+/* 方案模式：占位区内的单房间生成按钮 */
+.ph-generate {
+  margin-top: 36rpx;
+  padding: 0 48rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 42rpx;
+  background: linear-gradient(130deg, #ff963c, #eea238);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.ph-generate::after { border: 0; }
+.ph-generate[disabled] { opacity: .6; color: #fff; background: linear-gradient(130deg, #ff963c, #eea238); }
+.regen-chip {
+  align-self: flex-end;
+  padding: 0 28rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  border-radius: 30rpx;
+  background: rgba(255, 255, 255, .92);
+  color: #c46a17;
+  font-size: 24rpx;
+  font-weight: 600;
+}

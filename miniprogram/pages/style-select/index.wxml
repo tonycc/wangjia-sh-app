@@ -33,7 +33,7 @@
   </view>
 
   <view class="style-hero soft-card" wx:if="{{selectedStyle && !loading}}">
-    <image class="style-hero-image" mode="aspectFill" src="{{selectedStyle.imageUrl}}" />
+    <image class="style-hero-image" mode="aspectFill" src="{{selectedStyle.imageUrl}}" data-style-id="{{selectedStyle.id}}" binderror="handleCoverError" />
     <view class="style-hero-scrim"></view>
     <view class="style-hero-copy">
       <view class="style-hero-label">当前选择</view>
@@ -52,7 +52,7 @@
       bindtap="handleSelectStyle"
     >
       <view class="style-image-wrap">
-        <image class="image-cover" mode="aspectFill" src="{{item.imageUrl}}" />
+        <image class="image-cover" mode="aspectFill" src="{{item.imageUrl}}" data-style-id="{{item.id}}" binderror="handleCoverError" />
         <view wx:if="{{selectedStyleId === item.id}}" class="style-selected-mark">✓</view>
         <view wx:if="{{item.badge}}" class="style-card-badge">{{item.badge}}</view>
       </view>
@@ -69,6 +69,6 @@
     disabled="{{!selectedStyleId || loading || navigating}}"
     bindtap="handleConfirmStyle"
   >
-    {{fromEditor ? '保存风格' : '下一步：查看户型布局'}}
+    {{fromEditor ? '开始渲染' : '下一步：查看户型布局'}}
   </button>
 </view>

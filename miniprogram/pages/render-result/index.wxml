@@ -26,12 +26,12 @@
         <view class="render-bar"><view class="render-bar-fill" style="width: {{renderPercent}}%;"></view></view>
         <text class="render-note">预计 1～2 分钟，可先查看其他房间</text>
       </view>
-      <view wx:else class="{{heroThumb ? 'ph-card' : 'ph-plain'}}">
-        <view wx:if="{{!heroThumb}}" class="ph-icon"></view>
-        <text wx:if="{{heroThumb}}" class="ph-view-tag">出图视角预览</text>
+      <!-- 没有视角图时（机位未取到或任务模式）保留文字占位；有视角图时画面不加遮挡，操作在底部 -->
+      <view wx:elif="{{!heroThumb}}" class="ph-plain">
+        <view class="ph-icon"></view>
         <text class="ph-title">{{placeholderTitle}}</text>
         <text class="ph-sub">{{placeholderSub}}</text>
-        <button wx:if="{{mode === 'plan' && activeRoom.actionText && !showFloorplan}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{generating ? '提交中…' : activeRoom.actionText}}</button>
+        <button wx:if="{{mode === 'plan' && renderAction && !showFloorplan && !showAngles}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{renderAction}}</button>
       </view>
     </view>
 
@@ -68,10 +68,29 @@
           {{activeRoom.sourceLabel}}
         </text>
         <text class="room-title">{{activeRoom.roomName}}</text>
-        <text class="room-sub">我的设计 · {{areaText}} · {{counterText}}</text>
-        <text class="quality-sub">{{mode === 'plan' && styleName ? '风格：' + styleName : activeRoom.qualityText}}</text>
+        <!-- 方案模式：左下角选择出图视角 -->
+        <block wx:if="{{showAngles}}">
+          <text wx:if="{{activeRoom.planState === 'failed'}}" class="room-note">{{activeRoom.statusText}}</text>
+          <scroll-view class="angle-row {{activeRoom.planState === 'running' ? 'angle-row-busy' : ''}}" scroll-x enhanced show-scrollbar="{{false}}">
+            <view class="angle-track">
+              <view wx:for="{{angleOptions}}" wx:key="index" class="angle-item" data-index="{{item.index}}" bindtap="handleSelectAngle">
+                <view class="angle-thumb {{item.on ? 'angle-thumb-on' : ''}}">
+                  <image wx:if="{{item.url}}" class="angle-img" src="{{item.url}}" mode="aspectFill" />
+                  <view wx:else class="angle-loading"><view class="angle-spinner"></view></view>
+                  <text wx:if="{{item.done}}" class="angle-done">已生成</text>
+                </view>
+                <text class="angle-label {{item.on ? 'angle-label-on' : ''}}">{{item.label}}</text>
+              </view>
+            </view>
+          </scroll-view>
+        </block>
+        <block wx:else>
+          <text class="room-sub">我的设计 · {{areaText}} · {{counterText}}</text>
+          <text class="quality-sub">{{mode === 'plan' && styleName ? '风格：' + styleName : activeRoom.qualityText}}</text>
+        </block>
       </view>
-      <view wx:if="{{mode === 'plan' && activeRoom.planState === 'ready' && !showFloorplan}}" class="regen-chip" bindtap="handleGenerateRoom">重新生成</view>
+      <!-- 方案模式：右下角渲染 -->
+      <button wx:if="{{showAngles && renderAction}}" class="render-btn" disabled="{{generating}}" bindtap="handleGenerateRoom">{{renderAction}}</button>
     </view>
   </view>
 

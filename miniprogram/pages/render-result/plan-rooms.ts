@@ -159,3 +159,17 @@ export function planTasksFromJobs(
   }
   return tasks;
 }
+
+type CameraLike = { eye: { x: number; y: number }; target: { x: number; y: number } };
+
+/** 任务冻结的机位参数（camera_params v3：eye/target 为 [x, y]）是否对应某个候选机位。 */
+export function cameraMatches(params: unknown, camera: CameraLike, toleranceMm = 1): boolean {
+  if (!params || typeof params !== "object") return false;
+  const { eye, target } = params as { eye?: unknown; target?: unknown };
+  if (!Array.isArray(eye) || !Array.isArray(target)) return false;
+  const near = (a: unknown, b: number) => typeof a === "number" && Math.abs(a - b) <= toleranceMm;
+  return near(eye[0], camera.eye.x) && near(eye[1], camera.eye.y)
+    && near(target[0], camera.target.x) && near(target[1], camera.target.y);
+}
+
+export const angleLabel = (index: number) => (index === 0 ? "推荐" : `视角 ${index + 1}`);

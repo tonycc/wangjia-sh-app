@@ -31,7 +31,9 @@ import { planStorage } from "../../services/plan-document/local";
 import type { Document } from "../../services/plan-document/model";
 import type { PlanRenderCamera } from "../../services/api";
 import type { PlanRoomTask, RoomView } from "./plan-rooms";
-import { estimateProgress, planRoomView, planRooms, planTaskState, planTasksFromJobs } from "./plan-rooms";
+import {
+  angleLabel, cameraMatches, estimateProgress, planRoomView, planRooms, planTaskState, planTasksFromJobs,
+} from "./plan-rooms";
 // 仅类型引用：缩略图渲染器在设计分包内，运行时经 require.async 按需加载。
 import type { RoomThumbnailRenderer } from "../../pkg-design/lib/plan-editor/view3d/thumbnails";
 import { loadThumbnailModule, type ThumbnailModule } from "./thumbnail-loader";
@@ -165,6 +167,10 @@ Page({
     rendering: false,
     renderPercent: 0,
     renderStage: "",
+    // 方案模式底部：左侧出图视角候选（done 为已生成效果图的视角），右侧渲染按钮文案（空串不显示）。
+    showAngles: false,
+    angleOptions: [] as { index: number; label: string; url: string; on: boolean; done: boolean }[],
+    renderAction: "",
     isFavorited: false,
     job: null as RenderJob | null,
     jobId: "",
@@ -200,6 +206,14 @@ Page({
   floorplanPending: "",
   progressStart: {} as Record<string, number>,
   progressTimer: null as number | null,
+  // 候选机位（第一个为推荐）、用户选中的序号及各候选缩略图。
+  planCandidates: {} as Record<string, PlanRenderCamera[]>,
+  chosenAngle: {} as Record<string, number>,
+  angleThumbs: {} as Record<string, string[]>,
+  // 用户本次手动点选过视角的房间；未点选时已出图房间显示效果图。
+  pickedAngle: {} as Record<string, boolean>,
+  // 服务端取不到机位的房间 → 错误码（如 no_safe_camera），用于提示原因并隐藏渲染按钮。
+  cameraErrors: {} as Record<string, string>,
 
   onShow() {
     this.pageVisible = true;
@@ -224,6 +238,15 @@ Page({
   },
 
   onLoad(options: Record<string, string | undefined>) {
+    // 原地修改的缓存对象每个页面实例单独创建，避免多次进入结果页时串用。
+    this.planThumbs = {};
+    this.floorplans = {};
+    this.progressStart = {};
+    this.planCandidates = {};
+    this.chosenAngle = {};
+    this.angleThumbs = {};
+    this.pickedAngle = {};
+    this.cameraErrors = {};
     const { statusBarHeight, windowWidth } = wx.getWindowInfo();
     const menu = wx.getMenuButtonBoundingClientRect();
     this.setData({
@@ -384,6 +407,7 @@ Page({
     try {
       const summary = await getRenderSpaceTaskSummary(document.source.structureSnapshotId, style.id);
       this.planTasks = planTasksFromJobs(summary.jobs ?? []);
+      this.matchTaskAngles();
       this.renderPlanRooms();
       this.syncPlanPolling();
     } catch {
@@ -392,42 +416,153 @@ Page({
   },
 
   // 按服务端自动取景的机位（与建单时一致）在本机逐房间截图，填入底部空间栏；失败时保留文字占位。
+  // 同时取回「换个角度」候选，候选缩略图在用户展开选择时再绘制。
   async loadPlanThumbnails() {
     const document = this.planDocument;
     if (!document) return;
     const run = ++this.thumbRun;
     const rooms = planRooms(document);
-    const cameras: Record<string, PlanRenderCamera> = {};
     try {
       const preview = await previewPlanRenderCameras({
         plan_id: document.source.kujialePlanId,
         document,
         room_ids: rooms.map(room => room.id),
+        candidate_count: 4,
       });
+      const candidates: Record<string, PlanRenderCamera[]> = {};
+      const errors: Record<string, string> = {};
       for (const item of preview.cameras ?? []) {
-        if (item.camera) cameras[item.room_id] = item.camera;
+        const options = item.candidates?.length ? item.candidates : item.camera ? [item.camera] : [];
+        if (options.length) candidates[item.room_id] = options;
+        else if (item.error_code) errors[item.room_id] = item.error_code;
       }
+      this.planCandidates = candidates;
+      this.cameraErrors = errors;
+      this.angleThumbs = {};
     } catch {
       return;
     }
     if (run !== this.thumbRun || this.planDocument !== document) return;
-    const renderer = await this.ensureThumbRenderer();
-    if (!renderer) return;
+    this.matchTaskAngles();
     // 当前查看的房间优先截图。
     const current = this.data.rooms[this.data.currentIndex]?.id;
     const ordered = [...rooms].sort((a, b) => Number(b.id === current) - Number(a.id === current));
     for (const room of ordered) {
-      const camera = cameras[room.id];
-      if (!camera) continue;
-      try {
-        const url = await renderer.capture(document, camera, document.rooms[room.id]?.floorElevation ?? 0);
-        if (run !== this.thumbRun) return;
-        this.planThumbs = { ...this.planThumbs, [room.id]: url };
-        this.renderPlanRooms();
-      } catch {
-        // 单个房间截图失败不影响其余房间。
-      }
+      if (run !== this.thumbRun) return;
+      await this.captureAngle(room.id, this.chosenAngle[room.id] ?? 0);
     }
+    this.refreshAngleOptions();
+    const active = this.data.activeRoom?.id;
+    if (active && run === this.thumbRun) this.captureRoomAngles(active);
+  },
+
+  // 绘制某房间第 index 个候选的缩略图并缓存；选中的候选同步为该房间的视角缩略图。
+  async captureAngle(roomId: string, index: number): Promise<string> {
+    const document = this.planDocument;
+    const camera = this.planCandidates[roomId]?.[index];
+    const cached = this.angleThumbs[roomId]?.[index];
+    if (cached || !document || !camera) return cached ?? "";
+    const renderer = await this.ensureThumbRenderer();
+    if (!renderer) return "";
+    try {
+      const url = await renderer.capture(document, camera, document.rooms[roomId]?.floorElevation ?? 0);
+      if (this.planDocument !== document || this.planCandidates[roomId]?.[index] !== camera) return "";
+      const thumbs = [...(this.angleThumbs[roomId] ?? [])];
+      thumbs[index] = url;
+      this.angleThumbs = { ...this.angleThumbs, [roomId]: thumbs };
+      if ((this.chosenAngle[roomId] ?? 0) === index) {
+        this.planThumbs = { ...this.planThumbs, [roomId]: url };
+        this.renderPlanRooms();
+      } else if (this.data.activeRoom?.id === roomId) {
+        this.refreshAngleOptions();
+      }
+      return url;
+    } catch {
+      // 单个截图失败不影响其余房间与候选。
+      return "";
+    }
+  },
+
+  // 最近任务所用机位对应的候选序号：自动取景记为推荐（0），用户机位按坐标匹配，匹配不到为 -1。
+  taskAngle(roomId: string): number {
+    const params = this.planTasks[roomId]?.scene.camera_params as { selection_mode?: string } | null | undefined;
+    if (!params) return -1;
+    if (params.selection_mode !== "user") return 0;
+    return (this.planCandidates[roomId] ?? []).findIndex(camera => cameraMatches(params, camera));
+  },
+
+  // 已提交过的房间默认选中任务所用视角，保证预览与正在生成或已生成的画面一致。
+  matchTaskAngles() {
+    for (const roomId of Object.keys(this.planCandidates)) {
+      if (this.pickedAngle[roomId]) continue;
+      const index = this.taskAngle(roomId);
+      if (index > 0) this.chosenAngle[roomId] = index;
+    }
+  },
+
+  refreshAngleOptions() {
+    const room = this.data.activeRoom;
+    const options = room && this.data.mode === "plan" ? this.planCandidates[room.id] ?? [] : [];
+    const chosen = room ? this.chosenAngle[room.id] ?? 0 : 0;
+    const done = room && room.planState === "ready" ? this.taskAngle(room.id) : -1;
+    this.setData({
+      showAngles: this.data.mode === "plan" && !this.data.showFloorplan && options.length > 0,
+      renderAction: room ? this.renderActionFor(room) : "",
+      angleOptions: options.map((_, index) => ({
+        index,
+        label: angleLabel(index),
+        url: room ? this.angleThumbs[room.id]?.[index] ?? "" : "",
+        on: index === chosen,
+        done: index === done,
+      })),
+    });
+  },
+
+  // 右下角按钮：未生成「渲染」；失败同视角「重试」、换了视角「重新渲染」；已出图「重新渲染」；生成中不显示。
+  renderActionFor(room: RoomView): string {
+    if (this.data.generating) return "提交中…";
+    if (room.planState === "idle" && this.cameraErrors[room.id]) return "";
+    if (room.planState === "running") return "";
+    if (room.planState === "failed") return this.sameTaskAngle(room.id) ? "重试" : "重新渲染";
+    if (room.planState === "ready") return "重新渲染";
+    return "渲染";
+  },
+
+  /** 当前选中的视角与最近任务所用机位是否相同（决定能否走沿用原机位的免费重试）。 */
+  sameTaskAngle(roomId: string): boolean {
+    const task = this.taskAngle(roomId);
+    return task >= 0 ? task === (this.chosenAngle[roomId] ?? 0) : !this.pickedAngle[roomId];
+  },
+
+  // 当前房间的全部候选在切到该房间时依次绘制。
+  captureRoomAngles(roomId: string) {
+    const count = this.planCandidates[roomId]?.length ?? 0;
+    void (async () => {
+      for (let index = 0; index < count; index += 1) {
+        if (this.data.activeRoom?.id !== roomId || this.unloaded) return;
+        await this.captureAngle(roomId, index);
+      }
+    })();
+  },
+
+  handleSelectAngle(event: WechatMiniprogram.TouchEvent) {
+    const room = this.data.activeRoom;
+    const index = Number(event.currentTarget.dataset.index ?? -1);
+    const options = room ? this.planCandidates[room.id] ?? [] : [];
+    if (!room || this.data.generating || room.planState === "running") return;
+    if (Number.isNaN(index) || index < 0 || index >= options.length) return;
+    this.chosenAngle[room.id] = index;
+    this.pickedAngle[room.id] = true;
+    const url = this.angleThumbs[room.id]?.[index];
+    if (url) this.planThumbs = { ...this.planThumbs, [room.id]: url };
+    this.renderPlanRooms();
+    if (!url) void this.captureAngle(room.id, index);
+  },
+
+  /** 用户选中的非推荐候选作为建单机位；推荐视角不传，由服务端自动取景（结果相同）。 */
+  chosenCamera(roomId: string): PlanRenderCamera | undefined {
+    const index = this.chosenAngle[roomId] ?? 0;
+    return index > 0 ? this.planCandidates[roomId]?.[index] : undefined;
   },
 
   loadThumbModule(): Promise<ThumbnailModule | null> {
@@ -511,11 +646,15 @@ Page({
     const task = this.planTasks[room.id];
     const state = planTaskState(task);
     if (state === "running") return;
+    const camera = this.chosenCamera(room.id);
+    // 换了角度时不能走沿用原机位的免费重试。
+    const sameAngle = this.sameTaskAngle(room.id);
     this.progressStart[room.id] = Date.now();
     this.setData({ generating: true });
     this.syncProgress();
+    this.refreshAngleOptions();
     try {
-      if (state === "failed" && task) {
+      if (state === "failed" && task && sameAngle) {
         // 失败重试沿用原任务与机位，不另扣额度；重试次数用完或任务不可重试时再询问是否新建。
         try {
           await retryRenderScene(task.jobId, task.scene.id);
@@ -530,9 +669,14 @@ Page({
         return;
       }
       const job = await createPlanRenderJob(
-        { plan_id: document.source.kujialePlanId, document, room_id: room.id, style_template_id: style.id },
+        {
+          plan_id: document.source.kujialePlanId, document, room_id: room.id, style_template_id: style.id,
+          ...(camera ? { camera } : {}),
+        },
         createIdempotencyKey(`plan-render-${room.id}`),
       );
+      // 新任务即以所选视角为准，之后已出图时直接显示效果图。
+      this.pickedAngle[room.id] = false;
       this.attachPlanJob(job);
     } catch (error) {
       if (getApiErrorCode(error) === "room_render_in_progress") void this.restorePlanTasks();
@@ -541,6 +685,7 @@ Page({
     } finally {
       this.setData({ generating: false });
       this.syncProgress();
+      this.refreshAngleOptions();
     }
   },
 
@@ -698,8 +843,11 @@ Page({
     const total = rooms.length;
     const counterText = total > 0 ? `${index + 1} / ${total}` : "";
 
+    const changed = index !== this.data.currentIndex || !this.data.activeRoom;
     this.setData({ currentIndex: index, counterText });
     this.refreshHero(index, this.data.showFloorplan);
+    const room = this.data.rooms[index];
+    if (changed && room && this.data.mode === "plan") this.captureRoomAngles(room.id);
   },
 
   refreshHero(index: number, showFloorplan: boolean) {
@@ -711,6 +859,7 @@ Page({
       if (this.data.mode === "plan" && floorplanUrl) {
         this.setData({ activeRoom, heroMode: "floorplan", floorplanUrl, heroThumb: "" });
         this.syncProgress();
+    this.refreshAngleOptions();
         return;
       }
       if (this.data.mode === "plan" && activeRoom) void this.loadFloorplan(activeRoom.id);
@@ -722,12 +871,17 @@ Page({
         placeholderSub: (this.data.mode === "plan" ? this.data.planName : job?.floor_plan_snapshot?.name) || "户型结构图",
       });
       this.syncProgress();
+    this.refreshAngleOptions();
       return;
     }
 
-    if (activeRoom && activeRoom.isReady) {
+    // 已出图房间：未点选其他视角（或选中的正是出图视角）时显示效果图，否则预览所选视角以便重新渲染。
+    const showImage = !!activeRoom?.isReady
+      && (!this.pickedAngle[activeRoom.id] || this.taskAngle(activeRoom.id) === (this.chosenAngle[activeRoom.id] ?? 0));
+    if (activeRoom && showImage) {
       this.setData({ activeRoom, heroMode: "image", heroThumb: "" });
       this.syncProgress();
+    this.refreshAngleOptions();
       return;
     }
 
@@ -736,8 +890,19 @@ Page({
       heroMode: "placeholder",
       heroThumb: activeRoom?.thumbUrl ?? "",
       placeholderTitle: activeRoom?.placeholderTitle ?? (this.data.job ? getResultStatusCopy(this.data.job).title : "效果图准备中"),
-      placeholderSub: activeRoom?.statusText ?? (this.data.job ? getResultStatusCopy(this.data.job).note : "效果图生成后将在此展示"),
+      placeholderSub: this.cameraHint(activeRoom)
+        ?? activeRoom?.statusText ?? (this.data.job ? getResultStatusCopy(this.data.job).note : "效果图生成后将在此展示"),
     });
     this.syncProgress();
+    this.refreshAngleOptions();
+  },
+
+  /** 未生成且服务端取不到机位的房间，说明原因代替「点击下方按钮」。 */
+  cameraHint(room: RoomView | null): string | undefined {
+    const code = room && room.planState === "idle" ? this.cameraErrors[room.id] : undefined;
+    if (!code) return undefined;
+    return code === "no_safe_camera"
+      ? "空间太小或家具太密，暂时找不到合适的出图视角，可回编辑器调整布局后再试"
+      : "该空间暂不支持生成效果图，可回编辑器检查房间划分";
   },
 });

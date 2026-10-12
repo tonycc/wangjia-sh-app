@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { estimateProgress, planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
+import { cameraMatches, estimateProgress, planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
 
 const api=vi.hoisted(()=>({ApiError:class ApiError extends Error { constructor(message:string, public statusCode:number, public detail?:unknown){ super(message); } },getErrorMessage:vi.fn((e:unknown,f:string)=>e instanceof Error&&e.message?e.message:f),getLatestRenderJob:vi.fn(()=>null),getRenderJob:vi.fn(),listUserRenderJobs:vi.fn(),saveLatestRenderJob:vi.fn(),
   getSelectedPlan:vi.fn(()=>({plan_id:"plan-1",name:"保利·天汇",area_square_meters:110})),getSelectedStyleTemplate:vi.fn(()=>({id:"s",name:"温暖原木"})),getSession:vi.fn(()=>({user_id:"u1"})),
@@ -158,5 +158,46 @@ it("未出图房间以出图视角为底；提交后显示进度；我的户型�
   for(let i=0;i<4;i++)await flush();
   expect(exportFloorplan).toHaveBeenCalledWith({},375,500,3,expect.anything(),"a");
   expect([h.data.heroMode,h.data.floorplanUrl,h.data.rendering]).toEqual(["floorplan","wxfile://plan-a",false]);
+  h.onUnload();
+});
+
+it("左下角出图视角：进入房间即绘制全部候选，选中非推荐视角后按该机位渲染；推荐视角不传机位", async () => {
+  const {h,wx}=await page();
+  const cam=(x:number)=>({eye:{x,y:0},target:{x:x+2000,y:0},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68});
+  api.previewPlanRenderCameras.mockResolvedValue({cameras:[{room_id:"a",camera:cam(0),candidates:[cam(0),cam(1600),cam(3200)]}]});
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[]});
+  const capture=vi.fn((_d:unknown,c:{eye:{x:number}})=>Promise.resolve(`wxfile://a-${c.eye.x}`));
+  const Renderer=class{capture=capture;dispose=vi.fn();};
+  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer,exportFloorplan:vi.fn()} as never);
+  Object.assign(wx,{getWindowInfo:()=>({statusBarHeight:44,windowWidth:375,pixelRatio:2}),createSelectorQuery:()=>({select:()=>({fields:()=>({exec:(cb:(r:unknown[])=>void)=>cb([{node:{},width:360,height:480}])})})})});
+  h.onLoad({mode:"plan"});
+  for(let i=0;i<12;i++)await flush();
+  expect(api.previewPlanRenderCameras).toHaveBeenCalledWith(expect.objectContaining({candidate_count:4}));
+  expect(capture).toHaveBeenCalledTimes(3);
+  expect([h.data.showAngles,h.data.renderAction,h.data.heroThumb]).toEqual([true,"渲染","wxfile://a-0"]);
+  expect(h.data.angleOptions.map((o:{label:string;url:string;on:boolean})=>[o.label,o.url,o.on])).toEqual([
+    ["推荐","wxfile://a-0",true],["视角 2","wxfile://a-1600",false],["视角 3","wxfile://a-3200",false]]);
+
+  h.handleSelectAngle({currentTarget:{dataset:{index:2}}});
+  expect(h.data.heroThumb).toBe("wxfile://a-3200");
+  expect(h.data.rooms.find((r:{id:string})=>r.id==="a").thumbUrl).toBe("wxfile://a-3200");
+  api.createPlanRenderJob.mockResolvedValue(job({},{plan_room_id:"a",camera_params:{eye:[3200,0],target:[5200,0],selection_mode:"user"}}));
+  await h.handleGenerateRoom();
+  expect(api.createPlanRenderJob).toHaveBeenCalledWith(expect.objectContaining({room_id:"a",camera:cam(3200)}),"plan-render-a-key");
+  expect([h.data.rendering,h.data.renderAction]).toEqual([true,""]);
+  // 生成中不能切换视角。
+  h.handleSelectAngle({currentTarget:{dataset:{index:0}}});
+  expect(h.data.heroThumb).toBe("wxfile://a-3200");
+
+  // 出图后显示效果图并标记出图视角；点其他视角预览该视角，按钮变为重新渲染。
+  api.getRenderJob.mockResolvedValue(job({status:"SUCCEEDED"},{plan_room_id:"a",status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1",camera_params:{eye:[3200,0],target:[5200,0],selection_mode:"user"}}));
+  await h.pollPlanTasks();
+  expect([h.data.heroMode,h.data.renderAction]).toEqual(["image","重新渲染"]);
+  expect(h.data.angleOptions.map((o:{done:boolean})=>o.done)).toEqual([false,false,true]);
+  h.handleSelectAngle({currentTarget:{dataset:{index:0}}});
+  expect([h.data.heroMode,h.data.heroThumb]).toEqual(["placeholder","wxfile://a-0"]);
+  h.handleSelectAngle({currentTarget:{dataset:{index:2}}});
+  expect(h.data.heroMode).toBe("image");
+  expect(cameraMatches({eye:[0,0],target:[2000,0]},cam(3200))).toBe(false);
   h.onUnload();
 });

@@ -9,12 +9,30 @@
       mode="widthFix"
       bindlongpress="handleSaveImage"
     />
-    <!-- Placeholder (render not ready, or floor-plan view) -->
-    <view wx:else class="hero-ph">
-      <view class="ph-icon"></view>
-      <text class="ph-title">{{placeholderTitle}}</text>
-      <text class="ph-sub">{{placeholderSub}}</text>
-      <button wx:if="{{mode === 'plan' && activeRoom.actionText && !showFloorplan}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{generating ? '提交中…' : activeRoom.actionText}}</button>
+    <!-- 我的户型图：本机方案平面，高亮当前房间 -->
+    <view wx:elif="{{heroMode === 'floorplan'}}" class="hero-plan-wrap">
+      <image class="hero-plan" src="{{floorplanUrl}}" mode="aspectFit" />
+    </view>
+    <!-- 未出图：以出图视角缩略图为底，生成中叠加进度 -->
+    <view wx:else class="hero-ph {{heroThumb ? 'hero-ph-view' : ''}}">
+      <image wx:if="{{heroThumb}}" class="hero-view {{rendering ? 'hero-view-busy' : ''}}" src="{{heroThumb}}" mode="aspectFill" />
+      <view wx:if="{{rendering}}" class="render-scan"></view>
+      <view wx:if="{{rendering}}" class="render-card">
+        <view class="render-head">
+          <view class="render-spinner"></view>
+          <text class="render-percent">{{renderPercent}}%</text>
+        </view>
+        <text class="render-stage">{{renderStage}}</text>
+        <view class="render-bar"><view class="render-bar-fill" style="width: {{renderPercent}}%;"></view></view>
+        <text class="render-note">预计 1～2 分钟，可先查看其他房间</text>
+      </view>
+      <view wx:else class="{{heroThumb ? 'ph-card' : 'ph-plain'}}">
+        <view wx:if="{{!heroThumb}}" class="ph-icon"></view>
+        <text wx:if="{{heroThumb}}" class="ph-view-tag">出图视角预览</text>
+        <text class="ph-title">{{placeholderTitle}}</text>
+        <text class="ph-sub">{{placeholderSub}}</text>
+        <button wx:if="{{mode === 'plan' && activeRoom.actionText && !showFloorplan}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{generating ? '提交中…' : activeRoom.actionText}}</button>
+      </view>
     </view>
 
     <!-- Nav overlay -->
@@ -44,7 +62,7 @@
     </view>
 
     <!-- Bottom info on hero -->
-    <view class="hero-info" wx:if="{{rooms.length > 0}}">
+    <view class="hero-info {{heroMode === 'floorplan' ? 'hero-info-dark' : ''}}" wx:if="{{rooms.length > 0}}">
       <view class="info-left">
         <text class="result-source {{activeRoom.resultKind === 'recent_result' ? 'result-source-recent' : ''}}">
           {{activeRoom.sourceLabel}}
@@ -60,8 +78,9 @@
   <!-- Error toast (inline) -->
   <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
 
-  <!-- 方案模式：离屏 WebGL 画布，按出图机位截取各房间视角缩略图，不参与布局 -->
+  <!-- 方案模式：移出可视区的画布，分别截取各房间视角缩略图与户型平面图，不参与布局 -->
   <canvas wx:if="{{mode === 'plan'}}" id="thumb3d" type="webgl" class="thumb-canvas" />
+  <canvas wx:if="{{mode === 'plan'}}" id="plan2d" type="2d" class="thumb-canvas plan-canvas" />
 
   <!-- Bottom Room Strip -->
   <view class="room-strip">
@@ -80,6 +99,7 @@
             <view wx:else class="strip-ph">
               <text class="strip-ph-text">{{item.shortName}}</text>
             </view>
+            <view wx:if="{{item.planState === 'running'}}" class="strip-busy"><view class="strip-spinner"></view></view>
           </view>
           <text class="strip-label {{index === currentIndex ? 'strip-label-on' : ''}}">{{item.roomName}}</text>
           <text wx:if="{{item.resultKind === 'recent_result'}}" class="strip-source">最近结果</text>

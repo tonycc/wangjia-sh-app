@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
+import { estimateProgress, planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
 
 const api=vi.hoisted(()=>({ApiError:class ApiError extends Error { constructor(message:string, public statusCode:number, public detail?:unknown){ super(message); } },getErrorMessage:vi.fn((e:unknown,f:string)=>e instanceof Error&&e.message?e.message:f),getLatestRenderJob:vi.fn(()=>null),getRenderJob:vi.fn(),listUserRenderJobs:vi.fn(),saveLatestRenderJob:vi.fn(),
   getSelectedPlan:vi.fn(()=>({plan_id:"plan-1",name:"保利·天汇",area_square_meters:110})),getSelectedStyleTemplate:vi.fn(()=>({id:"s",name:"温暖原木"})),getSession:vi.fn(()=>({user_id:"u1"})),
@@ -68,11 +68,16 @@ it("点击生成提交本房间并开始轮询，完成后展示效果图", asyn
   expect(api.createPlanRenderJob).toHaveBeenCalledWith(
     {plan_id:"plan-1",document,room_id:"a",style_template_id:"s"},"plan-render-a-key");
   expect(h.data.activeRoom.planState).toBe("running");expect(h.data.generating).toBe(false);
-  expect(setInterval).toHaveBeenCalledTimes(1);
+  // 一个轮询任务状态，一个每秒刷新估算进度。
+  const delays=vi.mocked(setInterval).mock.calls.map(call=>call[1]);
+  expect(delays.filter(delay=>delay===1000)).toHaveLength(1);
+  expect(delays.filter(delay=>delay!==1000)).toHaveLength(1);
+  expect(h.data.rendering).toBe(true);
   api.getRenderJob.mockResolvedValue(job({status:"SUCCEEDED"},{plan_room_id:"a",status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1"}));
   await h.pollPlanTasks();
   expect(api.getRenderJob).toHaveBeenCalledWith("j1");
-  expect(h.data.heroMode).toBe("image");expect(clearInterval).toHaveBeenCalledWith(7);
+  expect(h.data.heroMode).toBe("image");expect(h.data.rendering).toBe(false);
+  expect(clearInterval).toHaveBeenCalledTimes(2);
 });
 
 it("失败房间先走免费重试；重试次数用完时确认后才新建任务", async () => {
@@ -117,5 +122,41 @@ it("底部空间栏按服务端出图机位绘制视角缩略图，已出图房�
   expect(rooms.find(r=>r.id==="d")?.thumbUrl).toBe("");
   const bedroom=rooms.find(r=>r.id==="b")!;
   expect([bedroom.isReady,bedroom.imageUrl]).toEqual([true,"https://img/a.png"]);
+  h.onUnload();
+});
+
+it("生成进度按等待时间估算，未完成前不超过 95%，并随阶段切换文案", () => {
+  expect(estimateProgress(0)).toEqual({percent:0,stage:"正在提交生成任务"});
+  const mid=estimateProgress(60_000);
+  expect(mid.percent).toBeGreaterThan(55);expect(mid.percent).toBeLessThan(85);expect(mid.stage).toBe("AI 正在绘制效果图");
+  expect(estimateProgress(10*60_000).percent).toBe(95);
+  expect(planTasksFromJobs([{...job(),created_at:"2026-10-12T00:00:00Z"}] as never).b.startedAt).toBe(Date.parse("2026-10-12T00:00:00Z"));
+});
+
+it("未出图房间以出图视角为底；提交后显示进度；我的户型图显示本机方案平面", async () => {
+  const {h,wx}=await page();
+  const camera={eye:{x:1,y:2},target:{x:3,y:4},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68};
+  api.previewPlanRenderCameras.mockResolvedValue({cameras:[{room_id:"a",camera}]});
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[]});
+  const exportFloorplan=vi.fn(()=>Promise.resolve("wxfile://plan-a"));
+  const Renderer=class{capture=vi.fn(()=>Promise.resolve("wxfile://view-a"));dispose=vi.fn();};
+  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer,exportFloorplan} as never);
+  Object.assign(wx,{getWindowInfo:()=>({statusBarHeight:44,windowWidth:375,pixelRatio:3}),createSelectorQuery:()=>({select:()=>({fields:()=>({exec:(cb:(r:unknown[])=>void)=>cb([{node:{},width:375,height:500}])})})})});
+  h.onLoad({mode:"plan"});h.onShow();
+  for(let i=0;i<6;i++)await flush();
+  expect(h.data.activeRoom.id).toBe("a");
+  expect([h.data.heroMode,h.data.heroThumb,h.data.rendering]).toEqual(["placeholder","wxfile://view-a",false]);
+
+  let submit:(v:unknown)=>void=()=>undefined;
+  api.createPlanRenderJob.mockReturnValue(new Promise(r=>{submit=r;}));
+  const pending=h.handleGenerateRoom();
+  expect([h.data.generating,h.data.rendering,h.data.renderStage]).toEqual([true,true,"正在提交生成任务"]);
+  submit(job({status:"QUEUED"},{plan_room_id:"a",status:"PENDING"}));await pending;
+  expect([h.data.activeRoom.planState,h.data.rendering]).toEqual(["running",true]);
+
+  h.handleToggleFloorplan();
+  for(let i=0;i<4;i++)await flush();
+  expect(exportFloorplan).toHaveBeenCalledWith({},375,500,3,expect.anything(),"a");
+  expect([h.data.heroMode,h.data.floorplanUrl,h.data.rendering]).toEqual(["floorplan","wxfile://plan-a",false]);
   h.onUnload();
 });

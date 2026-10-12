@@ -31,10 +31,10 @@ import { planStorage } from "../../services/plan-document/local";
 import type { Document } from "../../services/plan-document/model";
 import type { PlanRenderCamera } from "../../services/api";
 import type { PlanRoomTask, RoomView } from "./plan-rooms";
-import { planRoomView, planRooms, planTaskState, planTasksFromJobs } from "./plan-rooms";
+import { estimateProgress, planRoomView, planRooms, planTaskState, planTasksFromJobs } from "./plan-rooms";
 // 仅类型引用：缩略图渲染器在设计分包内，运行时经 require.async 按需加载。
 import type { RoomThumbnailRenderer } from "../../pkg-design/lib/plan-editor/view3d/thumbnails";
-import { loadThumbnailModule } from "./thumbnail-loader";
+import { loadThumbnailModule, type ThumbnailModule } from "./thumbnail-loader";
 
 
 const ROOM_TYPE_TEXT: Record<string, string> = {
@@ -157,7 +157,14 @@ Page({
     counterText: "",
     currentIndex: 0,
     errorMessage: "",
-    heroMode: "placeholder" as "image" | "placeholder",
+    // image：效果图；floorplan：我的户型图；placeholder：未出图（有视角缩略图时以其为底）。
+    heroMode: "placeholder" as "image" | "floorplan" | "placeholder",
+    heroThumb: "",
+    floorplanUrl: "",
+    // 方案模式：当前房间正在生成时显示进度（按等待时间估算）。
+    rendering: false,
+    renderPercent: 0,
+    renderStage: "",
     isFavorited: false,
     job: null as RenderJob | null,
     jobId: "",
@@ -187,21 +194,30 @@ Page({
   thumbRenderer: null as RoomThumbnailRenderer | null,
   thumbRun: 0,
   unloaded: false,
+  thumbModule: null as Promise<ThumbnailModule | null> | null,
+  // 户型图：房间 ID → 本地图片（高亮该房间）；生成中的房间 ID → 进度起点。
+  floorplans: {} as Record<string, string>,
+  floorplanPending: "",
+  progressStart: {} as Record<string, number>,
+  progressTimer: null as number | null,
 
   onShow() {
     this.pageVisible = true;
     this.syncPlanPolling();
+    this.syncProgress();
   },
 
   onHide() {
     this.pageVisible = false;
     this.stopPlanPolling();
+    this.stopProgress();
   },
 
   onUnload() {
     this.pageVisible = false;
     this.unloaded = true;
     this.stopPlanPolling();
+    this.stopProgress();
     this.thumbRun += 1;
     this.thumbRenderer?.dispose();
     this.thumbRenderer = null;
@@ -414,17 +430,56 @@ Page({
     }
   },
 
+  loadThumbModule(): Promise<ThumbnailModule | null> {
+    if (!this.thumbModule) this.thumbModule = loadThumbnailModule().catch(() => null);
+    return this.thumbModule;
+  },
+
+  canvasNode(selector: string): Promise<{ node: WechatMiniprogram.Canvas; width: number; height: number } | null> {
+    return new Promise(resolve => {
+      wx.createSelectorQuery().select(selector).fields({ node: true, size: true }).exec(
+        (result: { node?: WechatMiniprogram.Canvas; width: number; height: number }[]) => {
+          const item = result[0];
+          resolve(item?.node && !this.unloaded ? { node: item.node, width: item.width, height: item.height } : null);
+        },
+      );
+    });
+  },
+
+  // 「我的户型图」：按本机方案绘制整户平面并高亮当前房间，导出后缓存。
+  async loadFloorplan(roomId: string) {
+    const document = this.planDocument;
+    if (!document || this.floorplans[roomId] || this.floorplanPending === roomId) return;
+    this.floorplanPending = roomId;
+    try {
+      const module = await this.loadThumbModule();
+      const canvas = module ? await this.canvasNode("#plan2d") : null;
+      if (!module || !canvas) return;
+      this.floorplans[roomId] = await module.exportFloorplan(
+        canvas.node, canvas.width, canvas.height, wx.getWindowInfo().pixelRatio, document, roomId,
+      );
+    } catch {
+      return;
+    } finally {
+      if (this.floorplanPending === roomId) this.floorplanPending = "";
+    }
+    if (this.data.showFloorplan && this.data.activeRoom?.id === roomId) this.refreshHero(this.data.currentIndex, true);
+  },
+
   ensureThumbRenderer(): Promise<RoomThumbnailRenderer | null> {
     if (this.thumbRenderer) return Promise.resolve(this.thumbRenderer);
     return new Promise(resolve => {
-      loadThumbnailModule()
-        .then(({ RoomThumbnailRenderer: Renderer }) => {
+      this.loadThumbModule()
+        .then(loaded => {
+          if (!loaded) { resolve(null); return; }
+          const Renderer = loaded.RoomThumbnailRenderer;
           wx.createSelectorQuery().select("#thumb3d").fields({ node: true, size: true }).exec(
             (result: { node?: WechatMiniprogram.Canvas; width: number; height: number }[]) => {
               const item = result[0];
               if (!item?.node || this.unloaded) { resolve(null); return; }
               try {
-                this.thumbRenderer = new Renderer(item.node, item.width, item.height, wx.getWindowInfo().pixelRatio);
+                // 截图画布像素比上限 2，导出尺寸已固定，更高只会增加显存占用。
+                this.thumbRenderer = new Renderer(item.node, item.width, item.height, Math.min(2, wx.getWindowInfo().pixelRatio));
                 resolve(this.thumbRenderer);
               } catch {
                 resolve(null);
@@ -456,7 +511,9 @@ Page({
     const task = this.planTasks[room.id];
     const state = planTaskState(task);
     if (state === "running") return;
+    this.progressStart[room.id] = Date.now();
     this.setData({ generating: true });
+    this.syncProgress();
     try {
       if (state === "failed" && task) {
         // 失败重试沿用原任务与机位，不另扣额度；重试次数用完或任务不可重试时再询问是否新建。
@@ -468,7 +525,10 @@ Page({
           if (!(error instanceof ApiError) || error.statusCode !== 409) throw error;
         }
       }
-      if (state !== "idle" && !(await this.confirmNewRender(room.roomName, state))) return;
+      if (state !== "idle" && !(await this.confirmNewRender(room.roomName, state))) {
+        delete this.progressStart[room.id];
+        return;
+      }
       const job = await createPlanRenderJob(
         { plan_id: document.source.kujialePlanId, document, room_id: room.id, style_template_id: style.id },
         createIdempotencyKey(`plan-render-${room.id}`),
@@ -476,9 +536,37 @@ Page({
       this.attachPlanJob(job);
     } catch (error) {
       if (getApiErrorCode(error) === "room_render_in_progress") void this.restorePlanTasks();
+      else delete this.progressStart[room.id];
       wx.showToast({ title: getErrorMessage(error, "生成失败，请稍后重试"), icon: "none" });
     } finally {
       this.setData({ generating: false });
+      this.syncProgress();
+    }
+  },
+
+  // 当前房间提交中或生成中时，按等待时间刷新进度；其余情况停止计时。
+  syncProgress() {
+    const room = this.data.activeRoom;
+    const rendering = this.data.mode === "plan" && !this.data.showFloorplan && !!room
+      && (room.planState === "running" || (this.data.generating && room.planState !== "ready"));
+    if (!rendering || !room) {
+      this.stopProgress();
+      if (this.data.rendering) this.setData({ rendering: false });
+      return;
+    }
+    const startedAt = this.progressStart[room.id] ?? this.planTasks[room.id]?.startedAt ?? Date.now();
+    this.progressStart[room.id] = startedAt;
+    const { percent, stage } = estimateProgress(Date.now() - startedAt);
+    this.setData({ rendering: true, renderPercent: percent, renderStage: stage });
+    if (this.progressTimer === null && this.pageVisible) {
+      this.progressTimer = setInterval(() => this.syncProgress(), 1000) as unknown as number;
+    }
+  },
+
+  stopProgress() {
+    if (this.progressTimer !== null) {
+      clearInterval(this.progressTimer);
+      this.progressTimer = null;
     }
   },
 
@@ -619,25 +707,37 @@ Page({
 
     if (showFloorplan) {
       const job = this.data.job;
+      const floorplanUrl = activeRoom ? this.floorplans[activeRoom.id] ?? "" : "";
+      if (this.data.mode === "plan" && floorplanUrl) {
+        this.setData({ activeRoom, heroMode: "floorplan", floorplanUrl, heroThumb: "" });
+        this.syncProgress();
+        return;
+      }
+      if (this.data.mode === "plan" && activeRoom) void this.loadFloorplan(activeRoom.id);
       this.setData({
         activeRoom,
         heroMode: "placeholder",
-        placeholderTitle: "原始户型图",
+        heroThumb: "",
+        placeholderTitle: this.data.mode === "plan" ? "户型图绘制中" : "原始户型图",
         placeholderSub: (this.data.mode === "plan" ? this.data.planName : job?.floor_plan_snapshot?.name) || "户型结构图",
       });
+      this.syncProgress();
       return;
     }
 
     if (activeRoom && activeRoom.isReady) {
-      this.setData({ activeRoom, heroMode: "image" });
+      this.setData({ activeRoom, heroMode: "image", heroThumb: "" });
+      this.syncProgress();
       return;
     }
 
     this.setData({
       activeRoom,
       heroMode: "placeholder",
+      heroThumb: activeRoom?.thumbUrl ?? "",
       placeholderTitle: activeRoom?.placeholderTitle ?? (this.data.job ? getResultStatusCopy(this.data.job).title : "效果图准备中"),
       placeholderSub: activeRoom?.statusText ?? (this.data.job ? getResultStatusCopy(this.data.job).note : "效果图生成后将在此展示"),
     });
+    this.syncProgress();
   },
 });

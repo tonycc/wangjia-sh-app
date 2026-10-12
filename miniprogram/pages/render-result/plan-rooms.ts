@@ -35,6 +35,30 @@ export interface PlanRoomTask {
   jobId: string;
   jobStatus: RenderJobStatus;
   scene: RenderScene;
+  // 任务创建时间（毫秒），用于估算生成进度；接口未返回时为空。
+  startedAt?: number;
+}
+
+export interface RenderProgress {
+  percent: number;
+  stage: string;
+}
+
+// 生成通常需要 1～2 分钟，服务端不返回百分比：按已等待时间估算，未完成前最多到 95%。
+const PROGRESS_TIME_CONSTANT_MS = 45_000;
+const PROGRESS_STAGES: [number, string][] = [
+  [0, "正在提交生成任务"],
+  [8, "正在解析空间与家具布局"],
+  [30, "正在匹配风格与材质"],
+  [55, "AI 正在绘制效果图"],
+  [85, "正在检查画面质量"],
+];
+
+export function estimateProgress(elapsedMs: number): RenderProgress {
+  const elapsed = Math.max(0, elapsedMs);
+  const percent = Math.min(95, Math.round(95 * (1 - Math.exp(-elapsed / PROGRESS_TIME_CONSTANT_MS))));
+  const stage = PROGRESS_STAGES.reduce((current, [from, text]) => (percent >= from ? text : current), PROGRESS_STAGES[0][1]);
+  return { percent, stage };
 }
 
 // 方案模式不列出的附属区域（与编辑器「空间」面板一致）。
@@ -121,13 +145,16 @@ export function planRoomView(id: string, name: string, task?: PlanRoomTask, thum
 
 /** 从任务（含空间汇总）中取出方案房间对应的最新场景；同一房间取最先出现者（接口已按新到旧排序）。 */
 export function planTasksFromJobs(
-  jobs: Pick<RenderJob, "id" | "status" | "scenes">[],
+  jobs: Pick<RenderJob, "id" | "status" | "scenes" | "created_at">[],
 ): Record<string, PlanRoomTask> {
   const tasks: Record<string, PlanRoomTask> = {};
   for (const job of jobs) {
     for (const scene of job.scenes ?? []) {
       const roomId = scene.plan_room_id;
-      if (roomId && !tasks[roomId]) tasks[roomId] = { jobId: job.id, jobStatus: job.status, scene };
+      const created = job.created_at ? Date.parse(job.created_at) : NaN;
+      if (roomId && !tasks[roomId]) {
+        tasks[roomId] = { jobId: job.id, jobStatus: job.status, scene, startedAt: Number.isNaN(created) ? undefined : created };
+      }
     }
   }
   return tasks;

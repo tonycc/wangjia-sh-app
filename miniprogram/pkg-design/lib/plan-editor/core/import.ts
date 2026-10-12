@@ -88,7 +88,7 @@ function connectBoundaryEnds(d: Document, sourceLoops: Point[][]): boolean {
   }
   return changed;
 }
-export function importStructure(snapshot: components["schemas"]["StructureSnapshot"], planId: string, name: string, legacyGeometry = false) {
+export function importStructure(snapshot: components["schemas"]["StructureSnapshot"], planId: string, name: string) {
   let d = emptyDocument(planId, snapshot.id, name);
   const next = allocator(d), issues: Issue[] = [];
   const wallSources = new Map<string, string[]>();
@@ -140,7 +140,7 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
     }
   const expandedOpenings = (snapshot.openings ?? []).flatMap(value => {
     const o = record(value), segments = list(o.segmentInfos);
-    if (legacyGeometry || segments.length < 2) return [o];
+    if (segments.length < 2) return [o];
     const parts = segments.flatMap(value => {
       const segment = record(value), curves = list(record(segment.curve3d).curves).map(curve).filter(p => p.length >= 2);
       const longest = curves.sort((a, b) => distance(b[0], b[b.length - 1]) - distance(a[0], a[a.length - 1]))[0];
@@ -181,7 +181,7 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
     const sliding = text(o.doorType) === "4" || text(o.opening_subtype) === "door:4" || rawKind === "sliding_door";
     const kind = rawKind.includes("window") || o.windowType !== undefined ? "window" : sliding ? "sliding_door" : rawKind.includes("door") || o.doorType !== undefined ? "swing_door" : "opening";
     const direction = list(o.segmentInfos).map(s => text(record(s).openSide)).find(v => ["left", "right", "up", "down"].includes(v));
-    if (!legacyGeometry && kind === "swing_door" && direction && !(o.hinge && o.swingSide))
+    if (kind === "swing_door" && direction && !(o.hinge && o.swingSide))
       issues.push({ code: "opening_direction_partial", message: "来源门向缺少完整铰链基准，按空间推定开启方向", id: text(o.id) });
     const wall = host.w, offset = projection(center, d.nodes[wall.a], d.nodes[wall.b]) * distance(d.nodes[wall.a], d.nodes[wall.b]);
     const sill = number(o.sill_mm, kind === "window" ? 900 : 0), head = number(o.head_mm, kind === "window" ? 2200 : 2100);
@@ -203,8 +203,8 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
   }
   if (Object.keys(d.walls).length > 5000 || Object.keys(d.nodes).length > 5000)
     throw new Error("户型超出导入复杂度上限");
-  d = normalize(d, issues, !legacyGeometry);
-  if (connectBoundaryEnds(d, sourceRooms.map(r => r.points))) d = normalize(d, issues, !legacyGeometry);
+  d = normalize(d, issues, true);
+  if (connectBoundaryEnds(d, sourceRooms.map(r => r.points))) d = normalize(d, issues, true);
   if (Object.keys(d.walls).length > 5000 || Object.keys(d.nodes).length > 5000)
     throw new Error("规范化后的墙图超出复杂度上限");
   const regions = floors(d);
@@ -214,10 +214,10 @@ export function importStructure(snapshot: components["schemas"]["StructureSnapsh
   const sourceFloors = sourceRooms.map(r => difference(polygon(r.points), ...obstacles));
   const matches = regions.map(region => sourceRooms.map((r, i) => ({ r, i, overlap: area(intersection(region, sourceFloors[i])) }))
     .sort((a, b) => b.overlap - a.overlap).find(match => match.overlap > 1));
-  const recesses = windowRecessPairs(d, regions, matches.map(m => number(m?.r.raw.floorElevation, 0)), !legacyGeometry);
+  const recesses = windowRecessPairs(d, regions, matches.map(m => number(m?.r.raw.floorElevation, 0)), true);
   // 只有同一个源房间被分成主区域与凹口时才建立附属语义；独立源房间不改用途。
   for (const [child, parent] of recesses) if (!matches[child] || matches[child]!.i !== matches[parent]?.i) recesses.delete(child);
-  const enclosed = legacyGeometry ? new Map<number, number>() : enclosedRecessPairs(d, regions);
+  const enclosed = enclosedRecessPairs(d, regions);
   for (const [child, parent] of enclosed) if (!matches[child] || matches[child]!.i !== matches[parent]?.i) enclosed.delete(child);
   const attachments = new Map([...recesses, ...enclosed]);
   for (const [index, region] of regions.entries()) {

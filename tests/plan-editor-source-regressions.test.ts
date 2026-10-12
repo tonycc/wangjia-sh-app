@@ -3,11 +3,10 @@ import { expect, it, vi } from "vitest";
 import sample from "./fixtures/kujiale-structure-edge-cases.json";
 import { importStructure } from "../miniprogram/pkg-design/lib/plan-editor/core/import";
 import { doorDirections } from "../miniprogram/pkg-design/lib/plan-editor/core/door-directions";
-import { refreshImportedStructure } from "../miniprogram/pkg-design/lib/plan-editor/core/door-source";
 import { regions, structuralSurfaces } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { render, fit } from "../miniprogram/pkg-design/lib/plan-editor/view2d/render";
 import { clone } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
-const imported = (legacy=false) => importStructure(sample,"regression","脱敏结构",legacy);
+const imported = () => importStructure(sample,"regression","脱敏结构");
 it("L 形窗逐段挂墙，越过墙端只裁超出部分，单开门不因共线端帽消失",()=>{
   const {document:d,issues}=imported();
   expect(Object.keys(d.openings)).toHaveLength(20);
@@ -24,19 +23,6 @@ it("来源九个空间不会因低墙及管井围合复制成功能房间",()=>{
   expect(rs.filter(r=>r.parentRoomId)).toHaveLength(3);
   expect(rs.filter(r=>!r.parentRoomId)).toHaveLength(sample.rooms.length);
   expect(regions(clone(d)).map(r=>[r.id,r.parentRoomId])).toEqual(rs.map(r=>[r.id,r.parentRoomId]));
-});
-it("旧导入安全升级保留家具、用户名称和房间身份，二次加载稳定",()=>{
-  const old=imported(true).document,room=Object.entries(old.rooms).find(([,r])=>r.type==="kitchen")!;
-  old.rooms[room[0]].name="我的厨房";
-  old.furniture.kept={categoryId:"bed",presetId:"bed-1",x:0,y:0,width:1500,depth:2000,height:600,rotation:90,locked:false,origin:"user"};
-  const before=JSON.stringify(old),updated=refreshImportedStructure(old,sample);
-  expect(JSON.stringify(old)).toBe(before);expect(updated.furniture).toEqual(old.furniture);
-  expect(updated.rooms[room[0]].name).toBe("我的厨房");
-  expect(Object.keys(updated.openings)).toHaveLength(20);
-  expect(Object.values(updated.rooms).filter(r=>r.type==="bathroom")).toHaveLength(2);
-  expect(refreshImportedStructure(clone(updated),sample)).toEqual(updated);
-  const custom=clone(old);Object.values(custom.nodes)[0].x+=25;
-  expect(refreshImportedStructure(custom,sample)).toBe(custom);
 });
 it("2D 填充烟道实体、低墙使用浅色且门窗符号有独立边框",()=>{
   const d=imported().document;

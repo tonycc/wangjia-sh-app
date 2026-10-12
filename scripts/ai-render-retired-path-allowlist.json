@@ -35,11 +35,6 @@
       "reason": "threejs 官方运行时包含光照阴影、线框与 PBR 材质字段，用于客户端实时预览，不是已删除的渲染生产链。"
     },
     {
-      "path_pattern": "^miniprogram/pkg-design/lib/gltf/mini-gltf\\.ts$",
-      "terms": ["pbr"],
-      "reason": "glTF 2.0 标准 PBR 材质字段用于客户端模型预览。"
-    },
-    {
       "path_pattern": "^scripts/validate-ui-contract\\.mjs$",
       "terms": ["shadow"],
       "reason": "小程序 UI 契约校验中的 box-shadow 断言属于界面样式验证。"

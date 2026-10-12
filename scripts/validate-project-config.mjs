@@ -11,10 +11,6 @@ const appJson = JSON.parse(readFileSync(appJsonPath, "utf8"));
 const envConfigPath = path.join(miniprogramRoot, "config/env.ts");
 const apiServicePath = path.join(miniprogramRoot, "services/api.ts");
 const sessionServicePath = path.join(miniprogramRoot, "services/session.ts");
-const subscribeMessageServicePath = path.join(
-  miniprogramRoot,
-  "services/subscribe-message.ts",
-);
 
 const compilerPlugins = Array.isArray(projectConfig.setting?.useCompilerPlugins)
   ? projectConfig.setting.useCompilerPlugins
@@ -298,8 +294,6 @@ if (!existsSync(envConfigPath)) {
     "apiBaseUrl",
     "pollingIntervalMs",
     "renderWaitBudgetMs",
-    "subscribeMessageEnabled",
-    "subscribeMessageTemplateRenderDone",
   ]) {
     if (!envConfig.includes(field)) {
       errors.push(`config/env.ts: 缺少环境配置字段 ${field}`);
@@ -315,14 +309,6 @@ if (existsSync(envConfigPath)) {
 if (existsSync(apiServicePath)) {
   assertNoSensitiveSnippets("services/api.ts", readText(apiServicePath));
 }
-if (existsSync(subscribeMessageServicePath)) {
-  assertNoSensitiveSnippets("services/subscribe-message.ts", readText(subscribeMessageServicePath));
-}
-
-if (!existsSync(subscribeMessageServicePath)) {
-  errors.push("services/subscribe-message.ts: 缺少订阅消息授权封装");
-}
-
 if (existsSync(apiServicePath)) {
   const apiService = readText(apiServicePath);
   if (apiService.includes("http://127.0.0.1:8000")) {

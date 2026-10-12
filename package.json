@@ -9,7 +9,6 @@
     "validate:project": "node scripts/validate-project-config.mjs",
     "validate:ui": "node scripts/validate-ui-contract.mjs",
     "check:ai-render-retired-paths": "node scripts/check-ai-render-retired-paths.mjs",
-    "check:design-asset-upload": "node scripts/check-design-asset-upload.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint miniprogram --ext .ts",
     "test": "vitest run",
@@ -20,7 +19,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.11.1",
-    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.26.0.tgz",
+    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.27.0.tgz",
     "miniprogram-api-typings": "^4.0.8",
     "miniprogram-automator": "0.12.1",
     "polygon-clipping": "0.15.7",

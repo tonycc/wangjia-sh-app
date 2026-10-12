@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { emptyDocument, clone, type Document } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
+import { emptyDocument, clone } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
 import { normalize, remount } from "../miniprogram/pkg-design/lib/plan-editor/core/topology";
 import { doorDirections } from "../miniprogram/pkg-design/lib/plan-editor/core/door-directions";
 import { area, intersection, contains, polygon } from "../miniprogram/pkg-design/lib/plan-editor/core/geometry";
@@ -7,8 +7,6 @@ import { regions, structuralSurfaces } from "../miniprogram/pkg-design/lib/plan-
 import { render, fit } from "../miniprogram/pkg-design/lib/plan-editor/view2d/render";
 import { doorZones } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-space";
 import { placementProblems } from "../miniprogram/pkg-design/lib/plan-editor/core/rules";
-import { importStructure } from "../miniprogram/pkg-design/lib/plan-editor/core/import";
-import { restoreDoorSources } from "../miniprogram/pkg-design/lib/plan-editor/core/door-source";
 function plan(width = 6000, type = "bedroom") {
   const d = emptyDocument("doors", "00000000-0000-4000-8000-000000000001", "开门方向回归");
   [[0,0],[width,0],[width,4000],[0,4000],[3000,0],[3000,4000]].forEach(([x,y],i)=>{d.nodes[`n${i}`]={x,y};});
@@ -73,29 +71,4 @@ it("2D 弧线和 3D 门扇共用方向，家具避让覆盖宽门超出原通行
   d.furniture.f={categoryId:"chair",presetId:"chair-1",...p,width:40,depth:40,height:850,rotation:0,locked:false,origin:"user"};
   expect(placementProblems(d,regions(d)).some(p=>p.message.includes("门口"))).toBe(true);
   expect(doorDirections(d).get("door")!.opening).toEqual(choice.opening);
-});
-function snapshot() {
-  const d=plan();const loop=(pts:number[][])=>({curves:pts.map(([x,y],i)=>({p0:{x,y},p1:{x:pts[(i+1)%pts.length][0],y:pts[(i+1)%pts.length][1]}}))});
-  return {id:d.source.structureSnapshotId,floor_plan_snapshot_id:"00000000-0000-4000-8000-000000000002",edit_revision:0,
-    walls:Object.entries(d.walls).map(([id,w])=>({id,thickness:w.thickness,location:{p0:d.nodes[w.a],p1:d.nodes[w.b]}})),
-    rooms:[{name:"客餐厅",roomType:"living_dining",roomContour:loop([[100,100],[2900,100],[2900,3900],[100,3900]])},{name:"卧室",roomType:"bedroom",roomContour:loop([[3100,100],[5900,100],[5900,3900],[3100,3900]])}],
-    openings:[{tp:"door",doorType:1,hostId:d.openings.door.wallId,plan_span:[{x:3000,y:300},{x:3000,y:1200}]}] as Record<string,unknown>[],element_mesh_summary:[]};
-}
-it("导入保留未知方向；旧方案仅在来源和旧默认值都吻合时清除虚构方向",()=>{
-  const source=snapshot(),fresh=importStructure(source,"doors","开门").document;
-  expect(Object.values(fresh.openings)[0]).toMatchObject({hinge:null,swingSide:null});
-  const legacy=importStructure({...source,openings:source.openings.map(o=>({...o,hinge:"start",swingSide:"left"}))},"doors","开门").document;
-  legacy.furniture.user={categoryId:"chair",presetId:"chair-1",x:4000,y:3000,width:500,depth:500,height:850,rotation:30,origin:"user",locked:false};
-  Object.values(legacy.rooms)[0].name="用户改名";
-  const fixed=restoreDoorSources(legacy,source);
-  expect(fixed.openings).toEqual(fresh.openings);expect(fixed.furniture).toEqual(legacy.furniture);expect(fixed.rooms).toEqual(legacy.rooms);expect(fixed.nodes).toEqual(legacy.nodes);
-  expect(restoreDoorSources(fixed,source)).toEqual(fixed);
-  const changed=clone(legacy),id=Object.keys(changed.openings)[0];changed.openings[id].offset+=100;
-  expect(restoreDoorSources(changed,source)).toEqual(changed);
-  expect(restoreDoorSources(legacy,{...source,id:"other"})).toEqual(legacy);
-});
-it("来源明确指定外开方向时，历史核对不会清空真实值",()=>{
-  const source=snapshot();source.openings[0]={...source.openings[0],hinge:"end",swingSide:"left"};
-  const current=importStructure(source,"doors","开门").document;
-  expect(restoreDoorSources(current,source)).toEqual(current);
 });

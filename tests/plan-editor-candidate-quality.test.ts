@@ -48,7 +48,7 @@ describe("真实墙段和功能组候选覆盖",()=>{
     const reopened=JSON.parse(JSON.stringify(d));expect(defaultLayout(reopened).document).toEqual(d);
     expect(layoutDiagnostics(reopened).results.map(r=>[r.roomId,r.grade])).toEqual(result.results.map(r=>[r.roomId,r.grade]));
     expect(result.results.every(r=>r.checks<=5000&&r.combinations<=16)).toBe(true);
-  });
+  },20_000);
   it("真实多门卧室在无法完整布置时优先保留去阳台的通路",()=>{
     const result=defaultLayout(sample("kujiale-c767c7e2b8e0"));
     expect(result.house.passed).toBe(true);

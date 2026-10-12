@@ -171,7 +171,6 @@ const coreScriptFiles = [
   "miniprogram/pages/task-list/index.ts",
   "miniprogram/pages/task-detail/index.ts",
   "miniprogram/pages/profile/index.ts",
-  "miniprogram/services/subscribe-message.ts",
 ];
 const failures = [];
 
@@ -676,15 +675,6 @@ for (const snippet of [
 if (apiServiceScript.includes("接口请求失败（")) {
   failures.push("小程序 API 错误提示不应直接展示状态码式系统错误");
 }
-const subscribeMessageScriptPath = "miniprogram/services/subscribe-message.ts";
-if (!existsSync(join(root, subscribeMessageScriptPath))) {
-  failures.push("小程序缺少订阅消息授权封装");
-} else {
-  const subscribeMessageScript = readText(subscribeMessageScriptPath);
-  if (!subscribeMessageScript.includes("wx.requestSubscribeMessage")) {
-    failures.push("订阅消息授权封装缺少 wx.requestSubscribeMessage");
-  }
-}
 // 渲染结果页的分享按钮与底部导航已在 3675f7c 有意移除；
 // 若未来恢复 onShareAppMessage，仍然约束分享路径与敏感信息。
 const renderResultScript = readText("miniprogram/pages/render-result/index.ts");
@@ -698,16 +688,6 @@ if (shareFunctionMatch) {
       failures.push(`渲染结果页分享函数不应包含敏感路径或身份片段: ${snippet}`);
     }
   }
-}
-const subscribeMessageScript = existsSync(join(root, subscribeMessageScriptPath))
-  ? readText(subscribeMessageScriptPath)
-  : "";
-if (
-  subscribeMessageScript &&
-  (!subscribeMessageScript.includes("complete()") ||
-    subscribeMessageScript.includes("reject("))
-) {
-  failures.push("订阅消息授权封装必须使用 complete() 容错且不向业务流程抛出拒绝");
 }
 
 if (failures.length > 0) {

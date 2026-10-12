@@ -3,15 +3,14 @@
 AI 装修渲染平台 C 端微信小程序的唯一源码仓库。本仓库与平台仓库 `wangjia-sh`
 分离，独立管理源码权限、分支保护、发布凭据与发布节奏。
 
-平台仓库中的旧小程序目录已下线；迁移背景见
-[docs/archive/migration/authority-switch-announcement.md](docs/archive/migration/authority-switch-announcement.md)。
+平台仓库中的旧小程序目录已下线（迁移背景见 Git 历史）。
 
 ## 仓库结构
 
 - `miniprogram/`：小程序源码（页面、组件、服务、资源）。
 - `tests/`：Vitest 单元测试。
 - `scripts/`：项目配置校验、UI 契约校验、AI 旧路径静态扫描等。
-- `docs/`：开发、发布、设计与历史归档文档；总索引见 `docs/README.md`。
+- `docs/`：本地开发、发布检查与发布记录；总索引见 `docs/README.md`。
 - `project.config.json`：微信开发者工具项目配置（可提交）。
 - `project.private.config.json`：本地私有配置（不提交）。
 

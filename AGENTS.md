@@ -7,7 +7,7 @@
 - `miniprogram/`：小程序源码，页面由 `.json`、`.wxml`、`.wxss`、`.ts` 配套维护。
 - `tests/`：Vitest 单元测试，与源码能力一一对应。
 - `scripts/`：配置与契约校验脚本，不得引入对平台仓库的相对路径引用。
-- `docs/`：发布手册、本地开发说明、UI 设计基线（`docs/design/final-ui/`）。
+- `docs/`：发布手册、本地开发说明与发布记录。
 
 ## 常用命令
 

@@ -23,6 +23,7 @@ import {
   getSelectedStyleTemplate,
   getSession,
   listUserRenderJobs,
+  resolvePlanFurnitureModels,
   previewPlanRenderCameras,
   retryRenderScene,
   saveLatestRenderJob,
@@ -162,6 +163,8 @@ Page({
     // image：效果图；floorplan：我的户型图；placeholder：未出图（有视角缩略图时以其为底）。
     heroMode: "placeholder" as "image" | "floorplan" | "placeholder",
     heroThumb: "",
+    // 方案模式：当前房间的视角缩略图仍在绘制（机位未取回或截图未完成），显示加载效果代替静态占位。
+    heroLoading: false,
     floorplanUrl: "",
     // 方案模式：当前房间正在生成时显示进度（按等待时间估算）。
     rendering: false,
@@ -214,6 +217,10 @@ Page({
   pickedAngle: {} as Record<string, boolean>,
   // 服务端取不到机位的房间 → 错误码（如 no_safe_camera），用于提示原因并隐藏渲染按钮。
   cameraErrors: {} as Record<string, string>,
+  // 机位预览请求已结束（成功或失败）；之前所有房间都视为视角加载中。
+  camerasLoaded: false,
+  // 截图失败或渲染器不可用的候选（房间:序号），不再显示加载中。
+  thumbFailed: {} as Record<string, boolean>,
 
   onShow() {
     this.pageVisible = true;
@@ -247,6 +254,8 @@ Page({
     this.angleThumbs = {};
     this.pickedAngle = {};
     this.cameraErrors = {};
+    this.camerasLoaded = false;
+    this.thumbFailed = {};
     const { statusBarHeight, windowWidth } = wx.getWindowInfo();
     const menu = wx.getMenuButtonBoundingClientRect();
     this.setData({
@@ -393,9 +402,10 @@ Page({
   renderPlanRooms() {
     const document = this.planDocument;
     if (!document) return;
-    const rooms = planRooms(document).map(room => planRoomView(
-      room.id, room.name, this.planTasks[room.id], this.planThumbs[room.id],
-    ));
+    const rooms = planRooms(document).map(room => {
+      const view = planRoomView(room.id, room.name, this.planTasks[room.id], this.planThumbs[room.id]);
+      return { ...view, thumbLoading: !view.thumbUrl && this.viewPending(room.id) };
+    });
     this.setData({ rooms });
     this.applyIndex(Math.min(this.data.currentIndex, Math.max(rooms.length - 1, 0)));
   },
@@ -439,7 +449,11 @@ Page({
       this.planCandidates = candidates;
       this.cameraErrors = errors;
       this.angleThumbs = {};
+      this.thumbFailed = {};
+      this.camerasLoaded = true;
     } catch {
+      // 取不到机位时结束加载效果，回到文字占位。
+      if (run === this.thumbRun) { this.camerasLoaded = true; this.renderPlanRooms(); }
       return;
     }
     if (run !== this.thumbRun || this.planDocument !== document) return;
@@ -463,7 +477,7 @@ Page({
     const cached = this.angleThumbs[roomId]?.[index];
     if (cached || !document || !camera) return cached ?? "";
     const renderer = await this.ensureThumbRenderer();
-    if (!renderer) return "";
+    if (!renderer) { this.markThumbFailed(roomId, index); return ""; }
     try {
       const url = await renderer.capture(document, camera, document.rooms[roomId]?.floorElevation ?? 0);
       if (this.planDocument !== document || this.planCandidates[roomId]?.[index] !== camera) return "";
@@ -479,8 +493,23 @@ Page({
       return url;
     } catch {
       // 单个截图失败不影响其余房间与候选。
+      this.markThumbFailed(roomId, index);
       return "";
     }
+  },
+
+  markThumbFailed(roomId: string, index: number) {
+    this.thumbFailed[`${roomId}:${index}`] = true;
+    if ((this.chosenAngle[roomId] ?? 0) === index && !this.unloaded) this.renderPlanRooms();
+  },
+
+  /** 房间当前视角的缩略图是否仍在路上：机位未取回，或有机位但截图既未完成也未失败。 */
+  viewPending(roomId: string): boolean {
+    if (this.data.mode !== "plan") return false;
+    if (!this.camerasLoaded) return true;
+    if (this.cameraErrors[roomId] || !this.planCandidates[roomId]?.length) return false;
+    const index = this.chosenAngle[roomId] ?? 0;
+    return !this.angleThumbs[roomId]?.[index] && !this.thumbFailed[`${roomId}:${index}`];
   },
 
   // 最近任务所用机位对应的候选序号：自动取景记为推荐（0），用户机位按坐标匹配，匹配不到为 -1。
@@ -614,7 +643,12 @@ Page({
               if (!item?.node || this.unloaded) { resolve(null); return; }
               try {
                 // 截图画布像素比上限 2，导出尺寸已固定，更高只会增加显存占用。
-                this.thumbRenderer = new Renderer(item.node, item.width, item.height, Math.min(2, wx.getWindowInfo().pixelRatio));
+                // 已选风格且已登录时，缩略图家具换成该风格出图会用到的真实模型。
+                const style = getSelectedStyleTemplate();
+                const fetchModels = style && getSession()
+                  ? (items: Parameters<typeof resolvePlanFurnitureModels>[0]["items"]) => resolvePlanFurnitureModels({ style_template_id: style.id, items })
+                  : undefined;
+                this.thumbRenderer = new Renderer(item.node, item.width, item.height, Math.min(2, wx.getWindowInfo().pixelRatio), fetchModels);
                 resolve(this.thumbRenderer);
               } catch {
                 resolve(null);
@@ -857,7 +891,7 @@ Page({
       const job = this.data.job;
       const floorplanUrl = activeRoom ? this.floorplans[activeRoom.id] ?? "" : "";
       if (this.data.mode === "plan" && floorplanUrl) {
-        this.setData({ activeRoom, heroMode: "floorplan", floorplanUrl, heroThumb: "" });
+        this.setData({ activeRoom, heroMode: "floorplan", floorplanUrl, heroThumb: "", heroLoading: false });
         this.syncProgress();
     this.refreshAngleOptions();
         return;
@@ -867,6 +901,7 @@ Page({
         activeRoom,
         heroMode: "placeholder",
         heroThumb: "",
+        heroLoading: false,
         placeholderTitle: this.data.mode === "plan" ? "户型图绘制中" : "原始户型图",
         placeholderSub: (this.data.mode === "plan" ? this.data.planName : job?.floor_plan_snapshot?.name) || "户型结构图",
       });
@@ -879,7 +914,7 @@ Page({
     const showImage = !!activeRoom?.isReady
       && (!this.pickedAngle[activeRoom.id] || this.taskAngle(activeRoom.id) === (this.chosenAngle[activeRoom.id] ?? 0));
     if (activeRoom && showImage) {
-      this.setData({ activeRoom, heroMode: "image", heroThumb: "" });
+      this.setData({ activeRoom, heroMode: "image", heroThumb: "", heroLoading: false });
       this.syncProgress();
     this.refreshAngleOptions();
       return;
@@ -889,6 +924,7 @@ Page({
       activeRoom,
       heroMode: "placeholder",
       heroThumb: activeRoom?.thumbUrl ?? "",
+      heroLoading: !activeRoom?.thumbUrl && !!activeRoom && this.viewPending(activeRoom.id),
       placeholderTitle: activeRoom?.placeholderTitle ?? (this.data.job ? getResultStatusCopy(this.data.job).title : "效果图准备中"),
       placeholderSub: this.cameraHint(activeRoom)
         ?? activeRoom?.statusText ?? (this.data.job ? getResultStatusCopy(this.data.job).note : "效果图生成后将在此展示"),

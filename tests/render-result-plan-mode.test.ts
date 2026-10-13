@@ -201,3 +201,41 @@ it("左下角出图视角：进入房间即绘制全部候选，选中非推荐�
   expect(cameraMatches({eye:[0,0],target:[2000,0]},cam(3200))).toBe(false);
   h.onUnload();
 });
+
+it("视角缩略图到达前显示加载效果，取不到机位或截图失败时回到文字占位，不会一直加载", async () => {
+  const {h,wx}=await page();
+  const camera={eye:{x:1,y:2},target:{x:3,y:4},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68};
+  let answer:(v:unknown)=>void=()=>undefined;
+  api.previewPlanRenderCameras.mockReturnValue(new Promise(r=>{answer=r;}));
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[]});
+  // 客餐厅截图成功，主卧截图失败，卫生间取不到机位。
+  const capture=vi.fn((_d:unknown,c:{eye:{x:number}})=>c.eye.x===1?Promise.resolve("wxfile://view-a"):Promise.reject(new Error("截图失败")));
+  const Renderer=class{capture=capture;dispose=vi.fn();};
+  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer} as never);
+  Object.assign(wx,{getWindowInfo:()=>({statusBarHeight:44,windowWidth:375,pixelRatio:2}),createSelectorQuery:()=>({select:()=>({fields:()=>({exec:(cb:(r:unknown[])=>void)=>cb([{node:{},width:240,height:320}])})})})});
+  h.onLoad({mode:"plan"});
+  await flush();
+  // 机位未取回：当前房间与底部空间栏都在加载。
+  expect([h.data.heroMode,h.data.heroLoading]).toEqual(["placeholder",true]);
+  expect((h.data.rooms as {thumbLoading:boolean}[]).every(r=>r.thumbLoading)).toBe(true);
+
+  answer({cameras:[{room_id:"a",camera},{room_id:"b",camera:{...camera,eye:{x:9,y:2}}},{room_id:"d",camera:null,error_code:"no_safe_camera"}]});
+  for(let i=0;i<8;i++)await flush();
+  expect([h.data.activeRoom.id,h.data.heroThumb,h.data.heroLoading]).toEqual(["a","wxfile://view-a",false]);
+  const loading=Object.fromEntries((h.data.rooms as {id:string;thumbLoading:boolean}[]).map(r=>[r.id,r.thumbLoading]));
+  expect(loading).toEqual({a:false,b:false,d:false});
+  h.handleSelectIndex({currentTarget:{dataset:{index:2}}});
+  expect([h.data.activeRoom.id,h.data.heroLoading]).toEqual(["d",false]);
+  h.onUnload();
+});
+
+it("机位预览请求失败时结束加载效果", async () => {
+  const {h}=await page();
+  api.previewPlanRenderCameras.mockRejectedValue(new Error("网络错误"));
+  api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[]});
+  h.onLoad({mode:"plan"});
+  expect(h.data.heroLoading).toBe(true);
+  for(let i=0;i<4;i++)await flush();
+  expect(h.data.heroLoading).toBe(false);
+  h.onUnload();
+});

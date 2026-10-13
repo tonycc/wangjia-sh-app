@@ -26,6 +26,15 @@
         <view class="render-bar"><view class="render-bar-fill" style="width: {{renderPercent}}%;"></view></view>
         <text class="render-note">预计 1～2 分钟，可先查看其他房间</text>
       </view>
+      <!-- 视角缩略图绘制中：流光骨架 + 加载提示，代替静态占位 -->
+      <view wx:elif="{{heroLoading}}" class="view-loading">
+        <view class="view-shimmer"></view>
+        <view class="view-loading-card">
+          <view class="view-loading-dots"><view class="dot"></view><view class="dot"></view><view class="dot"></view></view>
+          <text class="view-loading-title">正在生成房间视角</text>
+          <text class="view-loading-sub">按出图机位绘制{{activeRoom.roomName || '房间'}}画面…</text>
+        </view>
+      </view>
       <!-- 没有视角图时（机位未取到或任务模式）保留文字占位；有视角图时画面不加遮挡，操作在底部 -->
       <view wx:elif="{{!heroThumb}}" class="ph-plain">
         <view class="ph-icon"></view>
@@ -115,7 +124,7 @@
           <view class="strip-thumb {{index === currentIndex ? 'strip-thumb-on' : ''}}">
             <image wx:if="{{item.isReady}}" class="strip-img" src="{{item.imageUrl}}" mode="aspectFill" />
             <image wx:elif="{{item.thumbUrl}}" class="strip-img" src="{{item.thumbUrl}}" mode="aspectFill" />
-            <view wx:else class="strip-ph">
+            <view wx:else class="strip-ph {{item.thumbLoading ? 'strip-ph-loading' : ''}}">
               <text class="strip-ph-text">{{item.shortName}}</text>
             </view>
             <view wx:if="{{item.planState === 'running'}}" class="strip-busy"><view class="strip-spinner"></view></view>

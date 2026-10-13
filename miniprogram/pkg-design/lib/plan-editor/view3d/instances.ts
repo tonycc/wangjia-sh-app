@@ -14,12 +14,13 @@ export function instanceShader(shader:{vertexShader:string}) {
 export class FurnitureInstances {
   private batches=new Map<string,Batch>();
   constructor(private t:ThreeNamespace,private target:ThreeObject,private release:(g:ThreeObject)=>void,private supported:boolean){}
-  update(d:Document,rs:Region[],selected:string|null,structureVersion:number):Set<string>{
+  update(d:Document,rs:Region[],selected:string|null,structureVersion:number,skip:ReadonlySet<string>=new Set()):Set<string>{
     const consumed=new Set<string>();
     if(!this.supported||!this.t.InstancedBufferGeometry||!this.t.InstancedBufferAttribute)return consumed;
     const groups=new Map<string,Member[]>();
     for(const [id,f] of Object.entries(d.furniture)){
-      if(id===selected)continue;
+      // 选中件与已换成真实模型的家具不参与实例化。
+      if(id===selected||skip.has(id))continue;
       const level=rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0;
       const key=JSON.stringify([f.categoryId,f.presetId,f.width,f.depth,f.height,level,structureVersion]);
       const members=groups.get(key)??[];members.push({id,furniture:f});groups.set(key,members);

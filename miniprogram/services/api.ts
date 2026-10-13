@@ -34,6 +34,8 @@ export type CreatePlanRenderJobRequest = components["schemas"]["CreatePlanRender
 export type PlanRenderCamera = components["schemas"]["PlanRenderCamera"];
 export type PlanRenderCameraPreviewRequest = components["schemas"]["PlanRenderCameraPreviewRequest"];
 export type PlanRenderCameraPreview = components["schemas"]["PlanRenderCameraPreview"];
+export type PlanFurnitureModelRequest = components["schemas"]["PlanFurnitureModelRequest"];
+export type PlanFurnitureModelResponse = components["schemas"]["PlanFurnitureModelResponse"];
 
 export type FloorPlanSearchQuery =
   paths["/api/v1/floorplans/search"]["get"]["parameters"]["query"];
@@ -552,6 +554,18 @@ export function previewPlanRenderCameras(
     auth: true,
     method: "POST",
     path: "/api/v1/plan-render-cameras",
+    body,
+  });
+}
+
+/** 结果页视角缩略图的家具模型（按所选风格、类别与真实尺寸选型，与出图绑定一致；签名 URL 短时有效）；只读、不扣额。 */
+export function resolvePlanFurnitureModels(
+  body: PlanFurnitureModelRequest,
+): Promise<PlanFurnitureModelResponse> {
+  return request<PlanFurnitureModelResponse>({
+    auth: true,
+    method: "POST",
+    path: "/api/v1/plan-furniture-models",
     body,
   });
 }

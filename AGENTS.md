@@ -30,6 +30,12 @@ npm run preview:furniture
 登记绘制规则（测试会校验全部类别已登记）。修改后运行 `npm run preview:furniture`，
 在浏览器打开生成的 `test-results/furniture-preview.html` 检查全部类别与尺寸档。
 
+户型编辑器的 3D 视图只画参数化家具，不加载真实模型。效果图结果页的视角缩略图在
+已选风格且已登录时调用 `/api/v1/plan-furniture-models`，按所选风格换取与出图绑定
+一致的家具模型（`preview_lod2` GLB），由 `view3d/furniture-models.ts` 合批请求、按
+内容哈希缓存，`view3d/glb.ts` 解析，截图前最多等待 8 秒；无合格资产或加载失败的
+家具保持参数化外形。签名 URL 短时有效，不得持久化。
+
 ## 硬约束
 
 - 本仓库不得引用平台仓库（`wangjia-sh`）的相对路径源码；API 类型只能通过

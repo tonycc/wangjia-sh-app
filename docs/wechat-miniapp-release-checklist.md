@@ -75,6 +75,7 @@ docker compose -f infra/docker/docker-compose.local.yml down
 - 确认 `project.private.config.json` 只保留在本地，不提交（已被 `.gitignore` 忽略）。
 - 上传前执行 `npm run prepare:wechat-npm`。threejs、户型库与家具图标都在 `pkg-design` 分包，主包需小于 1.5MB，单文件需小于 2MB。
 - 图片须小于 200KB。threejs 已放到 `devDependencies`，不要用「构建 npm」把它打进主包；若本地仍有 `miniprogram_npm/threejs-miniprogram`，prepare 脚本会删掉。
+- 效果图结果页视角缩略图的家具模型由 `/api/v1/plan-furniture-models` 按所选风格下发对象存储短时签名 URL：发布前确认设计模型存储桶的下载域名已加入小程序后台的 request 与 downloadFile 合法域名；未配置时缩略图只显示参数化家具，不报错。
 
 ## 5. 自动验证
 

@@ -1,8 +1,11 @@
 // 效果图结果页的房间视角缩略图与户型平面图：在页面隐藏的画布上按服务端出图机位逐个截图，
 // 平面图沿用编辑器的示意图样式并高亮当前房间。
+// 传入 fetchModels 时，缩略图里的家具换成所选风格对应的真实模型（与出图绑定一致），
+// 截图前等待模型加载，超时或失败的家具保持参数化外形。
 // 结果页在主包，经 require.async 按需加载本模块，three.js 仍只留在设计分包。
 import type { Document } from "../core/model";
 import { Plan3D, type ShotCamera } from "./render";
+import type { FetchModels } from "./furniture-models";
 import { fit, render as drawPlan } from "../view2d/render";
 
 export type ThumbnailCamera = ShotCamera;
@@ -10,6 +13,8 @@ export type ThumbnailCamera = ShotCamera;
 // 同时用于底部空间栏和大图区，按大图区清晰度导出。
 const EXPORT_WIDTH = 720;
 const EXPORT_HEIGHT = 960;
+// 首次截图最多等这么久让家具模型就位；之后同一方案的截图直接复用已加载的模型。
+const MODEL_WAIT_MS = 8000;
 let fileSequence = 0;
 
 type ThumbnailCanvas = WechatMiniprogram.Canvas;
@@ -20,8 +25,9 @@ export class RoomThumbnailRenderer {
   private queue: Promise<unknown> = Promise.resolve();
   private disposed = false;
 
-  constructor(private canvas: ThumbnailCanvas, private width: number, private height: number, dpr: number) {
+  constructor(private canvas: ThumbnailCanvas, private width: number, private height: number, dpr: number, fetchModels?: FetchModels) {
     this.view = new Plan3D(canvas, width, height, dpr);
+    if (fetchModels) this.view.enableModels(fetchModels);
   }
 
   /** 串行截图，返回本地图片路径；房间地面标高叠加到机位高度上。 */
@@ -43,7 +49,7 @@ export class RoomThumbnailRenderer {
       this.view.update(document);
       this.loaded = document;
     }
-    return new Promise((resolve, reject) => {
+    return this.view.modelsSettled(MODEL_WAIT_MS).then(() => new Promise<string>((resolve, reject) => {
       const shoot = () => {
         if (this.disposed) { reject(new Error("缩略图画布已释放")); return; }
         const draw = () => this.view.shoot(camera, elevation);
@@ -57,7 +63,7 @@ export class RoomThumbnailRenderer {
       } else {
         setTimeout(shoot, 34);
       }
-    });
+    }));
   }
 
   private export(redraw: () => void): Promise<string> {

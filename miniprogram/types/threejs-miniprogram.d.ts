@@ -81,6 +81,13 @@ declare module "threejs-miniprogram" {
 
   export type ThreeColor = { setRGB(r: number, g: number, b: number): void };
 
+  export type ThreeLambertMaterial = ThreeMaterial & {
+    clone(): ThreeLambertMaterial;
+    color: ThreeColor;
+    emissive?: { setHex(hex: number): void };
+    transparent: boolean;
+  };
+
   export type ThreeStandardMaterial = ThreeMaterial & {
     color: ThreeColor;
     defines: Record<string, string | number>;
@@ -218,7 +225,7 @@ declare module "threejs-miniprogram" {
     ) => ThreeObject;
     Matrix4: new () => ThreeMatrix4;
     MeshBasicMaterial: new (options?: ThreeMaterialOptions) => ThreeMaterial;
-    MeshLambertMaterial: new (options?: ThreeMaterialOptions) => ThreeMaterial;
+    MeshLambertMaterial: new (options?: ThreeMaterialOptions) => ThreeLambertMaterial;
     MeshStandardMaterial: new (options?: ThreeMaterialOptions) => ThreeStandardMaterial;
     OrthographicCamera: new (
       left: number,

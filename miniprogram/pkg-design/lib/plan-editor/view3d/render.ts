@@ -1,13 +1,16 @@
-import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera } from "threejs-miniprogram";
+import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera, ThreeLambertMaterial } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
 import { startWalk, moveWalk, walkSpace, rayPick, teleportPoint, roomViewpoint, type WalkPose, type Ray } from "../core/navigation";
 import { birdviewDistance, distanceForScale, scaleForDistance, ease } from "./camera";
 import type { Document } from "../core/model";
 import { structuralSurfaces, furnitureSurfaces, regions, type Region } from "../core/projection";
-import { bounds, polygon } from "../core/geometry";
+import { bounds, contains, polygon } from "../core/geometry";
 import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
 import { styledOpeningSurfaces } from "./openings";
+import { FurnitureModels, placeModel, type FetchModels } from "./furniture-models";
+import { ModelTemplates, wxTextureLoader } from "./model-loader";
+import { parseGlb } from "./glb";
 export interface ShotCamera { eye:{x:number;y:number}; target:{x:number;y:number}; eye_height_mm:number; target_height_mm:number; fov_horizontal_deg:number }
 export class Plan3D {
   private three: ThreeNamespace;
@@ -32,7 +35,13 @@ export class Plan3D {
   private transitionBird={yaw:0,pitch:55*Math.PI/180};
   prepareTransition(from3d:boolean){this.transitionBird=from3d?{yaw:this.yaw,pitch:this.pitch}:{yaw:0,pitch:55*Math.PI/180};}
   private instances: FurnitureInstances;
-  private entities = new Map<string,{key:string;group:ThreeObject}>();
+  private entities = new Map<string,{key:string;group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[]}>();
+  // 真实家具模型不放进 z 镜像的参数化家具组，避免模型被镜像；坐标在摆放时转换。
+  private modelGroup: ThreeObject;
+  private models: FurnitureModels | null = null;
+  private lastSelected: string | null = null;
+  private lastDerived: Region[] | undefined;
+  private disposed = false;
   private visible = true;
   private flight: ReturnType<typeof setInterval> | null = null;
   private flying = false;
@@ -48,7 +57,7 @@ export class Plan3D {
     this.camera.fov=10+40*t;this.camera.updateProjectionMatrix();
     this.distance=distanceForScale(this.height,view.scale,this.camera.fov);
     this.pitch=Math.PI/2+(this.transitionBird.pitch-Math.PI/2)*t;
-    this.group.scale.y=this.furniture.scale.y=Math.max(.001,t);this.draw();
+    this.group.scale.y=this.furniture.scale.y=this.modelGroup.scale.y=Math.max(.001,t);this.draw();
   }
   constructor(canvas: unknown, width: number, height: number, dpr: number) {
     this.width=width; this.height=height;
@@ -63,6 +72,8 @@ export class Plan3D {
     this.furniture = new t.Group();
     this.furniture.scale.z = -1;
     this.scene.add(this.furniture);
+    this.modelGroup = new t.Group();
+    this.scene.add(this.modelGroup);
     this.renderer = new t.WebGLRenderer({ canvas, antialias: true });
     const instancing=!!(this.renderer.capabilities?.isWebGL2||this.renderer.extensions?.get("ANGLE_instanced_arrays"));
     this.instances=new FurnitureInstances(t,this.furniture,g=>this.release(g),instancing);
@@ -75,7 +86,27 @@ export class Plan3D {
     sun.position.set(10000, 20000, 10000);
     this.scene.add(sun);
   }
+  /** 开启家具模型（结果页缩略图按所选风格）：拿到并加载完成的家具替换参数化外形，其余保持不变。 */
+  enableModels(fetch: FetchModels, templates?: ConstructorParameters<typeof FurnitureModels>[1]) {
+    if (this.models) return;
+    const t = this.three;
+    this.models = new FurnitureModels(fetch, templates ?? new ModelTemplates(buffer => parseGlb(t, buffer, wxTextureLoader(t))), () => {
+      if (!this.disposed && this.document) this.update(this.document, this.lastSelected, this.lastDerived);
+    });
+  }
+  /** 等到家具模型的请求与加载都结束（或超时）；未开启模型时立即返回。 */
+  modelsSettled(timeoutMs = 8000, pollMs = 100): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    return new Promise(resolve => {
+      const check = () => {
+        if (this.disposed || !this.models?.busy || Date.now() >= deadline) { resolve(); return; }
+        setTimeout(check, pollMs);
+      };
+      check();
+    });
+  }
   update(d: Document, selected: string | null = null, derived?: Region[]) {
+    this.lastSelected = selected; this.lastDerived = derived;
     if(this.document!==d&&this.walk)this.space=walkSpace(d,derived??regions(d)); this.document = d;
     const key = JSON.stringify([d.nodes, d.walls, d.openings, d.rooms, d.structuralElements]);
     if (key !== this.structureKey) {
@@ -94,13 +125,22 @@ export class Plan3D {
       if(initial)this.distance = birdviewDistance(b.maxX - b.minX, b.maxY - b.minY, height, this.aspect);
     }
     const rs=derived??regions(d);
-    const instanced=this.instances.update(d,rs,selected,this.structureVersion);
-    for(const [id,entry] of this.entities)if(!d.furniture[id]||instanced.has(id)){this.release(entry.group);this.entities.delete(id);}
+    const ready=this.models?.ready(d,rs)??new Map();
+    const instanced=this.instances.update(d,rs,selected,this.structureVersion,new Set(ready.keys()));
+    for(const [id,entry] of this.entities)if(!d.furniture[id]||instanced.has(id)){this.releaseEntity(entry);this.entities.delete(id);}
     for(const [id,f] of Object.entries(d.furniture)){
       if(instanced.has(id))continue;
-      const entityKey=JSON.stringify([f,id===selected,this.structureVersion]),previous=this.entities.get(id);
+      const model=ready.get(id);
+      const entityKey=JSON.stringify([f,id===selected,this.structureVersion,model?.contentHash??null]),previous=this.entities.get(id);
       if(previous?.key===entityKey)continue;
-      if(previous)this.release(previous.group);
+      if(previous)this.releaseEntity(previous);
+      if(model){
+        const elevation=rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0;
+        const group=placeModel(this.three,model,f,elevation),owned:ThreeLambertMaterial[]=[];
+        // 选中件复制材质后加绿色自发光，不影响共享模板。
+        if(id===selected)group.traverse(o=>{if(!o.material||Array.isArray(o.material))return;const m=(o.material as ThreeLambertMaterial).clone();m.emissive?.setHex(0x2f6040);owned.push(m);o.material=m;});
+        this.modelGroup.add(group);this.entities.set(id,{key:entityKey,group,shared:true,owned});continue;
+      }
       const group=new this.three.Group();this.furniture.add(group);
       const surfaces=furnitureSurfaces({...d,furniture:{[id]:f}},rs);
       if(id===selected)surfaces.forEach(s=>{s.color=0x82aa8e;});
@@ -169,7 +209,7 @@ export class Plan3D {
   // 按服务端出图机位（文档毫米，水平视场）取景并立即绘制一帧，供视角缩略图导出。
   shoot(c:ShotCamera,elevation=0){
     this.stopFlight();if(this.walk)this.lastWalk={...this.walk};this.walk=null;this.space=null;
-    this.group.scale.y=this.furniture.scale.y=1;
+    this.group.scale.y=this.furniture.scale.y=this.modelGroup.scale.y=1;
     const half=c.fov_horizontal_deg*Math.PI/360;
     this.camera.fov=2*Math.atan(Math.tan(half)/Math.max(.01,this.aspect))*180/Math.PI;this.camera.updateProjectionMatrix();
     this.camera.position.set(c.eye.x,elevation+c.eye_height_mm,-c.eye.y);
@@ -182,6 +222,11 @@ export class Plan3D {
     else {const horizontal=this.distance*Math.cos(this.pitch);this.camera.position.set(this.center.x+horizontal*Math.sin(this.yaw),this.targetHeight+this.distance*Math.sin(this.pitch),-this.center.y+horizontal*Math.cos(this.yaw));this.camera.lookAt(this.center.x,this.targetHeight,-this.center.y);}
     this.renderer.render(this.scene,this.camera);
   }
+  // 模型实体共享模板几何与材质，只移出场景并释放自己复制的材质。
+  private releaseEntity(entry:{group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[]}){
+    if(!entry.shared){this.release(entry.group);return;}
+    entry.group.parent?.remove(entry.group);entry.owned?.forEach(m=>m.dispose());
+  }
   private release(group: ThreeObject) { if (!group)
     return; const materials = new Set(); group.traverse(o => { o.geometry?.dispose(); if (o.material)
     for (const m of Array.isArray(o.material) ? o.material : [o.material])
@@ -189,5 +234,5 @@ export class Plan3D {
         materials.add(m);
         m.map?.dispose();m.dispose();
       } }); group.parent?.remove(group); }
-  dispose() { this.stopFlight(); this.instances.dispose(); this.entities.clear(); this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
+  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
 }

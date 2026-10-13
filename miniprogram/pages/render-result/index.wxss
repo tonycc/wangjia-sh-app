@@ -664,3 +664,97 @@
 }
 .render-btn::after { border: 0; }
 .render-btn[disabled] { opacity: .6; color: #fff; background: linear-gradient(130deg, #ff963c, #eea238); }
+
+/* ── 视角缩略图加载中 ── */
+.view-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* 斜向流光扫过画面，暗示画面正在生成 */
+.view-shimmer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 60%;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 250, 240, .35) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: view-shimmer 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes view-shimmer {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(270%); }
+}
+
+.view-loading-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30rpx 44rpx 28rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 252, 247, .72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10rpx 32rpx rgba(40, 32, 24, .14);
+}
+
+.view-loading-dots {
+  display: flex;
+  align-items: center;
+  height: 28rpx;
+  margin-bottom: 18rpx;
+}
+
+.view-loading-dots .dot {
+  width: 14rpx;
+  height: 14rpx;
+  margin: 0 7rpx;
+  border-radius: 50%;
+  background: #ee8a2c;
+  animation: view-dot 1.2s ease-in-out infinite;
+}
+
+.view-loading-dots .dot:nth-child(2) { animation-delay: .15s; }
+.view-loading-dots .dot:nth-child(3) { animation-delay: .3s; }
+
+@keyframes view-dot {
+  0%, 80%, 100% { transform: scale(.6); opacity: .35; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+.view-loading-title {
+  color: #3d342b;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.view-loading-sub {
+  margin-top: 8rpx;
+  color: rgba(70, 60, 50, .65);
+  font-size: 24rpx;
+}
+
+/* 底部空间栏：缩略图未到时占位块带流光 */
+.strip-ph-loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.strip-ph-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -70%;
+  width: 70%;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: view-shimmer 1.6s ease-in-out infinite;
+}

@@ -1,7 +1,6 @@
 import { roomView, inRoomView, clipRoomView } from "./room-view";
 import { structureDisplay, isDisplayAttachment } from "./structure-display";
 import { doorDirections } from "../core/door-directions";
-import { furnitureSymbol } from "../core/dining";
 import { isRug } from "../core/floor-items";
 import { handles } from "../core/handles";
 import { floorMaterials, WET_ROOM_TYPES } from "../core/materials";
@@ -9,7 +8,7 @@ import type { Guide } from "../core/snap";
 import type { Document, Point } from "../core/model";
 import { box, bounds, area, polygon, wallPolygon, add, mul, sub, unit, normal, contains, type MultiPolygon } from "../core/geometry";
 import { regions, type Region } from "../core/projection";
-import { drawSymbol } from "./symbol";
+import { drawFurniture } from "./symbol";
 export type Viewport = {
   x: number;
   y: number;
@@ -165,7 +164,7 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rotation * Math.PI / 180);
-    drawSymbol(ctx, furnitureSymbol(f), f.width, f.depth, v.scale);
+    drawFurniture(ctx, f, v.scale);
     if (id === selected || problems.has(id)) {
       ctx.strokeStyle = problems.has(id) ? "#b54e40" : "#396c52";
       ctx.lineWidth = 2 / v.scale;

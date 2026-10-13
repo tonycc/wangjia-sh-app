@@ -8,7 +8,7 @@ import { isOpenShower, OPEN_SHOWER_PRESET, OPEN_SHOWER_NOTE } from "../miniprogr
 import { placementProblems } from "../miniprogram/pkg-design/lib/plan-editor/core/rules";
 import { createCirculation } from "../miniprogram/pkg-design/lib/plan-editor/core/circulation";
 import { layoutDiagnostics } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-diagnostics";
-import { furnitureSymbol } from "../miniprogram/pkg-design/lib/plan-editor/core/dining";
+import { furnitureShapes } from "../miniprogram/pkg-design/lib/plan-editor/view2d/furniture-shapes";
 import { EditorStore } from "../miniprogram/pkg-design/lib/plan-editor/core/store";
 const {readFileSync}=require("node:fs") as {readFileSync:(path:string,encoding:string)=>string};
 const generated=defaultLayout(JSON.parse(readFileSync("tests/fixtures/plan-editor-functional-comparison.json","utf8")) as Document);
@@ -69,10 +69,12 @@ it("款式、旋转、撤销及重载保留湿区语义，已有方案不会自�
 });
 
 it("2D 使用开放花洒符号，3D 只显示贴地湿区，旧款式仍为实体围挡",()=>{
-  expect(furnitureSymbol(open)).toBe("shower-open");
+  // 开放湿区只画角标与花洒，没有湿区底色和实体围挡外框。
+  const solid=(f:typeof open)=>furnitureShapes(f).some(s=>s.style==="wet"||s.style==="frame"||s.style==="outline");
+  expect(solid(open)).toBe(false);expect(furnitureShapes(open).some(s=>s.kind==="poly")).toBe(true);
   const surfaces=furnitureSurfaces({...d,furniture:{[id]:open}});
   expect(surfaces).toHaveLength(2);
   expect(Math.max(...surfaces.map(s=>s.top))).toBeLessThanOrEqual(4);
-  const closed={...open,presetId:"shower-1"};expect(furnitureSymbol(closed)).toBe("shower");
+  const closed={...open,presetId:"shower-1"};expect(solid(closed)).toBe(true);
   expect(Math.max(...furnitureSurfaces({...d,furniture:{[id]:closed}}).map(s=>s.top))).toBe(2100);
 });

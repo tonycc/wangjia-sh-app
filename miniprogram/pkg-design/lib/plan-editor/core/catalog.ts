@@ -1,4 +1,4 @@
-// 标准家具目录；固定 SVG 与类别一一对应，未发布的目录 v1。
+// 标准家具目录；二维符号按类别现算（view2d/furniture-shapes.ts），未发布的目录 v1。
 export default {
   version: "1",
   categories: {

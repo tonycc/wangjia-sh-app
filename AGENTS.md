@@ -19,10 +19,16 @@ npm test
 npm run validate:project
 npm run validate:ui
 npm run check:ai-render-retired-paths
+npm run preview:furniture
 ```
 
 修改小程序代码后至少运行 `typecheck`、`lint`、`test`；涉及页面结构、配置或
 资源时追加 `validate:project` 与 `validate:ui`。
+
+户型编辑器的二维家具符号由 `view2d/furniture-shapes.ts` 按真实尺寸（毫米）
+现算，黑白 CAD 线稿风格，不使用 SVG 或图片资源。新增目录类别时须同时在该文件
+登记绘制规则（测试会校验全部类别已登记）。修改后运行 `npm run preview:furniture`，
+在浏览器打开生成的 `test-results/furniture-preview.html` 检查全部类别与尺寸档。
 
 ## 硬约束
 

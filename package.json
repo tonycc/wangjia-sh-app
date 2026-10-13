@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "echo \"用微信开发者工具打开本仓库根目录\"",
-    "generate:furniture-icons": "node scripts/generate-furniture-cad-icons.mjs && npm run generate:plan-symbols",
     "prepare:wechat-npm": "node scripts/prepare-wechat-npm.mjs",
     "validate:project": "node scripts/validate-project-config.mjs",
     "validate:ui": "node scripts/validate-ui-contract.mjs",
@@ -12,14 +11,14 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint miniprogram --ext .ts",
     "test": "vitest run",
-    "generate:plan-symbols": "node scripts/generate-plan-editor-symbols.mjs",
+    "preview:furniture": "node scripts/preview-plan-furniture.mjs",
     "audit:plan-samples": "node scripts/audit-plan-editor-samples.cjs",
     "smoke:plan-editor": "node scripts/smoke-plan-editor.cjs",
     "check:plan-performance": "node scripts/benchmark-plan-layout.cjs tests/fixtures/plan-editor-real-samples.manifest.json tests/fixtures/plan-editor-performance/m2-ordinary-flat-v1.source.json test-results/plan-editor-performance-gate.json --check"
   },
   "devDependencies": {
     "@eslint/js": "^9.11.1",
-    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.27.0.tgz",
+    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.28.0.tgz",
     "miniprogram-api-typings": "^4.0.8",
     "miniprogram-automator": "0.12.1",
     "polygon-clipping": "0.15.7",

@@ -496,30 +496,6 @@ const miniappApiScript = readText("miniprogram/services/api.ts");
 const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
 const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
 const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
-for (const fileName of ["bed.svg", "kids-bed.svg"]) {
-  const source = readText(`miniprogram/pkg-design/assets/furniture-cad/${fileName}`);
-  if (!/<rect class="accent"[^>]* y="0"/.test(source)) {
-    failures.push(`床头端必须从 CAD 图标边界起画，避免视觉悬空: ${fileName}`);
-  }
-}
-const sofaCad = readText("miniprogram/pkg-design/assets/furniture-cad/sofa.svg");
-if (!/<rect class="outline"[^>]* y="0"/.test(sofaCad)) {
-  failures.push("沙发后沿必须从 CAD 图标边界起画，避免贴墙后仍有视觉空隙");
-}
-const diningTableCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-table.svg");
-if (!diningTableCad.includes('viewBox="0 0 400 240"')) {
-  failures.push("独立餐桌 CAD 必须使用桌体占地比例");
-}
-if (diningTableCad.includes('id="dining-chairs"')) {
-  failures.push("独立餐桌 CAD 不得重复包含餐椅");
-}
-const diningSetCad = readText("miniprogram/pkg-design/assets/furniture-cad/dining-set.svg");
-if (!diningSetCad.includes('viewBox="0 0 400 300"')) {
-  failures.push("餐桌椅组合 CAD 必须使用四人桌椅整组比例");
-}
-if (!diningSetCad.includes('id="dining-chairs"')) {
-  failures.push("餐桌椅组合 CAD 必须包含桌体与四把独立餐椅");
-}
 for (const snippet of ["saveSelectedStyleTemplate",]) {
   if (!styleSelectScript.includes(snippet)) {
     failures.push(`风格选择页必须保存风格并进入布局确认页: ${snippet}`);

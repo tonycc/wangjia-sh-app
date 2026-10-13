@@ -35,7 +35,7 @@ function loadRuntime(entry: string) {
 }
 
 describe("编辑器微信代码模块", () => {
-  it("规格、布局和固定 SVG 符号均可通过 JS 模块解析加载", () => {
+  it("规格、布局和二维家具符号均可通过 JS 模块解析加载", () => {
     const layout = loadRuntime("pkg-design/lib/plan-editor/core/layout.ts") as { catalog: { categories: Record<string, unknown> }; defaultLayout: unknown };
     expect(layout.catalog.categories.bed).toBeDefined();
     expect(typeof layout.defaultLayout).toBe("function");

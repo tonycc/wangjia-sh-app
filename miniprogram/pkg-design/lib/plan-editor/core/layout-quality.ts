@@ -95,6 +95,9 @@ export function livingMetrics(d: Document, r: Region, items = inRoom(d, r)): Qua
   if (tv) {
     const offset = Math.abs(dot(sub(tv, sofa), side));
     result.push(metric(r, "tv-axis", "电视柜与沙发中轴偏差（mm）", offset, "≤ 150 mm", offset <= 150));
+    // 观看距离按沙发正面到电视柜正面计；过远（大客厅两端对放）同样不合格。
+    const viewing = dot(sub(tv, sofa), f) - sofa.depth / 2 - tv.depth / 2;
+    result.push(metric(r, "tv-distance", "沙发到电视柜观看距离（mm）", viewing, "1800–3600 mm", viewing >= 1800 && viewing <= 3600));
   }
   return result;
 }
@@ -122,7 +125,7 @@ export function entryMetrics(d: Document, rs: Region[]): QualityMetric[] {
   return [metric(room, "entry-storage", "入户门 1.5 m 内有鞋柜", cabinet ? 1 : 0, "有", cabinet)];
 }
 
-// 方案比较用的连续质量分：卧室看床头居中、床头柜空间与衣柜占墙比例；客厅看茶几距离与电视柜中轴。
+// 方案比较用的连续质量分：卧室看床头居中、床头柜空间与衣柜占墙比例；客厅看茶几距离与电视柜中轴（观看距离仅诊断）。
 export function compositionScore(d: Document, r: Region, items: Furniture[]): number {
   if (r.room.type === "bedroom") {
     let score = 0;
@@ -139,7 +142,8 @@ export function compositionScore(d: Document, r: Region, items: Furniture[]): nu
     if (wardrobe) { const s = backSupport(d, r, wardrobe, spans); if (s) score += Math.min(1, wardrobe.width / Math.max(1, s.free[1] - s.free[0])); }
     return score;
   }
-  if (r.room.type === "living" || r.room.type === "living_dining") return livingMetrics(d, r, items).filter(m => m.passed).length;
+  // 观看距离只作诊断：电视柜只能落在沙发对面墙，计入排序会为缩短距离牺牲家具规格。
+  if (r.room.type === "living" || r.room.type === "living_dining") return livingMetrics(d, r, items).filter(m => m.passed && m.key !== "tv-distance").length;
   return 0;
 }
 

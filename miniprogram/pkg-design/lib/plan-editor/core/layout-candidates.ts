@@ -176,9 +176,10 @@ export function openShowerCandidates(d:Document,r:Region,valid:(f:Furniture)=>bo
   return collectCandidates(d,r,"shower",24,catalog.categories.shower.sizes.map(s=>[s[0],s[1],0]),roomWallSpans(d,r))
     .map(c=>({...c.item,height:2100,presetId:OPEN_SHOWER_PRESET})).filter(valid);
 }
-export function diningCandidates(d: Document, rs: Region[], r: Region, main: MainRegion[], valid:(item:Furniture)=>boolean = ()=>true, limit = 6): Candidate[] {
+export function diningCandidates(d: Document, rs: Region[], r: Region, main: MainRegion[], valid:(item:Furniture)=>boolean = ()=>true, limit = 6, sizeIndex = 0): Candidate[] {
   const kitchen = rs.find(v => v.room.type === "kitchen"), candidates: (Candidate & { clearance:number })[] = [];
-  const size = catalog.categories["dining-set"].sizes[0];
+  // 默认四座；四座全部放不下时才由布局回退到双座（减配档）。
+  const size = catalog.categories["dining-set"].sizes[sizeIndex], tier = sizeIndex > 0 ? 1 : 0;
   const kitchenScore = (p: { x: number; y: number }) => kitchen ? -distance(p, kitchen.room.anchor) / 1000 : 0;
   // 默认布局要求四座核心容量；双座、六座保留为目录及已有实例的表达规格。
   for (const m of main) {
@@ -192,7 +193,7 @@ export function diningCandidates(d: Document, rs: Region[], r: Region, main: Mai
       const frontOffsets = [-1, 1, 0].map(side => side * Math.max(0, (across - pose.depth - clearance * 2) / 2));
       for (const offset of offsets) for (const front of frontOffsets) {
         const f = { ...pose, rotation: pose.rotation + turn }, p = local(f, offset, front);
-        candidates.push({ clearance, item: { ...f, ...p }, score: kitchenScore(p) - Math.abs(offset) / 10000, tier: 0 });
+        candidates.push({ clearance, item: { ...f, ...p }, score: kitchenScore(p) - Math.abs(offset) / 10000, tier });
       }
     }
   }
@@ -202,7 +203,7 @@ export function diningCandidates(d: Document, rs: Region[], r: Region, main: Mai
   for (const turn of [0, 90]) for (let x = box.minX + size[0] / 2; x <= box.maxX - size[0] / 2 + 1; x += step) {
     for (let y = box.minY + size[1] / 2; y <= box.maxY - size[1] / 2 + 1; y += step) {
       const item = furniture("dining-set", size, x, y, baseRot + turn);
-      probed.push({ clearance: 0, item, score: kitchenScore(item), tier: 0 });
+      probed.push({ clearance: 0, item, score: kitchenScore(item), tier });
     }
   }
   probed.sort((a, b) => b.score - a.score);

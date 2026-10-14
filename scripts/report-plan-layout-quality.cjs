@@ -3,6 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), { createHash } = req
 const core = require('./lib/plan-editor-core.cjs');
 // 普通平层必需覆盖；异形专项仅保留扩展回归，不作为本轮退出前置。
 const tags = ['regular','l_shape','concave','pillar','beam','bay_window','full_height_window','multiple_doors','tiny_room','large_open_space','narrow_room','unknown_room','source_defect'];
+const QUOTA_NOTE = '已达到本房间搜索配额，保留当前方案';
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sorted = values => [...values].sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -60,7 +61,9 @@ function run(reportFile, manifestFile, outputFile) {
       const regenerated = core.defaultLayout(d), rs = core.regions(d), actual = [];
       // 用当前内核重新诊断既有文档；不能沿用过时报告中的成功分级。
       if (!same(d, regenerated.document)) throw new Error('原样重载改变了文档');
-      if (!same(sample.room_layouts.map(r => [r.roomId,r.grade,sorted(r.reasons)]), regenerated.results.map(r => [r.roomId,r.grade,sorted(r.reasons)]))) throw new Error('当前诊断与审计记录不一致');
+      // 搜索配额提示只在生成时出现，重载诊断不会重跑搜索，比较时排除。
+      const diagnosis = list => list.map(r => [r.roomId, r.grade, sorted(r.reasons.filter(x => x !== QUOTA_NOTE))]);
+      if (!same(diagnosis(sample.room_layouts), diagnosis(regenerated.results))) throw new Error('当前诊断与审计记录不一致');
       if (!sample.deterministic || !same(sample.house, regenerated.house)) throw new Error('确定性或整户通行记录不一致');
       const placement = core.placementProblems(d, rs);
       if (placement.length) invariantFailures.push({ sample: entry.id, problems: placement });

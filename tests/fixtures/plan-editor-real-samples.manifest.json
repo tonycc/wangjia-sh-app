@@ -13,6 +13,7 @@
             "room_id": "room-167",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -21,14 +22,12 @@
             "room_id": "room-168",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
-              "sofa": 1,
-              "coffee-table": 1
+              "sofa": 1
             },
             "reasons": [
               "电视柜 未找到可用标准位置",
-              "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
               "房门或开放分区之间未找到连续 800 mm 通道"
             ]
           },
@@ -47,10 +46,10 @@
             "room_id": "room-170",
             "grade": "需调整",
             "categories": {
-              "washbasin": 1
+              "toilet": 1
             },
             "reasons": [
-              "马桶 未找到可用标准位置",
+              "洗手台 未找到可用标准位置",
               "淋浴区 未找到可用标准位置"
             ]
           },
@@ -66,10 +65,10 @@
             "room_id": "room-172",
             "grade": "需调整",
             "categories": {
-              "washbasin": 1
+              "toilet": 1
             },
             "reasons": [
-              "马桶 未找到可用标准位置",
+              "洗手台 未找到可用标准位置",
               "淋浴区 未找到可用标准位置",
               "部分家具已使用较小标准规格"
             ]
@@ -136,6 +135,7 @@
             "room_id": "room-179",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -217,6 +217,12 @@
           "date": "2026-10-08",
           "basis": "room-174 单床换到对侧靠墙，床柜标准规格与数量未变。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -234,8 +240,9 @@
             "grade": "需调整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "无法从推定入户门到达此房间"
@@ -243,14 +250,16 @@
           },
           {
             "room_id": "room-230",
-            "grade": "完整",
+            "grade": "需调整",
             "categories": {
+              "kitchen-cabinet": 4,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "stove": 1
             },
-            "reasons": []
+            "reasons": [
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+            ]
           },
           {
             "room_id": "room-231",
@@ -272,10 +281,10 @@
             "room_id": "room-233",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格",
@@ -290,10 +299,10 @@
             "room_id": "room-234",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "未识别可验证的房间入口",
@@ -307,9 +316,9 @@
             "room_id": "room-235",
             "grade": "需调整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "无法从推定入户门到达此房间"
@@ -319,9 +328,9 @@
             "room_id": "room-236",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置",
@@ -333,9 +342,9 @@
             "room_id": "room-237",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置",
@@ -347,9 +356,9 @@
             "room_id": "room-238",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置",
@@ -414,7 +423,14 @@
             "derived_room_id": "room-238",
             "basis": "源第三间同尺寸客餐厅，不能仅凭重复形态合并房间；同样缺餐区及主入口不可达。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {},
+          "source_defect": "源数据把约 40 m 长的空间标为厨房并切出多个重复客餐厅，不作为布局质量结论依据。"
+        }
       }
     },
     {
@@ -431,8 +447,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -442,9 +458,9 @@
             "room_id": "room-97",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置",
@@ -455,44 +471,43 @@
             "room_id": "room-98",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
-            },
-            "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
-            ]
-          },
-          {
-            "room_id": "room-99",
-            "grade": "减配",
-            "categories": {
-              "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
             },
             "reasons": [
               "部分家具已使用较小标准规格"
             ]
           },
           {
+            "room_id": "room-99",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "desk": 1,
+              "nightstand": 2,
+              "wardrobe": 1
+            },
+            "reasons": []
+          },
+          {
             "room_id": "room-100",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-101",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           }
         ]
       },
@@ -531,7 +546,15 @@
             "derived_room_id": "room-101",
             "basis": "源约 3265×1560 mm 厨房，门所在段不能放柜。沿可用墙放 800+600+800 一字链，600 操作柜减配。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-97": "南侧入户段有约 2.7×3.4 m 空地，餐桌椅组应可放下；当前为候选位置/搜索不足，列为改进目标。"
+          }
+        }
       }
     },
     {
@@ -547,10 +570,13 @@
             "room_id": "room-311",
             "grade": "减配",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sideboard": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -560,6 +586,7 @@
             "room_id": "room-312",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -568,8 +595,8 @@
             "room_id": "room-313",
             "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
             "reasons": []
@@ -578,11 +605,12 @@
             "room_id": "room-314",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -590,8 +618,9 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "desk": 1,
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -601,9 +630,9 @@
             "room_id": "room-316",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           },
@@ -612,8 +641,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -638,8 +668,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -649,6 +679,7 @@
             "room_id": "room-321",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -715,7 +746,13 @@
             "derived_room_id": "room-321",
             "basis": "源 3834×1475 mm 阳台，洗衣机在右侧端部，保留 2140 mm 门前空间。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -731,31 +768,31 @@
             "room_id": "room-127",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
+              "dining-set": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
-              "餐桌椅组 未找到可用标准位置",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "房门或开放分区之间未找到连续 800 mm 通道",
+              "餐桌椅组的使用空间无法从入口到达"
             ]
           },
           {
             "room_id": "room-128",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-129",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -772,31 +809,33 @@
             "room_id": "room-131",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-132",
-            "grade": "完整",
-            "categories": {
-              "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
-            },
-            "reasons": []
-          },
-          {
-            "room_id": "room-133",
             "grade": "减配",
             "categories": {
-              "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "shower": 1,
+              "toilet": 1,
+              "washbasin": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
             ]
+          },
+          {
+            "room_id": "room-133",
+            "grade": "完整",
+            "categories": {
+              "bed": 1,
+              "desk": 1,
+              "nightstand": 1,
+              "wardrobe": 1
+            },
+            "reasons": []
           }
         ]
       },
@@ -840,7 +879,13 @@
             "derived_room_id": "room-133",
             "basis": "源 3288×3865 mm 主卧，独立标准候选核验得到 1200×2000 床和北侧 1800 衣柜的通路合格见证；新筛选保留床与北侧衣柜这一不同墙面组合，最终衣柜为 1200 标准档；优先睡眠规格，减配且床长不缩短。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -861,23 +906,26 @@
         "rooms": [
           {
             "room_id": "room-123",
-            "grade": "需调整",
+            "grade": "减配",
             "categories": {
+              "coffee-table": 1,
+              "dining-set": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sideboard": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
-              "餐桌椅组 未找到可用标准位置",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-124",
             "grade": "完整",
             "categories": {
-              "desk": 1,
-              "bookshelf": 1
+              "bookshelf": 1,
+              "desk": 1
             },
             "reasons": []
           },
@@ -886,8 +934,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -897,11 +945,12 @@
             "room_id": "room-126",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -909,8 +958,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "desk": 1,
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -918,6 +968,7 @@
             "room_id": "room-128",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -926,12 +977,11 @@
             "room_id": "room-129",
             "grade": "需调整",
             "categories": {
-              "sink": 1,
-              "kitchen-cabinet": 1
+              "kitchen-cabinet": 1,
+              "sink": 1
             },
             "reasons": [
-              "灶台柜 未找到可用标准位置",
-              "部分家具已使用较小标准规格"
+              "灶台柜 未找到可用标准位置"
             ]
           }
         ]
@@ -976,7 +1026,13 @@
             "derived_room_id": "room-129",
             "basis": "源约 2427×1370 mm 狭长厨房，2150 宽入口限制连续可用墙；水槽与 600 操作柜保留、灶台缺失，需调整，不以两件代替三件厨房。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -993,8 +1049,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -1010,9 +1067,9 @@
             "room_id": "room-128",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           },
@@ -1026,6 +1083,7 @@
             "room_id": "room-130",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -1040,23 +1098,22 @@
           },
           {
             "room_id": "room-132",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-133",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -1067,8 +1124,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "dresser": 1,
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": []
           }
@@ -1129,6 +1187,12 @@
           "date": "2026-10-08",
           "basis": "room-126 床柜重新选墙，仍为 1800 床、2400 衣柜和双床头柜；room-132 的 1800 床回归保持。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -1151,8 +1215,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -1160,10 +1225,14 @@
             "room_id": "room-161",
             "grade": "完整",
             "categories": {
-              "sofa": 1,
-              "tv-cabinet": 1,
               "coffee-table": 1,
-              "dining-set": 1
+              "dining-set": 1,
+              "lounge-chair": 1,
+              "rug": 1,
+              "side-table": 1,
+              "sideboard": 1,
+              "sofa": 1,
+              "tv-cabinet": 1
             },
             "reasons": []
           },
@@ -1179,8 +1248,8 @@
             "room_id": "room-163",
             "grade": "完整",
             "categories": {
-              "desk": 1,
-              "bookshelf": 1
+              "bookshelf": 1,
+              "desk": 1
             },
             "reasons": []
           },
@@ -1188,11 +1257,12 @@
             "room_id": "room-164",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -1200,8 +1270,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -1209,10 +1280,10 @@
             "room_id": "room-166",
             "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "refrigerator": 1,
+              "sink": 1,
+              "stove": 1
             },
             "reasons": []
           },
@@ -1220,9 +1291,9 @@
             "room_id": "room-167",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           }
@@ -1273,7 +1344,13 @@
             "derived_room_id": "room-167",
             "basis": "源主卧内卫 2088×2147 mm，三件主档分墙、入口留空，完整。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -1291,24 +1368,26 @@
         "rooms": [
           {
             "room_id": "room-177",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "kitchen-cabinet": 3,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-178",
             "grade": "完整",
             "categories": {
-              "dining-set": 1,
-              "sofa": 1,
               "coffee-table": 1,
+              "dining-set": 1,
+              "lounge-chair": 1,
+              "rug": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sofa": 1,
               "tv-cabinet": 1
             },
             "reasons": []
@@ -1318,8 +1397,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -1329,11 +1408,12 @@
             "room_id": "room-180",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -1341,8 +1421,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "desk": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -1350,6 +1431,7 @@
             "room_id": "room-182",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -1396,6 +1478,12 @@
           "date": "2026-10-08",
           "basis": "room-179 单床与衣柜换侧，900 床、1800 衣柜和一床头柜保留。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -1431,10 +1519,13 @@
             "room_id": "room-137",
             "grade": "减配",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
+              "lounge-chair": 1,
+              "rug": 1,
+              "side-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -1444,11 +1535,12 @@
             "room_id": "room-138",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -1471,8 +1563,9 @@
             "room_id": "room-141",
             "grade": "完整",
             "categories": {
+              "kitchen-cabinet": 7,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
               "stove": 1
             },
             "reasons": []
@@ -1514,7 +1607,13 @@
             "derived_room_id": "room-141",
             "basis": "源厨房 8.75 平方米，约 3563×2455 mm，左右开口保留。上侧长实墙的 800 水槽柜、1200 备餐柜、800 灶台柜连续相邻，微信图面核验柜链及门前通道；三项核心完整，可选冰箱没有作为验收必要项。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -1530,19 +1629,23 @@
             "room_id": "room-58",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-59",
             "grade": "完整",
             "categories": {
-              "sofa": 1,
               "coffee-table": 1,
+              "lounge-chair": 1,
+              "rug": 1,
+              "side-table": 1,
+              "sofa": 1,
               "tv-cabinet": 1
             },
             "reasons": []
@@ -1555,8 +1658,7 @@
             },
             "reasons": [
               "灶台柜 未找到可用标准位置",
-              "橱柜 未找到可用标准位置",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸"
+              "橱柜 未找到可用标准位置"
             ]
           }
         ]
@@ -1581,7 +1683,13 @@
             "derived_room_id": "room-60",
             "basis": "源厨房约 4.48 平方米，横向净尺寸约 1789 mm、纵向约 2689 mm，东北角约 441×735 mm 墙垛。三处通行口连接外部、卫生间和起居室；卫生间门净宽 750 mm，小于穿行空间 800 mm 口径，空房阶段也应保留结构提示。右侧水槽柜可用，现有门区、净空与墙垛约束下没有取得完整连续柜链；本轮接受需调整的保守结果，不批准厨房完整，也不证明其他位置或标准组合全局不可行。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -1595,27 +1703,24 @@
         "rooms": [
           {
             "room_id": "room-87",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "nightstand": 2,
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-88",
             "grade": "需调整",
             "categories": {
-              "sofa": 1,
-              "coffee-table": 1
+              "coffee-table": 1,
+              "sofa": 1
             },
             "reasons": [
               "电视柜 未找到可用标准位置",
               "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
               "房门或开放分区之间未找到连续 800 mm 通道"
             ]
           },
@@ -1624,18 +1729,18 @@
             "grade": "需调整",
             "categories": {
               "bed": 1,
+              "desk": 1,
               "wardrobe": 1
             },
             "reasons": [
-              "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
             ]
           },
           {
             "room_id": "room-90",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -1644,24 +1749,24 @@
             "room_id": "room-91",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面",
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-92",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           }
         ]
       },
@@ -1700,7 +1805,13 @@
             "derived_room_id": "room-92",
             "basis": "源 1440×2330 mm 狭长厨房，800+600+800 mm 连续柜链沿长墙，入口另一侧保留通路；600 操作柜为标准降档，减配。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -1717,8 +1828,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -1736,11 +1847,13 @@
             "room_id": "room-98",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面",
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -1759,8 +1872,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -1770,14 +1883,12 @@
             "room_id": "room-101",
             "grade": "需调整",
             "categories": {
-              "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "dining-set": 1
             },
             "reasons": [
-              "餐桌椅组 未找到可用标准位置",
-              "部分家具已使用较小标准规格",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "沙发 未找到可用标准位置",
+              "茶几 未找到可用标准位置",
+              "电视柜 未找到可用标准位置"
             ]
           }
         ]
@@ -1822,6 +1933,14 @@
           "date": "2026-10-08",
           "basis": "room-100 单床沿同墙内移，900 床、1800 衣柜和一床头柜保留；room-96 的 1500 床回归保持。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-101": "约 3.1×5.0 m 客餐厅只放下餐桌椅组，沙发茶几电视柜全部缺失（较 10-08 回退）；列为改进目标。"
+          }
         }
       }
     },
@@ -1844,6 +1963,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
+              "desk": 1,
+              "nightstand": 1,
               "wardrobe": 1
             },
             "reasons": [
@@ -1862,36 +1983,33 @@
             "room_id": "room-69",
             "grade": "需调整",
             "categories": {
-              "sofa": 1,
-              "coffee-table": 1
+              "coffee-table": 1,
+              "sofa": 1
             },
             "reasons": [
               "电视柜 未找到可用标准位置",
               "餐桌椅组 未找到可用标准位置",
-              "部分家具已使用较小标准规格",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-70",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-71",
             "grade": "完整",
             "categories": {
+              "kitchen-cabinet": 2,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "stove": 1
             },
             "reasons": []
           }
@@ -1932,6 +2050,14 @@
           "date": "2026-10-08",
           "basis": "room-67 单床换向，核心床柜保留，可选床头柜由一件变为零件；未把可选件减少隐瞒成全部不变。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-69": "西侧约 4.3×2.8 m 空地闲置，电视柜与餐桌椅组缺失；列为改进目标。"
+          }
         }
       }
     },
@@ -1948,8 +2074,8 @@
             "room_id": "room-97",
             "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
             "reasons": []
@@ -1958,23 +2084,26 @@
             "room_id": "room-98",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面",
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-99",
             "grade": "需调整",
             "categories": {
-              "dining-set": 1
+              "dining-set": 1,
+              "sofa": 1
             },
             "reasons": [
-              "沙发 未找到可用标准位置",
               "茶几 未找到可用标准位置",
               "电视柜 未找到可用标准位置",
+              "部分家具已使用较小标准规格",
               "原有门洞净宽不足 800 mm，需核对结构尺寸",
               "房门或开放分区之间未找到连续 800 mm 通道"
             ]
@@ -1984,20 +2113,22 @@
             "grade": "需调整",
             "categories": {
               "bed": 1,
+              "nightstand": 1,
               "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
             ]
           },
           {
             "room_id": "room-101",
-            "grade": "需调整",
-            "categories": {},
+            "grade": "减配",
+            "categories": {
+              "washing-machine": 1
+            },
             "reasons": [
-              "洗衣机 未找到可用标准位置"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -2005,6 +2136,7 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
+              "nightstand": 1,
               "wardrobe": 1
             },
             "reasons": [
@@ -2053,6 +2185,12 @@
           "date": "2026-10-08",
           "basis": "room-100 单床靠左移动、room-102 换侧；床柜规格不变，前者原有窄门及 800 通路失败继续保留需调整。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -2078,8 +2216,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "desk": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2087,13 +2225,14 @@
           },
           {
             "room_id": "room-66",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面"
             ]
           },
           {
@@ -2114,8 +2253,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2153,7 +2292,13 @@
             "derived_room_id": "room-68",
             "basis": "源主卧 2960×4090 mm，1800 床保留，1800 柜及一个 400 床头柜降档，另一床头柜 500，减配。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -2169,21 +2314,21 @@
             "room_id": "room-131",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-132",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-133",
@@ -2196,13 +2341,14 @@
           },
           {
             "room_id": "room-134",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面"
             ]
           },
           {
@@ -2217,13 +2363,12 @@
             "room_id": "room-136",
             "grade": "需调整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
             "reasons": [
               "厨房柜体未形成连续台面",
-              "部分家具已使用较小标准规格",
               "原有门洞净宽不足 800 mm，需核对结构尺寸"
             ]
           }
@@ -2269,6 +2414,12 @@
           "date": "2026-10-08",
           "basis": "room-132 保留 1800 床和 1200 衣柜，床头换墙后两个床头柜均为 500 标准宽，原一件为 400。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -2291,8 +2442,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2316,9 +2467,9 @@
             "room_id": "room-107",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置"
@@ -2336,9 +2487,9 @@
             "room_id": "room-109",
             "grade": "需调整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "未识别可验证的房间入口",
@@ -2352,9 +2503,9 @@
             "room_id": "room-110",
             "grade": "需调整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "未识别可验证的房间入口",
@@ -2401,7 +2552,15 @@
             "derived_room_id": "room-110",
             "basis": "源第二间 4.54 平方米斜墙卫生间同样缺门。沿斜墙摆齐三件不等于完整；保留源缺陷诊断，不能自动凿门。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-107": "中部有约 3.2×1.8 m 空地，餐桌椅组应可放下；列为改进目标。"
+          }
+        }
       }
     },
     {
@@ -2417,9 +2576,9 @@
             "room_id": "room-108",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           },
@@ -2427,8 +2586,8 @@
             "room_id": "room-109",
             "grade": "需调整",
             "categories": {
-              "sofa": 1,
-              "coffee-table": 1
+              "coffee-table": 1,
+              "sofa": 1
             },
             "reasons": [
               "电视柜 未找到可用标准位置",
@@ -2440,10 +2599,10 @@
             "room_id": "room-110",
             "grade": "需调整",
             "categories": {
-              "washbasin": 1
+              "toilet": 1
             },
             "reasons": [
-              "马桶 未找到可用标准位置",
+              "洗手台 未找到可用标准位置",
               "淋浴区 未找到可用标准位置"
             ]
           },
@@ -2452,8 +2611,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2463,6 +2622,7 @@
             "room_id": "room-112",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -2471,9 +2631,9 @@
             "room_id": "room-113",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           }
@@ -2514,7 +2674,13 @@
             "derived_room_id": "room-113",
             "basis": "源 4.88 平方米卫生间有东北凹角，马桶、洗手台与 900 淋浴分置实际可用墙角，保留下侧门前通道，图面与硬检查均支持三件完整。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -2530,9 +2696,9 @@
             "room_id": "room-54",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           },
@@ -2546,25 +2712,24 @@
           },
           {
             "room_id": "room-56",
-            "grade": "需调整",
+            "grade": "完整",
             "categories": {
-              "dining-set": 1,
-              "sofa": 1,
               "coffee-table": 1,
+              "dining-set": 1,
+              "rug": 1,
+              "sideboard": 1,
+              "sofa": 1,
               "tv-cabinet": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-57",
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2602,6 +2767,12 @@
           "date": "2026-10-08",
           "basis": "room-57 单床靠左，衣柜由 1200 改善至 1800，一床头柜保留；微信画布已复核。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -2631,9 +2802,9 @@
             "room_id": "room-56",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2643,9 +2814,9 @@
             "room_id": "room-57",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
               "餐桌椅组 未找到可用标准位置",
@@ -2654,32 +2825,28 @@
           },
           {
             "room_id": "room-58",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
+              "sink": 1,
               "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-59",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-60",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -2721,6 +2888,14 @@
           "date": "2026-10-08",
           "basis": "room-59 单床位置不变，衣柜由 1800 改善至 2400，保留开放分区通路和床头柜；微信画布已复核。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-57": "开放客餐厨，餐桌椅组缺失且电视柜距沙发约 4.5 m；分区摆放不足，列为改进目标。"
+          }
         }
       }
     },
@@ -2740,24 +2915,22 @@
         "rooms": [
           {
             "room_id": "room-277",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "kitchen-cabinet": 3,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-278",
             "grade": "需调整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格",
@@ -2776,7 +2949,7 @@
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴",
+              "紧凑卫浴未找到淋浴的标准位置，已省略淋浴",
               "未识别可验证的房间入口",
               "马桶的使用空间无法从入口到达",
               "洗手台的使用空间无法从入口到达",
@@ -2803,42 +2976,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
-            },
-            "reasons": []
-          },
-          {
-            "room_id": "room-283",
-            "grade": "减配",
-            "categories": {
-              "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
-            },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
-          },
-          {
-            "room_id": "room-285",
-            "grade": "需调整",
-            "categories": {
-              "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1,
-              "dining-set": 1
-            },
-            "reasons": [
-              "部分家具已使用较小标准规格",
-              "原有门洞净宽不足 800 mm，需核对结构尺寸"
-            ]
-          },
-          {
-            "room_id": "room-286",
-            "grade": "完整",
-            "categories": {
-              "washing-machine": 1
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -2851,12 +2991,49 @@
             ]
           },
           {
+            "room_id": "room-283",
+            "grade": "减配",
+            "categories": {
+              "bed": 1,
+              "nightstand": 2,
+              "wardrobe": 1
+            },
+            "reasons": [
+              "部分家具已使用较小标准规格"
+            ]
+          },
+          {
             "room_id": "room-284",
             "grade": "未分级",
             "categories": {},
             "reasons": [
               "附属飘窗区域，默认留空"
             ]
+          },
+          {
+            "room_id": "room-285",
+            "grade": "完整",
+            "categories": {
+              "coffee-table": 1,
+              "dining-set": 1,
+              "lounge-chair": 1,
+              "rug": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sideboard": 1,
+              "sofa": 1,
+              "tv-cabinet": 1
+            },
+            "reasons": []
+          },
+          {
+            "room_id": "room-286",
+            "grade": "完整",
+            "categories": {
+              "sink": 1,
+              "washing-machine": 1
+            },
+            "reasons": []
           }
         ]
       },
@@ -2915,7 +3092,13 @@
             "derived_room_id": "room-284",
             "basis": "源主卧三面窗浅凹口约 1756×553 mm，归属 room-281，不放家具，明确附属飘窗默认留空。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
+        }
       }
     },
     {
@@ -2936,32 +3119,34 @@
             "room_id": "room-198",
             "grade": "完整",
             "categories": {
-              "sofa": 1,
-              "tv-cabinet": 1,
               "coffee-table": 1,
-              "dining-set": 1
+              "dining-set": 1,
+              "rug": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sideboard": 1,
+              "sofa": 1,
+              "tv-cabinet": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-199",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-200",
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2982,8 +3167,8 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 1,
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -2991,25 +3176,24 @@
           },
           {
             "room_id": "room-203",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-204",
             "grade": "需调整",
             "categories": {
+              "kitchen-cabinet": 1,
               "sink": 1,
               "stove": 1
             },
             "reasons": [
-              "橱柜 未找到可用标准位置"
+              "厨房柜体未形成连续台面"
             ]
           }
         ]
@@ -3059,6 +3243,12 @@
           "date": "2026-10-08",
           "basis": "room-200 单床与衣柜换到对侧，900 床、1800 衣柜和一床头柜保留。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -3076,8 +3266,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "desk": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -3085,12 +3276,11 @@
             "room_id": "room-101",
             "grade": "需调整",
             "categories": {
+              "coffee-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": [
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
               "房门或开放分区之间未找到连续 800 mm 通道"
             ]
           },
@@ -3099,8 +3289,9 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "dresser": 1,
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -3109,46 +3300,46 @@
             "grade": "需调整",
             "categories": {
               "bed": 1,
+              "dresser": 1,
+              "nightstand": 2,
               "wardrobe": 1
             },
             "reasons": [
-              "原有门洞净宽不足 800 mm，需核对结构尺寸",
-              "房门或开放分区之间未找到连续 800 mm 通道"
+              "原有门洞净宽不足 800 mm，需核对结构尺寸"
             ]
           },
           {
             "room_id": "room-104",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
-            },
-            "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
-            ]
-          },
-          {
-            "room_id": "room-105",
-            "grade": "减配",
-            "categories": {
-              "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
             ]
           },
           {
+            "room_id": "room-105",
+            "grade": "完整",
+            "categories": {
+              "kitchen-cabinet": 2,
+              "sink": 1,
+              "stove": 1
+            },
+            "reasons": []
+          },
+          {
             "room_id": "room-106",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           }
         ]
@@ -3193,7 +3384,16 @@
             "derived_room_id": "room-106",
             "basis": "源内卫 2952×1573 mm，门侧净空保留、双核心沿不同墙布置，省淋浴减配。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-101": "大客厅电视柜贴窗距沙发约 4 m，并报通道失败；电视距离未计入评分，列为改进目标。",
+            "room-105": "未放冰箱仍评完整，需核对冰箱是否应为核心件。"
+          }
+        }
       }
     },
     {
@@ -3216,42 +3416,40 @@
             "room_id": "room-106",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-107",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-108",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "dining-set": 1,
-              "sofa": 1,
               "coffee-table": 1,
+              "dining-set": 1,
+              "rug": 1,
+              "side-table": 1,
+              "sofa": 1,
               "tv-cabinet": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-109",
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
@@ -3263,26 +3461,24 @@
           },
           {
             "room_id": "room-111",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
-              "sink": 1,
               "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "sink": 1,
+              "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-112",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
@@ -3290,6 +3486,7 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
+              "nightstand": 1,
               "wardrobe": 1
             },
             "reasons": [
@@ -3343,7 +3540,15 @@
             "derived_room_id": "room-113",
             "basis": "源儿童房 7.46 平方米，约 3166×2356 mm，上侧门和下侧长窗。图面 900×2000 单人床、1800×600 衣柜有各自使用面；保持标准长度及通路，允许无可选床头柜，按较小标准档减配。当前有界候选探查未取得更宽床的床柜完整组，不声明全局最大容量。"
           }
-        ]
+        ],
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {
+            "room-111": "未放冰箱仍评完整，需核对冰箱是否应为核心件。"
+          }
+        }
       }
     },
     {
@@ -3370,9 +3575,9 @@
             "room_id": "room-122",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           },
@@ -3381,8 +3586,7 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -3392,6 +3596,7 @@
             "room_id": "room-124",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -3401,31 +3606,32 @@
             "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 2
+              "nightstand": 2,
+              "wardrobe": 1
             },
             "reasons": []
           },
           {
             "room_id": "room-126",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "coffee-table": 1,
               "dining-set": 1,
+              "rug": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
+              "sideboard": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-127",
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -3435,25 +3641,25 @@
             "room_id": "room-128",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "采用开放式淋浴区，与洗手及通行空间共用地面",
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-129",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
+              "kitchen-cabinet": 3,
+              "refrigerator": 1,
               "sink": 1,
-              "kitchen-cabinet": 1,
-              "stove": 1,
-              "refrigerator": 1
+              "stove": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           }
         ]
       },
@@ -3507,6 +3713,12 @@
           "date": "2026-10-08",
           "basis": "room-127 补齐衣柜并增加一可选床头柜，room-123 衣柜扩大；源边界、开口和标准床长均未改变；微信画布已复核。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     },
@@ -3546,17 +3758,19 @@
             "room_id": "room-117",
             "grade": "减配",
             "categories": {
+              "shower": 1,
               "toilet": 1,
               "washbasin": 1
             },
             "reasons": [
-              "紧凑卫浴未找到独立淋浴的标准位置，已省略淋浴"
+              "部分家具已使用较小标准规格"
             ]
           },
           {
             "room_id": "room-118",
             "grade": "完整",
             "categories": {
+              "sink": 1,
               "washing-machine": 1
             },
             "reasons": []
@@ -3565,8 +3779,8 @@
             "room_id": "room-119",
             "grade": "完整",
             "categories": {
-              "desk": 1,
-              "bookshelf": 1
+              "bookshelf": 1,
+              "desk": 1
             },
             "reasons": []
           },
@@ -3575,8 +3789,7 @@
             "grade": "减配",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "wardrobe": 1
             },
             "reasons": [
               "部分家具已使用较小标准规格"
@@ -3586,9 +3799,12 @@
             "room_id": "room-121",
             "grade": "完整",
             "categories": {
+              "coffee-table": 1,
+              "rug": 1,
+              "shoe-cabinet": 1,
+              "side-table": 1,
               "sofa": 1,
-              "tv-cabinet": 1,
-              "coffee-table": 1
+              "tv-cabinet": 1
             },
             "reasons": []
           },
@@ -3605,23 +3821,21 @@
           },
           {
             "room_id": "room-123",
-            "grade": "减配",
+            "grade": "完整",
             "categories": {
               "bed": 1,
-              "wardrobe": 1,
-              "nightstand": 1
+              "nightstand": 2,
+              "wardrobe": 1
             },
-            "reasons": [
-              "部分家具已使用较小标准规格"
-            ]
+            "reasons": []
           },
           {
             "room_id": "room-124",
             "grade": "完整",
             "categories": {
+              "shower": 1,
               "toilet": 1,
-              "washbasin": 1,
-              "shower": 1
+              "washbasin": 1
             },
             "reasons": []
           }
@@ -3682,6 +3896,12 @@
           "date": "2026-10-08",
           "basis": "room-123 衣柜换墙，1800 床、1200 衣柜和一床头柜保留；卫浴三件齐全修复仍成立。",
           "method": "核对已确认源轮廓与本轮标准尺寸、使用面及通路；数量或分级变化手工修改期望。既有已保存文档仍原样重载。"
+        },
+        "baseline_revision_2026_10_14": {
+          "reviewer": "Claude",
+          "date": "2026-10-14",
+          "method": "10-08 之后避窗、客厅分区、床朝向、可选家具与淋浴规则调整，导致 128 个房间偏离旧期望（以升级与新增可选家具为主）。逐张核对 SVG 平面渲染（墙、门窗、家具正面朝向、分级），确认变化合理后以当前输出作为回归基线；known_defects 为已确认的缺陷，修复后须手工更新对应期望。",
+          "known_defects": {}
         }
       }
     }

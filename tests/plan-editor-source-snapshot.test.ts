@@ -13,7 +13,8 @@ function reseal(value: ReturnType<typeof capture>) {
 it("完整快照独立导入、布置和诊断，包含几何库且不冒充 M1",()=>{
   const saved=capture(), baseline=read(saved), core=load(baseline.sources,baseline), current=load();
   expect(saved.purpose).toBe("m2_validation_reference");
-  expect(Object.keys(saved.sources)).toContain("pkg-design/vendor/polygon-clipping.min.js");
+  expect(Object.keys(saved.sources).some(k => k.startsWith("__npm__/polygon-clipping/"))).toBe(true);
+  expect(Object.keys(saved.sources).some(k => k.startsWith("__npm__/@tonycc/plan-editor/"))).toBe(true);
   const input=snapshot(source), d=core.importStructure(input,"snapshot","snapshot").document;
   const actual=core.defaultLayout(d).document;
   expect(actual).toEqual(current.defaultLayout(d).document);
@@ -21,9 +22,12 @@ it("完整快照独立导入、布置和诊断，包含几何库且不冒充 M1"
   expect(baseline.provenance.self_contained).toBe(true);
 });
 it("删除依赖后即使重算摘要也不能静默读取当前工作区",()=>{
-  const saved=capture();delete saved.sources["pkg-design/lib/plan-editor/core/geometry.ts"];
+  const saved=capture();
+  const missing=Object.keys(saved.sources).find(k => k.includes("@tonycc/plan-editor/dist/cjs/internal/layout.js"));
+  expect(missing).toBeTruthy();
+  delete saved.sources[missing!];
   const baseline=read(reseal(saved));
-  expect(()=>load(baseline.sources,baseline)).toThrow("找不到内核模块");
+  expect(()=>load(baseline.sources,baseline)).toThrow(/缺少|找不到/);
 });
 it("代码被修改、版本不支持或工具链不同均拒绝比较",()=>{
   const saved=capture();saved.sources["pkg-design/lib/plan-editor/core/layout.ts"]+="\n// 修改";

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clone, emptyDocument } from "../miniprogram/services/plan-document/model";
 const mocks=vi.hoisted(()=>({snapshot:vi.fn(),request:vi.fn(),layout:vi.fn(),owner:"owner"}));
-vi.mock("../miniprogram/services/api",()=>({getSession:()=>({user_id:mocks.owner}),createFloorplanSnapshot:mocks.snapshot,request:mocks.request}));
+vi.mock("../miniprogram/services/api",()=>({getSession:()=>({user_id:mocks.owner}),createFloorplanSnapshot:mocks.snapshot,request:mocks.request,readPlanLayoutSeed:vi.fn().mockResolvedValue(null)}));
 vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/import",()=>({importStructure:()=>({document:emptyDocument("plan","00000000-0000-4000-8000-000000000001","新户型"),issues:[]})}));
-vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/layout",()=>({defaultLayout:mocks.layout}));
+vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/compose-layout",()=>({composePlanLayout:mocks.layout}));
 import { planStorage } from "../miniprogram/services/plan-document/local";
 import { loadPlanConfirmation, openPlan } from "../miniprogram/pkg-design/lib/plan-editor/platform/local";
 beforeEach(()=>{

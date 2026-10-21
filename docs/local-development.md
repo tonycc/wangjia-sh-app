@@ -50,6 +50,13 @@ npm run check:ai-render-retired-paths  # AI 旧路径/敏感信息静态扫描
 - 升级契约版本后必须执行全量验证命令；破坏性契约变更遵循平台侧的兼容策略，
   不允许小程序与后端同时发布破坏性变更。
 
+## 布局包升级
+
+- 布局算法与 2D 家具符号来自 `@tonycc/plan-editor` 的仓库内 tgz 包（精确版本 pin）。
+- 平台仓更新包后，执行 `npm --workspace packages/plan-editor run pack:vendor`，将
+  `tonycc-plan-editor-<version>.tgz` 放入本仓 `vendor/`，同步修改 `package.json` 并 `npm install`。
+- 升级后至少跑 `npm test`、`npm run check:plan-performance`；涉及编辑器交互时再跑 smoke。
+
 ## 微信开发者工具配置
 
 - `project.config.json`：已提交，包含 AppID 与编译设置。
@@ -58,8 +65,12 @@ npm run check:ai-render-retired-paths  # AI 旧路径/敏感信息静态扫描
   WebView，随后触发 `routeDone with a webviewId ... is not found`。修改代码后使用开发者
   工具的“编译”按钮刷新页面。
 - 上传私钥、AppSecret 等发布凭据只保存在发布管理员本机或受保护 CI Secret 中。
-- **每次全新 clone 后首次打开项目，必须执行“工具 → 构建 npm”**：3D 空间预览组件
-  依赖 `threejs-miniprogram`，未构建 npm 时空间预览画布会空白（页面其他区域正常）。
+- **每次全新 clone 或升级 `@tonycc/plan-editor` 后**：`npm install` → 开发者工具
+  「工具 → 构建 npm」→ 再 `npm run prepare:wechat-npm`。prepare 会同步
+  `miniprogram_npm/@tonycc/plan-editor`（CJS 已内嵌 polygon-clipping），并删掉
+  微信误打的缺 `splaytree` 的 `polygon-clipping`。若先构建 npm 再未跑 prepare，
+  户型确认页会报模块未定义或 `splaytree` 缺失。
+- threejs 由 prepare 脚本放到设计分包 vendor，不要把它构建进主包 npm。
 
 ## 当前开发入口
 

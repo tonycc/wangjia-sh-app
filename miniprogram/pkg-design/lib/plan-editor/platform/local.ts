@@ -1,9 +1,19 @@
 import { LocalPlan, planStorage, uuid, type LocalPlanRecord } from "../../../../services/plan-document/local";
-import { getSession, createFloorplanSnapshot } from "../../../../services/api";
-import { clone, readOnly } from "../core/model";
+import { getSession, createFloorplanSnapshot, readPlanLayoutSeed } from "../../../../services/api";
+import { clone, readOnly, type Document, type PlanLayoutSeed } from "../core/model";
 import { importStructure } from "../core/import";
-import { defaultLayout } from "../core/layout";
+import { composePlanLayout } from "../core/compose-layout";
 import { applyRoomConfirmation, type RoomConfirmation } from "../core/room-confirmation";
+
+async function layoutWithSeed(document: Document) {
+  let seed: PlanLayoutSeed | null = null;
+  try {
+    seed = await readPlanLayoutSeed(document.source.structureSnapshotId);
+  } catch {
+    // 首次写入不能因种子接口失败而打不开户型。
+  }
+  return composePlanLayout(document, seed);
+}
 
 function ownerId() {
   const owner = getSession()?.user_id;
@@ -45,7 +55,7 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
   const current = cached?.document ?? loaded.document;
   if (confirmation && readOnly(current)) throw new Error("请更新小程序后确认此户型");
   const document = confirmation ? applyRoomConfirmation(current, confirmation) : current;
-  const generated = cached ? undefined : defaultLayout(document);
+  const generated = cached ? undefined : await layoutWithSeed(document);
   const record: LocalPlanRecord = {
     id: cached?.id ?? uuid(), document: generated?.document ?? document, importIssues: loaded.issues,
     ...(cached?.generation ? { generation: cached.generation } : {}),

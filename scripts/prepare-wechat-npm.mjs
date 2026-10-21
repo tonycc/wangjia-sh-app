@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,7 +16,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = path.join(root, "node_modules/threejs-miniprogram/dist/index.js");
 const vendorDir = path.join(root, "miniprogram/pkg-design/vendor");
 const minFile = path.join(vendorDir, "threejs-miniprogram.min.js");
-const npmThree = path.join(root, "miniprogram/miniprogram_npm/threejs-miniprogram");
+const npmRoot = path.join(root, "miniprogram/miniprogram_npm");
+const npmThree = path.join(npmRoot, "threejs-miniprogram");
 
 if (!existsSync(source)) {
   console.error("缺少 node_modules/threejs-miniprogram，请先 npm ci");
@@ -28,3 +37,47 @@ copyFileSync(path.join(root, "node_modules/polygon-clipping/dist/polygon-clippin
   path.join(vendorDir, "polygon-clipping.min.js"));
 copyFileSync(path.join(root, "node_modules/polygon-clipping/LICENSE.md"),
   path.join(vendorDir, "polygon-clipping.LICENSE.md"));
+
+// @tonycc/plan-editor：设计分包 shim 通过 require('@tonycc/plan-editor') 引用。
+// 未执行「工具 → 构建 npm」时也会缺模块；此处按 package.json 的 miniprogram 字段同步 CJS。
+const planEditorPkgRoot = path.join(root, "node_modules/@tonycc/plan-editor");
+const planEditorPkgJsonPath = path.join(planEditorPkgRoot, "package.json");
+if (!existsSync(planEditorPkgJsonPath)) {
+  console.error("缺少 node_modules/@tonycc/plan-editor，请先 npm ci");
+  process.exit(1);
+}
+const planEditorPkg = JSON.parse(readFileSync(planEditorPkgJsonPath, "utf8"));
+const planEditorSrc = path.join(
+  planEditorPkgRoot,
+  planEditorPkg.miniprogram || "dist/cjs",
+);
+if (!existsSync(path.join(planEditorSrc, "index.js"))) {
+  console.error(`缺少 ${planEditorSrc}/index.js，请确认 vendor tarball 含 CJS 构建产物`);
+  process.exit(1);
+}
+const planEditorDst = path.join(npmRoot, "@tonycc/plan-editor");
+rmSync(planEditorDst, { recursive: true, force: true });
+mkdirSync(path.dirname(planEditorDst), { recursive: true });
+cpSync(planEditorSrc, planEditorDst, { recursive: true });
+writeFileSync(
+  path.join(planEditorDst, "package.json"),
+  `${JSON.stringify({
+    name: planEditorPkg.name,
+    version: planEditorPkg.version,
+    main: "index.js",
+    type: "commonjs",
+  }, null, 2)}\n`,
+);
+console.log("已同步 miniprogram_npm/@tonycc/plan-editor（CJS）");
+
+// plan-editor CJS 已内嵌 polygon-clipping UMD，运行时不再 require 该包。
+// 微信「构建 npm」仍可能打出缺 splaytree 的 polygon-clipping；删掉以免误用。
+const pcDst = path.join(npmRoot, "polygon-clipping");
+if (existsSync(pcDst)) {
+  rmSync(pcDst, { recursive: true, force: true });
+  console.log("已移除 miniprogram_npm/polygon-clipping（改由 plan-editor 内嵌）");
+}
+const splayDst = path.join(npmRoot, "splaytree");
+if (existsSync(splayDst)) {
+  rmSync(splayDst, { recursive: true, force: true });
+}

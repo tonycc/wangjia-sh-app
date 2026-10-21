@@ -1,5 +1,6 @@
 import type { components, paths } from "@tonycc/api-client";
 import { env } from "../config/env";
+import type { Furniture, PlanLayoutSeed } from "./plan-document/model";
 import {
   clearSession,
   getSession,
@@ -515,6 +516,100 @@ export async function getStructureSnapshot(
     method: "GET",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}`,
   });
+}
+
+export type { PlanLayoutSeed };
+
+const RESERVED_FURNITURE_IDS = new Set(["__proto__", "constructor", "prototype"]);
+
+function identifier(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 1 && value.length <= 128;
+}
+
+function coordinate(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= -1_000_000 && value <= 1_000_000;
+}
+
+function dimension(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 100_000;
+}
+
+function parseFurniture(value: unknown): Furniture {
+  if (typeof value !== "object" || value === null) throw new Error("运营布局种子无效");
+  const raw = value as Record<string, unknown>;
+  const rotation = raw.rotation;
+  if (
+    !identifier(raw.categoryId) ||
+    !identifier(raw.presetId) ||
+    !coordinate(raw.x) ||
+    !coordinate(raw.y) ||
+    typeof rotation !== "number" ||
+    !Number.isFinite(rotation) ||
+    rotation < -360 ||
+    rotation > 360 ||
+    !dimension(raw.width) ||
+    !dimension(raw.depth) ||
+    !dimension(raw.height) ||
+    typeof raw.locked !== "boolean" ||
+    (raw.origin !== "auto" && raw.origin !== "user")
+  ) {
+    throw new Error("运营布局种子无效");
+  }
+  return {
+    categoryId: raw.categoryId,
+    presetId: raw.presetId,
+    x: raw.x,
+    y: raw.y,
+    rotation,
+    width: raw.width,
+    depth: raw.depth,
+    height: raw.height,
+    locked: raw.locked,
+    origin: raw.origin,
+  };
+}
+
+function parsePlanLayoutSeed(value: unknown): PlanLayoutSeed {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("运营布局种子无效");
+  const raw = value as Record<string, unknown>;
+  const furnitureValue = raw.furniture;
+  if (
+    raw.schemaVersion !== 1 ||
+    !identifier(raw.catalogVersion) ||
+    !identifier(raw.generatorVersion) ||
+    typeof furnitureValue !== "object" ||
+    furnitureValue === null ||
+    Array.isArray(furnitureValue)
+  ) {
+    throw new Error("运营布局种子无效");
+  }
+  const entries = Object.entries(furnitureValue as Record<string, unknown>);
+  if (entries.length > 2000) throw new Error("运营布局种子无效");
+  const furniture: PlanLayoutSeed["furniture"] = {};
+  for (const [id, item] of entries) {
+    if (!identifier(id) || RESERVED_FURNITURE_IDS.has(id)) throw new Error("运营布局种子无效");
+    furniture[id] = parseFurniture(item);
+  }
+  return {
+    schemaVersion: 1,
+    catalogVersion: raw.catalogVersion,
+    generatorVersion: raw.generatorVersion,
+    furniture,
+  };
+}
+
+export async function readPlanLayoutSeed(structureSnapshotId: string): Promise<PlanLayoutSeed | null> {
+  try {
+    const body = await request<unknown>({
+      auth: true,
+      method: "GET",
+      path: `/api/v1/plan-layout-seeds/${encodeURIComponent(structureSnapshotId)}`,
+    });
+    return parsePlanLayoutSeed(body);
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404) return null;
+    throw error;
+  }
 }
 
 export function listStyleTemplates(): Promise<StyleTemplatesResponse> {

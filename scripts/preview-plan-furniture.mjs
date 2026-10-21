@@ -1,30 +1,75 @@
 // 生成二维家具符号预览页：用小程序真实绘制代码（view2d/symbol.ts）在浏览器 Canvas 上绘制全部类别与标准档。
 // 输出单个自包含 HTML（test-results 已忽略，不提交），直接用浏览器打开即可，无需起服务。
+// 家具符号与布局算法来自 @tonycc/plan-editor vendor 包。
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const root = resolve("miniprogram");
-const output = resolve("test-results/furniture-preview.html");
+const require = createRequire(import.meta.url);
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(repo, "miniprogram");
+const npmRoot = resolve(repo, "node_modules");
+const planEditorRoot = resolve(npmRoot, "@tonycc/plan-editor");
+const output = resolve(repo, "test-results/furniture-preview.html");
 const modules = new Map();
+
+function npmKey(file) {
+  return "__npm__/" + relative(npmRoot, file).split("\\").join("/");
+}
+
+function moduleKey(file) {
+  if (file.startsWith(root + "/")) return relative(root, file);
+  return npmKey(file);
+}
+
+function allowed(file) {
+  return file.startsWith(root + "/") || file.startsWith(npmRoot + "/");
+}
+
+function resolveRequired(fromFile, id) {
+  if (id.startsWith(".")) {
+    const base = resolve(dirname(fromFile), id);
+    const dep = [base + ".ts", base + ".js", base].find(existsSync);
+    if (!dep) throw new Error(`无法解析依赖: ${id}`);
+    return dep;
+  }
+  if (id === "@tonycc/plan-editor") {
+    const main = resolve(planEditorRoot, "dist/cjs/index.js");
+    if (!existsSync(main)) throw new Error("缺少 @tonycc/plan-editor，请先 npm ci");
+    return main;
+  }
+  try {
+    return require.resolve(id, { paths: [dirname(fromFile), repo, planEditorRoot] });
+  } catch {
+    throw new Error(`预览不支持外部依赖: ${id}`);
+  }
+}
+
 function visit(file) {
-  const key = relative(root, file);
+  if (!allowed(file)) throw new Error(`依赖超出允许目录: ${file}`);
+  const key = moduleKey(file);
   if (modules.has(key)) return key;
-  if (!file.startsWith(root + "/")) throw new Error(`依赖超出小程序目录: ${file}`);
-  const js = ts.transpileModule(readFileSync(file, "utf8"), { fileName: file,
-    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
+  const source = readFileSync(file, "utf8");
+  const js = file.endsWith(".ts")
+    ? ts.transpileModule(source, {
+      fileName: file,
+      compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    }).outputText
+    : source;
   const deps = {};
   modules.set(key, { js, deps });
   for (const [, id] of js.matchAll(/\brequire\(["']([^"']+)["']\)/g)) {
-    if (!id.startsWith(".")) throw new Error(`预览不支持外部依赖: ${id}`);
-    const base = resolve(dirname(file), id), dep = [base + ".ts", base + ".js", base].find(existsSync);
-    if (!dep) throw new Error(`无法解析依赖: ${id}`);
-    deps[id] = visit(dep);
+    deps[id] = visit(resolveRequired(file, id));
   }
   return key;
 }
-const entries = { symbol: visit(resolve(root, "pkg-design/lib/plan-editor/view2d/symbol.ts")),
-  catalog: visit(resolve(root, "pkg-design/lib/plan-editor/core/catalog.ts")) };
+
+const entries = {
+  symbol: visit(resolve(root, "pkg-design/lib/plan-editor/view2d/symbol.ts")),
+  catalog: visit(resolve(root, "pkg-design/lib/plan-editor/core/catalog.ts")),
+};
 const bundle = [...modules].map(([key, { js, deps }]) =>
   `${JSON.stringify(key)}:[function(module,exports,require){${js}\n},${JSON.stringify(deps)}]`).join(",\n");
 

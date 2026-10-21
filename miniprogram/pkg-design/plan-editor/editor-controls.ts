@@ -5,6 +5,7 @@ import { presets } from "../lib/plan-editor/core/presets";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { contains } from "../lib/plan-editor/core/geometry";
 import type { Document } from "../lib/plan-editor/core/model";
+import { readPlanLayoutSeed } from "../../services/api";
 type Regions = ReturnType<typeof regions>;
 // 空间区域只取决于结构与房间字段；拖动家具时这些字段引用不变，复用上次结果，
 // 避免 touchmove 每帧重跑多边形布尔运算。
@@ -70,9 +71,16 @@ export const editorControls = {
       floorMaterialId: floorMaterials[this.data.floorIndex].id, floorElevation: Number(this.data.elevation), ceilingHeight: Number(this.data.ceiling) }));
   },
   async resetRoom(this: Host) {
-    if (!this.data.roomId || this.data.readonly) return;
+    if (!this.data.roomId || this.data.readonly || !this.store) return;
     const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新布置房间", content: "将替换此房间的家具，可通过撤销恢复。其他房间保持原样。", success: r => resolve(r.confirm), fail: () => resolve(false) }));
-    if (confirmed) edit(this, s => { s.resetRoom(this.data.roomId); });
+    if (!confirmed || !this.store || this.data.readonly) return;
+    wx.showLoading({ title: "正在生成", mask: true });
+    try {
+      const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
+      if (!this.store || this.data.readonly) return;
+      edit(this, s => { s.resetRoom(this.data.roomId, seed); });
+    } catch (e) { this.reportError(e); }
+    finally { wx.hideLoading(); }
   },
   changePreset(this: Host, e: WechatMiniprogram.PickerChange) { const preset = this.data.presetChoices[Number(e.detail.value)]; if (preset) edit(this, s => { if (s.selected) s.changePreset(s.selected, preset.id); }); },
 };

@@ -65,8 +65,10 @@ docker compose -f infra/docker/docker-compose.local.yml down
 
 用微信开发者工具打开本仓库根目录。
 
-首次打开（或每次全新 clone）后必须先执行 **工具 → 构建 npm**，否则依赖
-`threejs-miniprogram` 的 3D 空间预览会显示为空白画布。
+首次打开（或每次全新 clone / 升级 `@tonycc/plan-editor`）后：先执行
+**工具 → 构建 npm**，再 `npm run prepare:wechat-npm`（顺序不能反：prepare
+会同步已内嵌 clipping 的 plan-editor，并删掉缺 `splaytree` 的
+`polygon-clipping`）。
 
 本地联调时:
 
@@ -74,7 +76,7 @@ docker compose -f infra/docker/docker-compose.local.yml down
 - API 地址使用 `http://127.0.0.1:8001`（`miniprogram/config/env.ts` 的 develop 配置）。
 - 确认 `project.private.config.json` 只保留在本地，不提交（已被 `.gitignore` 忽略）。
 - 上传前执行 `npm run prepare:wechat-npm`。threejs、户型库与家具图标都在 `pkg-design` 分包，主包需小于 1.5MB，单文件需小于 2MB。
-- 图片须小于 200KB。threejs 已放到 `devDependencies`，不要用「构建 npm」把它打进主包；若本地仍有 `miniprogram_npm/threejs-miniprogram`，prepare 脚本会删掉。
+- 图片须小于 200KB。threejs 已放到 `devDependencies`，不要用「构建 npm」把它打进主包；若本地仍有 `miniprogram_npm/threejs-miniprogram`，prepare 脚本会删掉。prepare 会同步 `miniprogram_npm/@tonycc/plan-editor`（≥0.2.1 内嵌 clipping）。
 - 效果图结果页视角缩略图的家具模型由 `/api/v1/plan-furniture-models` 按所选风格下发对象存储短时签名 URL：发布前确认设计模型存储桶的下载域名已加入小程序后台的 request 与 downloadFile 合法域名；未配置时缩略图只显示参数化家具，不报错。
 
 ## 5. 自动验证

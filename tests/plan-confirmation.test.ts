@@ -4,9 +4,10 @@ import type { LocalPlanRecord } from "../miniprogram/services/plan-document/loca
 import { applyRoomConfirmation, roomNameOptions, type RoomConfirmation } from "../miniprogram/pkg-design/lib/plan-editor/core/room-confirmation";
 
 const mocks = vi.hoisted(() => ({ owner: "owner", cached: null as LocalPlanRecord | null,
-  get: vi.fn(), save: vi.fn(), snapshot: vi.fn(), source: vi.fn(), restore: vi.fn(), layout: vi.fn(), imported: vi.fn(), register: vi.fn() }));
+  get: vi.fn(), save: vi.fn(), snapshot: vi.fn(), source: vi.fn(), restore: vi.fn(), layout: vi.fn(), imported: vi.fn(), register: vi.fn(), seed: vi.fn() }));
 vi.mock("../miniprogram/services/api", () => ({
   getSession: () => ({ user_id: mocks.owner }), createFloorplanSnapshot: mocks.snapshot, getStructureSnapshot: mocks.source,
+  readPlanLayoutSeed: mocks.seed,
   ApiError: class extends Error { constructor(message: string, public statusCode: number) { super(message); } },
 }));
 vi.mock("../miniprogram/services/plan-document/local", async importOriginal => ({
@@ -14,7 +15,7 @@ vi.mock("../miniprogram/services/plan-document/local", async importOriginal => (
   uuid: () => "instance-new", planStorage: () => ({ read: () => mocks.cached, save: mocks.save }),
 }));
 vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/import", () => ({ importStructure: mocks.imported }));
-vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/layout", () => ({ defaultLayout: mocks.layout }));
+vi.mock("../miniprogram/pkg-design/lib/plan-editor/core/compose-layout", () => ({ composePlanLayout: mocks.layout }));
 import { ApiError } from "../miniprogram/services/api";
 import { loadPlanConfirmation, openPlan } from "../miniprogram/pkg-design/lib/plan-editor/platform/local";
 
@@ -37,6 +38,7 @@ beforeEach(() => {
     return result;
   });
   mocks.snapshot.mockReset().mockResolvedValue({ structure_snapshot: {} });
+  mocks.seed.mockReset().mockResolvedValue(null);
   mocks.imported.mockReturnValue({ document: document(), issues: [] });
   mocks.layout.mockImplementation((d: Document) => ({ document: clone(d), results: [], house: { passed: true } }));
 });
@@ -47,6 +49,23 @@ describe("户型确认与布局交接", () => {
     expect(draft.original.rooms.r.name).toBe("空间");
     expect(mocks.layout).not.toHaveBeenCalled(); expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.register).not.toHaveBeenCalled();
+  });
+  it("首次打开读取运营种子，失败时仍默认布局，已有方案不再读取", async () => {
+    const draft = await loadPlanConfirmation("plan", "确认测试");
+    expect(mocks.seed).not.toHaveBeenCalled();
+    await openPlan("plan", "确认测试", draft);
+    expect(mocks.seed).toHaveBeenCalledTimes(1);
+    expect(mocks.seed).toHaveBeenCalledWith(draft.original.source.structureSnapshotId);
+    expect(mocks.layout).toHaveBeenCalledTimes(1);
+    mocks.layout.mockClear();
+    mocks.seed.mockRejectedValueOnce(new Error("seed down"));
+    await expect(openPlan("plan", "确认测试", draft)).resolves.toBeTruthy();
+    expect(mocks.layout).toHaveBeenCalledTimes(1);
+    mocks.cached = saved();
+    mocks.seed.mockClear();
+    await openPlan("plan", "本地方案");
+    expect(mocks.seed).not.toHaveBeenCalled();
+    expect(mocks.layout).toHaveBeenCalledTimes(1);
   });
   it("确认时先应用名称和用途，再布局；沿用已导入快照", async () => {
     const draft = await loadPlanConfirmation("plan", "确认测试");

@@ -1,6 +1,7 @@
-import { clone, readOnly, type Document, type Furniture, type Room } from "./model";
+import { clone, readOnly, type Document, type Furniture, type PlanLayoutSeed, type Room } from "./model";
 import { floors } from "./topology";
-import { defaultLayout, catalog } from "./layout";
+import { catalog } from "./layout";
+import { composePlanLayout } from "./compose-layout";
 import { resize, snapAngle } from "./editing";
 import { presets } from "./presets";
 import { roomTypes, floorMaterials } from "./materials";
@@ -67,9 +68,9 @@ export class EditorStore {
     return id;
   }
   // 清空全部家具（含手动调整与锁定件），按当前布局规则重新自动布局；整体记为一步编辑，可撤销。
-  regenerateLayout() {
+  regenerateLayout(seed: PlanLayoutSeed | null = null) {
     this.editable();
-    const before = this.document.furniture, after = defaultLayout({ ...this.document, furniture: {} }).document.furniture, edits: Edit[] = [];
+    const before = this.document.furniture, after = composePlanLayout({ ...this.document, furniture: {} }, seed).document.furniture, edits: Edit[] = [];
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       if (JSON.stringify(before[id]) === JSON.stringify(after[id])) continue;
       if (after[id]) this.issued.add(id);
@@ -123,13 +124,13 @@ export class EditorStore {
       || Math.abs(after.floorElevation) > 1e6 || !Number.isFinite(after.ceilingHeight) || after.ceilingHeight <= 0 || after.ceilingHeight > 100000) throw new Error("房间属性无效");
     if (JSON.stringify(before) !== JSON.stringify(after)) this.record([{ field: "rooms", id, before, after }]);
   }
-  resetRoom(id: string) {
+  resetRoom(id: string, seed: PlanLayoutSeed | null = null) {
     this.editable(); const r = regions(this.document).find(r => r.id === id); if (!r) throw new Error("房间不存在");
     const entries = Object.entries(this.document.furniture).filter(([, f]) => contains(r.polygon, f));
     if (entries.some(([, f]) => f.locked)) throw new Error("请先解锁房间内的家具");
     const input = clone(this.document); entries.forEach(([key]) => { delete input.furniture[key]; });
     // 其他房间保持真实类型：门向推断、入户门识别和朝门偏好都依赖房间类型。
-    const result = defaultLayout(input, { only: id }), edits: Edit[] = entries.map(([key, before]) => ({ field: "furniture", id: key, before }));
+    const result = composePlanLayout(input, seed, { only: id }), edits: Edit[] = entries.map(([key, before]) => ({ field: "furniture", id: key, before }));
     let serial = 0;
     for (const [key, after] of Object.entries(result.document.furniture)) if (!input.furniture[key]) {
       let fresh: string; do { fresh = `reset-f-${++serial}`; } while (this.issued.has(fresh));

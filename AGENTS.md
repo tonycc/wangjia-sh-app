@@ -25,9 +25,9 @@ npm run preview:furniture
 修改小程序代码后至少运行 `typecheck`、`lint`、`test`；涉及页面结构、配置或
 资源时追加 `validate:project` 与 `validate:ui`。
 
-户型编辑器的二维家具符号由 `view2d/furniture-shapes.ts` 按真实尺寸（毫米）
-现算，黑白 CAD 线稿风格，不使用 SVG 或图片资源。新增目录类别时须同时在该文件
-登记绘制规则（测试会校验全部类别已登记）。修改后运行 `npm run preview:furniture`，
+户型导入、自动布局与二维家具符号的唯一实现源是 `@tonycc/plan-editor`（`vendor/tonycc-plan-editor-*.tgz`）。
+小程序 `core/*` / `view2d/furniture-shapes.ts` 仅为薄 re-export；升级布局算法时换 tarball 版本并 `npm install`。
+二维符号按真实尺寸（毫米）现算，黑白 CAD 线稿风格。修改包内符号后运行 `npm run preview:furniture`，
 在浏览器打开生成的 `test-results/furniture-preview.html` 检查全部类别与尺寸档。
 
 户型编辑器的 3D 视图只画参数化家具，不加载真实模型。效果图结果页的视角缩略图在
@@ -39,7 +39,8 @@ npm run preview:furniture
 ## 硬约束
 
 - 本仓库不得引用平台仓库（`wangjia-sh`）的相对路径源码；API 类型只能通过
-  `@tonycc/api-client` 精确版本包导入，且只用 `import type`。
+  `@tonycc/api-client` 精确版本包导入，且只用 `import type`。布局算法只能通过
+  `@tonycc/plan-editor` 精确版本 tarball 导入，不得再维护本地算法副本。
 - 不得提交任何密钥：微信 AppSecret、上传私钥、npm Token、对象存储密钥、
   真实用户手机号/openid/session token。`.npmrc` 只允许环境变量占位。
 - `project.private.config.json` 仅本地使用，已被忽略，不得提交。

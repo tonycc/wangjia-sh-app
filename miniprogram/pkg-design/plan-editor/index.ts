@@ -6,7 +6,7 @@ import { hitHandle, dragHandle } from "../lib/plan-editor/core/handles";
 import { catalog } from "../lib/plan-editor/core/layout";
 import { snap, type Guide } from "../lib/plan-editor/core/snap";
 import { layoutDiagnostics, importNotes } from "../lib/plan-editor/core/layout-diagnostics";
-import { getSelectedPlan } from "../../services/api";
+import { getSelectedPlan, readPlanLayoutSeed } from "../../services/api";
 import { openPlan } from "../lib/plan-editor/platform/local";
 import type { LocalPlan } from "../../services/plan-document/local";
 import { EditorStore } from "../lib/plan-editor/core/store";
@@ -297,7 +297,13 @@ Page({
     const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.store || !this.alive) return;
     wx.showLoading({ title: "正在生成", mask: true });
-    try { this.store.regenerateLayout(); this.setData({ error: "" }); this.redraw(); }
+    try {
+      const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
+      if (!this.store || !this.alive) return;
+      this.store.regenerateLayout(seed);
+      this.setData({ error: "" });
+      this.redraw();
+    }
     catch (e) { this.reportError(e); }
     finally { wx.hideLoading(); }
   },

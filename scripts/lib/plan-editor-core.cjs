@@ -1,4 +1,5 @@
 // 仅供 Node 验收工具使用；通过项目固定的 TypeScript 依赖加载实际内核。
+// 布局算法唯一源为 @tonycc/plan-editor（vendor tarball）。
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -16,7 +17,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(result.outputText, filename);
 };
 try {
-module.exports = {
+  module.exports = {
     ...require('../../miniprogram/pkg-design/lib/plan-editor/core/room-requirements.ts'),
     ...require('../../miniprogram/pkg-design/lib/plan-editor/core/import.ts'),
     ...require('../../miniprogram/pkg-design/lib/plan-editor/core/circulation.ts'),

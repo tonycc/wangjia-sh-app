@@ -28,6 +28,6 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@tonycc/plan-editor": "file:vendor/tonycc-plan-editor-0.2.1.tgz"
+    "@tonycc/plan-editor": "file:vendor/tonycc-plan-editor-0.2.2.tgz"
   }
 }

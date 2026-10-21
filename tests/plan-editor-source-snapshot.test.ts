@@ -13,7 +13,8 @@ function reseal(value: ReturnType<typeof capture>) {
 it("完整快照独立导入、布置和诊断，包含几何库且不冒充 M1",()=>{
   const saved=capture(), baseline=read(saved), core=load(baseline.sources,baseline), current=load();
   expect(saved.purpose).toBe("m2_validation_reference");
-  expect(Object.keys(saved.sources).some(k => k.startsWith("__npm__/polygon-clipping/"))).toBe(true);
+  // CJS 将 polygon-clipping UMD 内嵌在 plan-editor/dist/cjs/vendor，不再单独打 npm 包路径。
+  expect(Object.keys(saved.sources).some(k => k.includes("polygon-clipping"))).toBe(true);
   expect(Object.keys(saved.sources).some(k => k.startsWith("__npm__/@tonycc/plan-editor/"))).toBe(true);
   const input=snapshot(source), d=core.importStructure(input,"snapshot","snapshot").document;
   const actual=core.defaultLayout(d).document;

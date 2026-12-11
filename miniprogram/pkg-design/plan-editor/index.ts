@@ -7,10 +7,10 @@ import { catalog } from "../lib/plan-editor/core/layout";
 import { snap, type Guide } from "../lib/plan-editor/core/snap";
 import { layoutDiagnostics, importNotes } from "../lib/plan-editor/core/layout-diagnostics";
 import { getSelectedPlan, readPlanLayoutSeed } from "../../services/api";
-import { openPlan } from "../lib/plan-editor/platform/local";
-import type { LocalPlan } from "../../services/plan-document/local";
+import { openPlan, type PendingSeedUpdate } from "../lib/plan-editor/platform/local";
+import { planLayoutSeedSignature, type LocalPlan, type SavePlanOptions } from "../../services/plan-document/local";
 import { EditorStore } from "../lib/plan-editor/core/store";
-import { readOnly, type Document } from "../lib/plan-editor/core/model";
+import { readOnly, type Document, type PlanLayoutSeed } from "../lib/plan-editor/core/model";
 import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
@@ -46,6 +46,7 @@ Page({
     handle?: "rotate" | null;
   } | null,
   alive: false, planId: "", planName: "",
+  pendingSaveOptions: null as SavePlanOptions | null,
   async onLoad(options: Record<string, string>) {
     this.alive = true;
     const selected = getSelectedPlan();
@@ -56,11 +57,13 @@ Page({
       return;
     }
     try {
-      const { plan, issues } = await openPlan(this.planId, this.planName);
+      const { plan, issues, pendingSeedUpdate } = await openPlan(this.planId, this.planName);
       if (!this.alive) return;
       this.localPlan = plan;
       this.store = new EditorStore(plan.document, d => {
-        try { plan.save(d); this.setData({ error: "" }); }
+        const saveOptions = this.pendingSaveOptions ?? undefined;
+        this.pendingSaveOptions = null;
+        try { plan.save(d, saveOptions); this.setData({ error: "" }); }
         catch (e) { this.reportError(e); }
         this.redraw();
       });
@@ -69,6 +72,9 @@ Page({
       this.layoutIssues = issues;
       this.setData({ loading: false, readonly: readOnly(this.store.document) });
       this.createCanvas();
+      if (pendingSeedUpdate && !readOnly(this.store.document)) {
+        void this.promptSeedUpdate(pendingSeedUpdate);
+      }
     }
     catch (e) {
       if (this.alive)
@@ -291,6 +297,53 @@ Page({
     this.localPlan.save(this.store.document);
   },
   saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
+  applyLayoutSeed(seed: PlanLayoutSeed | null, signature: string | null) {
+    if (!this.store || !this.localPlan || this.data.readonly) return;
+    const saveOptions: SavePlanOptions = {
+      userEdited: false,
+      seedSynced: true,
+      seedSignature: signature,
+      dismissedSeedSignature: null,
+    };
+    this.pendingSaveOptions = saveOptions;
+    try {
+      this.store.regenerateLayout(seed);
+      // 若重排前后家具完全相同，EditorStore.record 不会触发 changed 回调，此处补写元数据。
+      if (this.pendingSaveOptions) {
+        this.pendingSaveOptions = null;
+        this.localPlan.save(this.store.document, saveOptions);
+      }
+      this.setData({ error: "" });
+      this.redraw();
+    } finally {
+      this.pendingSaveOptions = null;
+    }
+  },
+  async promptSeedUpdate(update: PendingSeedUpdate) {
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({
+      title: "发现最新推荐布局",
+      content: "平台已更新该户型的推荐布局，是否替换为最新布局？当前手动调整将被替换。",
+      confirmText: "使用新布局",
+      cancelText: "保留当前",
+      success: r => resolve(r.confirm),
+      fail: () => resolve(false),
+    }));
+    if (!this.alive || !this.localPlan) return;
+    if (confirmed) {
+      if (!this.store || this.data.readonly) return;
+      try {
+        this.applyLayoutSeed(update.seed, update.signature);
+      } catch (e) {
+        this.reportError(e);
+      }
+      return;
+    }
+    try {
+      this.localPlan.dismissSeedUpdate(update.signature);
+    } catch {
+      // 忽略写盘失败，不影响用户继续编辑当前方案。
+    }
+  },
   // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，不可恢复。
   async regenerateLayout() {
     if (!this.store || this.data.readonly || this.data.transitioning) return;
@@ -300,9 +353,7 @@ Page({
     try {
       const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
       if (!this.store || !this.alive) return;
-      this.store.regenerateLayout(seed);
-      this.setData({ error: "" });
-      this.redraw();
+      this.applyLayoutSeed(seed, planLayoutSeedSignature(seed));
     }
     catch (e) { this.reportError(e); }
     finally { wx.hideLoading(); }

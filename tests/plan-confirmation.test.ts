@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyDocument, clone, type Document } from "../miniprogram/services/plan-document/model";
-import type { LocalPlanRecord } from "../miniprogram/services/plan-document/local";
+import { emptyDocument, clone, type Document, type Furniture, type PlanLayoutSeed } from "../miniprogram/services/plan-document/model";
+import { planLayoutSeedSignature, type LocalPlanRecord } from "../miniprogram/services/plan-document/local";
 import { applyRoomConfirmation, roomNameOptions, type RoomConfirmation } from "../miniprogram/pkg-design/lib/plan-editor/core/room-confirmation";
 
 const mocks = vi.hoisted(() => ({ owner: "owner", cached: null as LocalPlanRecord | null,
@@ -25,8 +25,14 @@ function document(): Document {
     floorMaterialId: "floor-wood-1", floorElevation: 0, ceilingHeight: 2800 };
   return d;
 }
-function saved(): LocalPlanRecord {
-  return { id: "existing", document: document(), importIssues: [] };
+function seedPiece(x: number, origin: "auto" | "user" = "auto"): Furniture {
+  return { categoryId: "bed", presetId: "bed-1", x, y: 2000, width: 1500, depth: 2000, height: 900, rotation: 0, locked: false, origin };
+}
+function seedDoc(x: number): PlanLayoutSeed {
+  return { schemaVersion: 1, catalogVersion: "1", generatorVersion: "1", furniture: { "seed-bed": seedPiece(x) } };
+}
+function saved(extra: Partial<LocalPlanRecord> = {}): LocalPlanRecord {
+  return { id: "existing", document: document(), importIssues: [], ...extra };
 }
 beforeEach(() => {
   vi.clearAllMocks(); mocks.owner = "owner"; mocks.cached = null; mocks.save.mockReset();
@@ -50,22 +56,116 @@ describe("户型确认与布局交接", () => {
     expect(mocks.layout).not.toHaveBeenCalled(); expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.register).not.toHaveBeenCalled();
   });
-  it("首次打开读取运营种子，失败时仍默认布局，已有方案不再读取", async () => {
+  it("首次打开读取运营种子，失败时降级默认布局并记未同步；已有方案按种子变更决定是否刷新", async () => {
     const draft = await loadPlanConfirmation("plan", "确认测试");
     expect(mocks.seed).not.toHaveBeenCalled();
     await openPlan("plan", "确认测试", draft);
     expect(mocks.seed).toHaveBeenCalledTimes(1);
     expect(mocks.seed).toHaveBeenCalledWith(draft.original.source.structureSnapshotId);
     expect(mocks.layout).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0][0]).toMatchObject({ userEdited: false, seedSynced: true, seedSignature: null });
+
     mocks.layout.mockClear();
+    mocks.save.mockClear();
     mocks.seed.mockRejectedValueOnce(new Error("seed down"));
     await expect(openPlan("plan", "确认测试", draft)).resolves.toBeTruthy();
     expect(mocks.layout).toHaveBeenCalledTimes(1);
-    mocks.cached = saved();
-    mocks.seed.mockClear();
+    expect(mocks.save.mock.calls[0][0]).toMatchObject({ userEdited: false, seedSynced: false });
+
+    // 已同步且种子未变化时不再重排
+    const v1 = seedDoc(1800);
+    const v1Sig = planLayoutSeedSignature(v1);
+    mocks.cached = saved({ userEdited: false, seedSynced: true, seedSignature: v1Sig });
+    mocks.seed.mockReset().mockResolvedValue(v1);
+    mocks.layout.mockClear();
+    mocks.save.mockClear();
     await openPlan("plan", "本地方案");
-    expect(mocks.seed).not.toHaveBeenCalled();
-    expect(mocks.layout).toHaveBeenCalledTimes(1);
+    expect(mocks.seed).toHaveBeenCalledTimes(1);
+    expect(mocks.layout).not.toHaveBeenCalled();
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it("未手动编辑的已有缓存（含老缓存和首次拉取失败降级）在平台更新种子后自动无感刷新并保留房间确认", async () => {
+    const v1 = seedDoc(1800);
+    const v2 = seedDoc(2600);
+    mocks.layout.mockImplementation((d: Document, seed: PlanLayoutSeed | null) => {
+      const next = clone(d);
+      if (seed) next.furniture = clone(seed.furniture);
+      return { document: next, results: [], house: { passed: true } };
+    });
+
+    // 1. 已同步的未编辑方案，平台从 v1 改到 v2 → 自动静默刷新
+    mocks.cached = saved({ userEdited: false, seedSynced: true, seedSignature: planLayoutSeedSignature(v1) });
+    mocks.cached.document.rooms.r.name = "主卧";
+    mocks.cached.document.furniture["seed-bed"] = seedPiece(1800, "auto");
+    mocks.seed.mockResolvedValueOnce(v2);
+    const updated = await openPlan("plan", "本地方案");
+    expect(updated.pendingSeedUpdate).toBeUndefined();
+    expect(updated.plan.document.rooms.r.name).toBe("主卧");
+    expect(updated.plan.document.furniture["seed-bed"].x).toBe(2600);
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
+      userEdited: false,
+      seedSynced: true,
+      seedSignature: planLayoutSeedSignature(v2),
+    }));
+
+    // 2. 老缓存（无 userEdited/seedSynced，且全为 auto 家具）→ 自动补拉平台种子
+    mocks.save.mockClear();
+    mocks.cached = saved();
+    mocks.cached.document.furniture.auto1 = seedPiece(1200, "auto");
+    mocks.seed.mockResolvedValueOnce(v2);
+    const migrated = await openPlan("plan", "本地方案");
+    expect(migrated.plan.document.furniture["seed-bed"].x).toBe(2600);
+    expect(migrated.plan.document.furniture.auto1).toBeUndefined();
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
+      userEdited: false,
+      seedSynced: true,
+      seedSignature: planLayoutSeedSignature(v2),
+    }));
+  });
+  it("用户已手动编辑的方案不静默覆盖，返回待确认更新；忽略同签名后不再提示，平台再更新时重新提示", async () => {
+    const v1 = seedDoc(1800);
+    const v2 = seedDoc(2600);
+    const v3 = seedDoc(3000);
+    const v2Sig = planLayoutSeedSignature(v2)!;
+    const v3Sig = planLayoutSeedSignature(v3)!;
+
+    mocks.cached = saved({ userEdited: true, seedSynced: true, seedSignature: planLayoutSeedSignature(v1) });
+    mocks.cached.document.furniture.custom = seedPiece(1500, "user");
+    mocks.seed.mockResolvedValueOnce(v2);
+    const first = await openPlan("plan", "本地方案");
+    expect(first.plan.document.furniture.custom.x).toBe(1500);
+    expect(first.pendingSeedUpdate).toEqual({ seed: v2, signature: v2Sig });
+    expect(mocks.layout).not.toHaveBeenCalled();
+
+    // 已忽略同一签名时不再提示
+    mocks.cached = saved({
+      userEdited: true,
+      seedSynced: true,
+      seedSignature: planLayoutSeedSignature(v1),
+      dismissedSeedSignature: v2Sig,
+    });
+    mocks.cached.document.furniture.custom = seedPiece(1500, "user");
+    mocks.seed.mockResolvedValueOnce(v2);
+    const dismissed = await openPlan("plan", "本地方案");
+    expect(dismissed.pendingSeedUpdate).toBeUndefined();
+
+    // 平台再次发布 v3，重新提示
+    mocks.seed.mockResolvedValueOnce(v3);
+    const nextUpdate = await openPlan("plan", "本地方案");
+    expect(nextUpdate.pendingSeedUpdate).toEqual({ seed: v3, signature: v3Sig });
+  });
+  it("已有方案拉取种子期间若原方案被删除、更换或账号切换则安全拒绝", async () => {
+    mocks.cached = saved({ userEdited: false });
+    mocks.seed.mockImplementationOnce(async () => { mocks.cached = null; return seedDoc(2000); });
+    await expect(openPlan("plan", "本地方案")).rejects.toThrow("原方案已删除");
+
+    mocks.cached = saved({ userEdited: false });
+    mocks.seed.mockImplementationOnce(async () => { mocks.cached = { ...saved(), id: "other-instance" }; return seedDoc(2000); });
+    await expect(openPlan("plan", "本地方案")).rejects.toThrow("方案已更换");
+
+    mocks.cached = saved({ userEdited: false });
+    mocks.seed.mockImplementationOnce(async () => { mocks.owner = "other-user"; return seedDoc(2000); });
+    await expect(openPlan("plan", "本地方案")).rejects.toThrow("账号已切换");
   });
   it("确认时先应用名称和用途，再布局；沿用已导入快照", async () => {
     const draft = await loadPlanConfirmation("plan", "确认测试");
@@ -130,8 +230,10 @@ describe("户型确认与布局交接", () => {
   });
 });
 
-it("已有本地方案离线打开，不请求云端方案或结构快照", async () => {
-  mocks.cached = saved(); mocks.snapshot.mockRejectedValueOnce(new Error("offline"));
+it("已有本地方案离线打开，种子与快照均失败时不阻塞且不重排", async () => {
+  mocks.cached = saved();
+  mocks.snapshot.mockRejectedValueOnce(new Error("offline"));
+  mocks.seed.mockRejectedValueOnce(new Error("offline"));
   const result = await openPlan("plan", "本地方案");
   expect(result.plan.document).toEqual(mocks.cached.document);
   expect(mocks.get).not.toHaveBeenCalled(); expect(mocks.snapshot).not.toHaveBeenCalled(); expect(mocks.source).not.toHaveBeenCalled();

@@ -598,12 +598,16 @@ function parsePlanLayoutSeed(value: unknown): PlanLayoutSeed {
   };
 }
 
-export async function readPlanLayoutSeed(structureSnapshotId: string): Promise<PlanLayoutSeed | null> {
+export async function readPlanLayoutSeed(
+  structureSnapshotId: string,
+  options?: { timeoutMs?: number },
+): Promise<PlanLayoutSeed | null> {
   try {
     const body = await request<unknown>({
       auth: true,
       method: "GET",
       path: `/api/v1/plan-layout-seeds/${encodeURIComponent(structureSnapshotId)}`,
+      ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     });
     return parsePlanLayoutSeed(body);
   } catch (error) {

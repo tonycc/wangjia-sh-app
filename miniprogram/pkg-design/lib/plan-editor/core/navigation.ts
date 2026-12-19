@@ -1,9 +1,12 @@
 // 漫游仅改变视角，结构、家具与保存文档均保持不变。
+import { isOpenShower, type WallFinish } from "@tonycc/plan-editor";
 import { clearsFloor } from "./floor-items";
 import type { Document, Point } from "./model";
 import { regions, structuralSurfaces, isConcealedRegion, type Surface, type Region } from "./projection";
 import { add, sub, mul, unit, contains, box, union, bounds, distance, projection, lerp } from "./geometry";
 import { passageTopology } from "./circulation-topology";
+/** 墙面饰面向房间内移出的距离，绘制与点选共用。 */
+export const WALL_FINISH_OFFSET_MM = 3;
 export interface WalkPose extends Point { elevation: number; yaw: number; pitch: number }
 export function walkSpace(d: Document, rs = regions(d)) {
   rs = rs.filter(r => !isConcealedRegion(r));
@@ -94,8 +97,12 @@ export function moveWalk(space: ReturnType<typeof walkSpace>, pose: WalkPose, dx
 }
 export interface Ray { origin: {x:number;y:number;z:number}; direction: {x:number;y:number;z:number} }
 export function rayPick(d: Document, ray: Ray, rs: Region[] = regions(d)): string | null {
-  let nearest=obstructionDistance(d, ray, rs), selected:string|null=null;
-  for(const [id,f] of Object.entries(d.furniture)){
+  const hit=nearestFurniture(d.furniture,ray,rs);
+  return hit&&hit.distance<obstructionDistance(d, ray, rs)?hit.id:null;
+}
+function nearestFurniture(furniture: Document["furniture"], ray: Ray, rs: Region[]): { id: string; distance: number } | null {
+  let nearest=Infinity,selected:string|null=null;
+  for(const [id,f] of Object.entries(furniture)){
     const angle=f.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),dx=ray.origin.x-f.x,dy=ray.origin.z-f.y;
     const z=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
     const origin=[dx*c+dy*s,ray.origin.y-z,-dx*s+dy*c], direction=[ray.direction.x*c+ray.direction.z*s,ray.direction.y,-ray.direction.x*s+ray.direction.z*c];
@@ -106,7 +113,25 @@ export function rayPick(d: Document, ray: Ray, rs: Region[] = regions(d)): strin
     }
     if(exit>=enter&&enter<nearest){nearest=enter;selected=id;}
   }
-  return selected;
+  return selected===null?null:{id:selected,distance:nearest};
+}
+/** 点选墙面：饰面须是射线最先碰到的物体。drawn 为画面上实际显示的结构，关闭的门扇和玻璃都算遮挡。 */
+export function wallPick(d: Document, ray: Ray, rs: Region[], finishes: WallFinish[], drawn: Surface[]): WallFinish | null {
+  const {origin:o,direction:v}=ray;
+  // 开放淋浴区画面上只有贴地的湿区，不挡后面的墙。
+  const solid=Object.fromEntries(Object.entries(d.furniture).filter(([,f])=>!isOpenShower(f)));
+  let nearest=nearestFurniture(solid,ray,rs)?.distance??Infinity,selected:WallFinish|null=null;
+  for(const f of finishes){
+    const facing=v.x*f.inward.x+v.z*f.inward.y;
+    if(facing>-1e-9)continue;
+    const start=add(f.start,mul(f.inward,WALL_FINISH_OFFSET_MM));
+    const t=((start.x-o.x)*f.inward.x+(start.y-o.z)*f.inward.y)/facing,y=o.y+t*v.y;
+    if(t<.001||t>=nearest||y<f.bottom||y>f.top)continue;
+    const length=distance(f.start,f.end),along=unit(sub(f.end,f.start));
+    const offset=(o.x+t*v.x-start.x)*along.x+(o.z+t*v.z-start.y)*along.y;
+    if(offset>=0&&offset<=length){nearest=t;selected=f;}
+  }
+  return selected&&!drawn.some(s=>surfaceDistance(ray,s)<nearest)?selected:null;
 }
 
 // 射线先与不透明结构相交；门洞使用实际分层几何，不能隔墙点选或瞬移。

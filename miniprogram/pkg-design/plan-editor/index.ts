@@ -17,6 +17,7 @@ import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
 import { Plan3D } from "../lib/plan-editor/view3d/render";
+const TAP_SLOP_PX = 5;
 type Canvas = {
   width: number;
   height: number;
@@ -44,7 +45,10 @@ Page({
     startX: number;
     startY: number;
     distance: number;
-    moved?: boolean;
+    /** 按下时的屏幕位置。 */
+    downX: number;
+    downY: number;
+    moved: boolean;
     handle?: "rotate" | null;
   } | null,
   alive: false, planId: "", planName: "",
@@ -142,8 +146,17 @@ Page({
         ? { ...menuPosition(this.viewport, item, !locked), actions: [{ id: "rotate", label: "旋转", disabled: locked }, { id: "replace", label: "替换", disabled: locked }, { id: "delete", label: "删除", disabled: locked }] } : null;
       if (this.menu) drawItemMenu(this.ctx, this.menu);
     }
-    if (this.data.mode === "3d")
-      this.three?.update(d, this.store.selected, this.roomRegions ?? undefined);
+    if (this.data.mode === "3d" && this.three) {
+      // 面板打开时 3D 画布已隐藏，方案变化后重绘一帧并更新截图，用户才能看到效果。
+      const refresh = !!this.data.drawer && !!this.canvas3d && this.drawerDocument !== this.store.document;
+      if (refresh) this.three.setVisible(true);
+      this.three.update(d, this.store.selected, this.roomRegions ?? undefined);
+      if (refresh) {
+        this.drawerDocument = this.store.document;
+        try { this.setData({ drawerPreview: this.canvas3d!.toDataURL("image/png") }); } catch { /* 关闭面板后重绘。 */ }
+        this.three.setVisible(false);
+      }
+    }
     const item = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
     const key = JSON.stringify([this.store.selected, item]);
     if (key !== this.panelKey) {
@@ -210,14 +223,15 @@ Page({
     const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q, this.data.selectedSpace) : null;
     if (this.data.mode === "2d")
       this.store.selected = id;
-    this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
+    this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, downX: p.x, downY: p.y, moved: e.touches.length > 1, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
     this.redraw();
   },
   touchMove(e: WechatMiniprogram.TouchCanvas) {
     if (!this.drag || !this.viewport || !this.store || !e.touches.length)
       return;
     const p = e.touches[0], drag = this.drag;
-    if (Math.hypot(p.x-drag.x,p.y-drag.y)>2) drag.moved=true;
+    // 按总位移判断，慢慢拖动也不会误当成点击；双指操作一律不是点击。
+    if (e.touches.length > 1 || Math.hypot(p.x-drag.downX,p.y-drag.downY)>TAP_SLOP_PX) drag.moved=true;
     if (e.touches.length > 1) {
       const distance = Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y);
       if (drag.distance) {
@@ -252,9 +266,12 @@ Page({
   },
   touchEnd() {
     const tapped = !!this.drag && !this.drag.moved;
+    let wall: string | undefined;
     if(this.data.mode==="3d"&&this.drag&&!this.drag.moved&&this.store){
-      // 漫游只查看不编辑：点击只用于瞬移到地面，点到家具不选中、不弹面板。
-      if(this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
+      wall=this.data.readonly?undefined:this.three?.pickWall(this.drag.x,this.drag.y)?.roomId;
+      // 漫游时点地面瞬移、点墙面更换材质；点到家具不选中、不弹面板。
+      if(wall)this.store.selected=null;
+      else if(this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
       else this.store.selected=this.three?.pick(this.drag.x,this.drag.y)??null;
     }
     if (this.preview && this.drag?.id && this.store) {
@@ -262,7 +279,8 @@ Page({
     this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
   } this.preview = null; this.drag = null; this.guides = []; this.redraw();
     // 2D 点选只在画布上显示操作浮窗，选中后可直接拖动；3D 不拖动家具，仍打开详情面板。
-    if (tapped && this.store?.selected && this.data.mode === "3d" && !this.data.walking) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
+    if (wall) this.openWall(wall);
+    else if (tapped && this.store?.selected && this.data.mode === "3d" && !this.data.walking) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
   clearSelection() { if (!this.store) return; this.store.selected = null; this.redraw(); },
@@ -343,7 +361,7 @@ Page({
       : sameWalls ? "平台已更新该户型的推荐布局，是否替换为最新布局？" : "平台已更新该户型的墙体，是否使用最新墙体和布局？";
     const confirmed = await new Promise<boolean | null>(resolve => wx.showModal({
       title: "发现最新推荐布局",
-      content: `${question}当前家具调整将被替换，无法恢复；你改过的空间名称会保留。`,
+      content: `${question}当前家具调整将被替换，无法恢复；你改过的空间名称和墙面会保留。`,
       // 微信限制按钮文字最多 4 个汉字，超出时弹窗无法打开。
       confirmText: "立即更新",
       cancelText: "保留当前",

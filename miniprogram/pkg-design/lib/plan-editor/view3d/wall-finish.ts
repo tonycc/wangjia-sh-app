@@ -3,9 +3,9 @@ import { wallFinishes, type WallFinish } from "@tonycc/plan-editor";
 import type { ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import { wallMaterialOf, wallMaterials, type WallMaterial } from "../core/materials";
 import type { Document } from "../core/model";
+import { WALL_FINISH_OFFSET_MM } from "../core/navigation";
 import type { Region } from "../core/projection";
 
-const OFFSET_MM = 3;
 const TEXTURE_SIZE = 256;
 
 export function wallFinishMeshes(t: ThreeNamespace, d: Document, rs: Region[], target: ThreeObject) {
@@ -23,7 +23,7 @@ function mesh(t: ThreeNamespace, d: Document, material: WallMaterial, finishes: 
     // 同一面墙会拆成多个矩形，纹理按统一的世界位置铺设才能对齐；竖直方向从房间地面起铺。
     const floor = d.rooms[roomId].floorElevation ?? 0;
     const vertex = (p: { x: number; y: number }, z: number) => {
-      positions.push(p.x + inward.x * OFFSET_MM, z, p.y + inward.y * OFFSET_MM);
+      positions.push(p.x + inward.x * WALL_FINISH_OFFSET_MM, z, p.y + inward.y * WALL_FINISH_OFFSET_MM);
       uv.push((p.x * inward.y - p.y * inward.x) / unit.width, (z - floor) / unit.height);
     };
     vertex(start, bottom); vertex(end, bottom); vertex(end, top);

@@ -1,18 +1,23 @@
 import { roomView, inRoomView } from "../lib/plan-editor/view2d/room-view";
 import type { EditorStore } from "../lib/plan-editor/core/store";
+import type { Document } from "../lib/plan-editor/core/model";
 
 import type { Plan3D } from "../lib/plan-editor/view3d/render";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
+import { wallMaterialOf, wallMaterials } from "../lib/plan-editor/core/materials";
 import { catalog } from "../lib/plan-editor/core/layout";
 import { getSelectedPlan } from "../../services/api";
 export const shellData = { drawer: "", drawerPreview: "", advancing: false, selectedSpace: "",
   spaceChoices: [] as { id: string; label: string }[],
-  furnitureChoices: [] as { id: string; label: string }[] };
+  furnitureChoices: [] as { id: string; label: string }[],
+  // 第一项为未设置时的默认墙面。
+  wallChoices: [{ id: "", label: "默认", color: "#ecece6" }, ...wallMaterials.map(({ id, label, color }) => ({ id, label, color }))],
+  wallRoom: "", wallRoomName: "", wallMaterial: "" };
 interface Host {
   data: typeof shellData & { mode: string; loading: boolean; readonly: boolean; transitioning: boolean };
   store: EditorStore | null;  three: Plan3D | null;
   ctx: CanvasRenderingContext2D | null; canvas3d: { toDataURL(type?: string): string } | null;
-  alive: boolean; planId: string;
+  alive: boolean; planId: string; drawerDocument: Document | null;
   setData(patch: Record<string, unknown>, callback?: () => void): void;
   focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
   reportError(error: unknown): void; closeDrawer(): void; openDrawer(event: WechatMiniprogram.BaseEvent): void;
@@ -20,14 +25,31 @@ interface Host {
   persistPlan(): void; deletePlan(): Promise<void>; regenerateLayout(): Promise<void>;
 }
 export const shellControls = {
+  drawerDocument: null as Document | null,
   noop() {},
+  openWall(this: Host, id: string) {
+    const room = this.store?.document.rooms[id];
+    if (!this.store || !room || this.data.readonly || this.data.mode !== "3d") return;
+    this.store.selected = null;
+    this.setData({ wallRoom: id, wallRoomName: room.name.trim() || "未命名房间", wallMaterial: wallMaterialOf(room)?.id ?? "" });
+    this.openDrawer({ currentTarget: { dataset: { drawer: "wall" } } } as unknown as WechatMiniprogram.BaseEvent);
+  },
+  chooseWall(this: Host, event: WechatMiniprogram.BaseEvent) {
+    const id = String(event.currentTarget.dataset.id ?? ""), { wallRoom } = this.data;
+    if (!this.store?.document.rooms[wallRoom] || this.data.readonly || this.data.drawer !== "wall" || !this.data.wallChoices.some(c => c.id === id)) return;
+    try {
+      // 保存与重绘由方案变更回调完成。
+      this.store.updateRoom(wallRoom, { wallMaterialId: id || null });
+      this.setData({ wallMaterial: id });
+    } catch (error) { this.reportError(error); }
+  },
   chooseView(this: Host, event: WechatMiniprogram.BaseEvent) {
     const mode = event.currentTarget.dataset.mode;
     if (!this.data.loading && !this.data.advancing && !this.data.drawer && !this.data.transitioning && ["2d", "3d"].includes(mode) && mode !== this.data.mode) void this.switchMode();
   },
   openDrawer(this: Host, event: WechatMiniprogram.BaseEvent) {
     const drawer = String(event.currentTarget.dataset.drawer);
-    if (!this.store || this.data.loading || this.data.advancing || this.data.transitioning || !["more", "room", "goods", "furniture"].includes(drawer)) return;
+    if (!this.store || this.data.loading || this.data.advancing || this.data.transitioning || !["more", "room", "goods", "furniture", "wall"].includes(drawer)) return;
     if (drawer === "room" && this.data.mode !== "2d") { wx.showToast({ title: "请在 2D 视图中选择空间", icon: "none" }); return; }
     if (drawer === this.data.drawer) { this.closeDrawer(); return; }
     this.touchCancel(); this.stopJoystick(); this.refreshControls();
@@ -42,6 +64,7 @@ export const shellControls = {
       const drawerPreview = canvas?.toDataURL("image/png");
       if (!drawerPreview?.startsWith("data:image/png")) throw Error("画布暂未就绪，请重试");
       this.three?.setVisible(false);
+      this.drawerDocument = this.store.document;
       this.setData({ drawer, drawerPreview,
         furnitureChoices: Object.entries(this.store.document.furniture).filter(([, item]) => inRoomView(this.data.mode === "2d" ? roomView(this.store!.document, this.data.selectedSpace) : undefined, item)).map(([id, item]) => ({ id, label: catalog.categories[item.categoryId]?.label ?? "家具" })) }, () => { if (drawer === "room") this.focusSpace(); });
     } catch (error) { this.reportError(error); }

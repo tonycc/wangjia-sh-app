@@ -5,6 +5,7 @@ import { regions, furnitureSurfaces } from "../miniprogram/pkg-design/lib/plan-e
 import { circulation } from "../miniprogram/pkg-design/lib/plan-editor/core/circulation";
 import { footprint, usage, mainRegions, doorZones } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-space";
 import { wallCandidates, furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
+import { isWallMounted } from "../miniprogram/pkg-design/lib/plan-editor/core/floor-items";
 import { optionalFurniture } from "../miniprogram/pkg-design/lib/plan-editor/core/optional-layout";
 import { placementProblems } from "../miniprogram/pkg-design/lib/plan-editor/core/rules";
 import { area, difference, intersection, dot, sub, normal } from "../miniprogram/pkg-design/lib/plan-editor/core/geometry";
@@ -95,7 +96,7 @@ describe("M2 默认功能组布局", () => {
   it("全部组合通路未通过时仍保留最佳家具组，不把空房当作更优解", () => {
     const d = room(); delete d.openings.d;
     const result = defaultLayout(d);
-    expect(Object.keys(result.document.furniture)).toHaveLength(4);
+    expect(Object.values(result.document.furniture).filter(f => !isWallMounted(f))).toHaveLength(4);
     expect(result.results[0].grade).toBe("需调整");
     expect(result.results[0].reasons).toContain("未识别可验证的房间入口");
   });

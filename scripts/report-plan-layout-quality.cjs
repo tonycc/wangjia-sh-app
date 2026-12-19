@@ -69,8 +69,9 @@ function run(reportFile, manifestFile, outputFile) {
       if (placement.length) invariantFailures.push({ sample: entry.id, problems: placement });
       const isRegular = (entry.tags ?? []).includes('regular');
       if (isRegular) { regular.samples.push(entry.id); if (placement.length || !regenerated.house.passed) regular.all_acceptable = false; }
+      // 期望只核对地面家具；自动墙饰以其为锚点，不影响分级。
       for (const r of rs) {
-        const result = regenerated.results.find(v => v.roomId === r.id), items = Object.values(d.furniture).filter(f => inside(f,r.polygon));
+        const result = regenerated.results.find(v => v.roomId === r.id), items = Object.values(d.furniture).filter(f => !core.isWallMounted(f) && inside(f,r.polygon));
         actual.push({ room_id:r.id, grade:result?.grade ?? '未分级', categories:counts(items), reasons:result?.reasons ?? (r.parentRoomId ? ['附属飘窗区域，默认留空'] : ['请选择房间用途']) });
         if (r.parentRoomId) attachments.push({ sample:entry.id,room:r.id,parent_room:r.parentRoomId,type:r.room.type });
         if (isRegular && !r.parentRoomId) {

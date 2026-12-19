@@ -166,7 +166,7 @@ it("摘要仅在墙体或空间名存在时变化，且不受键顺序影响", (
   expect(planLayoutSeedSignature({ ...plain, structure: unnamed, rooms } as PlanLayoutSeed)).toBe(planLayoutSeedSignature(seed));
 });
 
-/** 在左室或右室角落加墙隔出新空间；平台每次都从头分配空间标识。 */
+/** 在左室或右室角落加墙隔出新空间。 */
 function partitionSeed(x: number): { seed: PlanLayoutSeed; created: string[] } {
   const draft = draftOf(null);
   if (!draft.addWall({ x, y: 0 }, { x, y: 2500 }) || !draft.addWall({ x, y: 2500 }, { x: x < 4000 ? 0 : 9000, y: 2500 })) throw Error("样本加墙失败");
@@ -175,8 +175,11 @@ function partitionSeed(x: number): { seed: PlanLayoutSeed; created: string[] } {
 }
 
 it("运营重复使用空间标识时，用户改动不会套到别处的新空间；恢复原墙体后仍有效", async () => {
-  const first = partitionSeed(2000), second = partitionSeed(7000), reused = second.created.find(key => first.created.includes(key))!;
-  expect(reused).toBeTruthy();
+  const first = partitionSeed(2000), second = partitionSeed(7000), [reused] = first.created, [created] = second.created;
+  // 旧版管理端每次都从头分配空间标识，已保存的种子仍可能重复。
+  const rooms = second.seed.structure!.rooms;
+  rooms[reused] = rooms[created];
+  delete rooms[created];
   expect(second.seed.structure!.rooms[reused].anchor).not.toEqual(first.seed.structure!.rooms[reused].anchor);
   mocks.seed.mockResolvedValue(first.seed);
   const draft = await loadPlanConfirmation("plan", "户型");

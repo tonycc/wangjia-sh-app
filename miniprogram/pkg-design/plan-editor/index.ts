@@ -361,7 +361,7 @@ Page({
   // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，不可恢复。
   async regenerateLayout() {
     if (!this.store || this.data.readonly || this.data.transitioning) return;
-    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按平台最新户型和规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.store || !this.alive) return;
     wx.showLoading({ title: "正在生成", mask: true });
     try {

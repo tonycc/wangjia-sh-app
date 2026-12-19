@@ -100,9 +100,9 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
     const current = loaded.document;
     if (confirmation && readOnly(current)) throw new Error("请更新小程序后确认此户型");
     const document = confirmation ? applyRoomConfirmation(current, confirmation) : current;
-    const fetched: SeedFetchResult = confirmation?.seed
-      ? { ok: true, seed: confirmation.seed.value, signature: confirmation.seed.signature }
-      : await fetchSeed(document.source.structureSnapshotId);
+    // 落盘内容须与用户确认时看到的一致：确认页没取到种子时这里不补取，下次打开再同步。
+    const fetched: SeedFetchResult = !confirmation ? await fetchSeed(document.source.structureSnapshotId)
+      : confirmation.seed ? { ok: true, seed: confirmation.seed.value, signature: confirmation.seed.signature } : { ok: false };
     checkOwner(owner);
     const seed = fetched.ok ? fetched.seed : null;
     const applied = applySeedStructure(document, confirmation?.structureSync ?? newStructureSync(document), seed);

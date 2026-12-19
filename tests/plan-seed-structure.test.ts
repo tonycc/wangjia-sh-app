@@ -102,6 +102,19 @@ it("未编辑方案随运营更新墙体；用户改过的空间名保留，其�
   expect(mocks.source).not.toHaveBeenCalled();
 });
 
+it("确认页没取到种子时按所见的原始墙体保存，下次打开再换用运营墙体并保留确认名称", async () => {
+  const seed = opsSeed(500, { [left]: "书房", [right]: "客房" });
+  mocks.seed.mockRejectedValueOnce(Error("timeout")).mockResolvedValue(seed);
+  const draft = await loadPlanConfirmation("plan", "户型");
+  draft.edited.rooms[right].name = "儿童房";
+  const first = (await openPlan("plan", "户型", draft)).plan.document;
+  expect(mocks.seed).toHaveBeenCalledTimes(1);
+  expect(geometry(first)).toBe(geometry(base()));
+  const next = (await openPlan("plan", "户型")).plan.document;
+  expect(geometry(next)).toBe(geometry(draftOf(seed).document));
+  expect([next.rooms[left].name, next.rooms[right].name]).toEqual(["书房", "儿童房"]);
+});
+
 it("用户选择与运营恰好相同，运营再次改名后仍保留用户选择", async () => {
   const draft = await loadPlanConfirmation("plan", "户型");
   draft.edited.rooms[left] = { ...draft.edited.rooms[left], name: "书房", type: "study" };

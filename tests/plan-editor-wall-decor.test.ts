@@ -41,8 +41,8 @@ it("墙饰不报重叠、门区和越界，同位置的落地家具仍会报", (
   const d = room();
   d.furniture.sofa = furniture("sofa", [2400, 950, 850], 1500, 4400, 180);
   d.furniture.art = wall("wall-art", [900, 40, 600], 1500, 4880, 1300);
-  // 门上方的置物架，且有一半嵌在墙内。
-  d.furniture.shelf = wall("wall-shelf", [1000, 250, 40], 3000, 100, 2200);
+  // 门上方的置物架，背面嵌入墙内 25 mm。
+  d.furniture.shelf = wall("wall-shelf", [1000, 250, 40], 3000, 200, 2200);
   expect(doorZones(d).length).toBeGreaterThan(0);
   expect(placementProblems(d, regions(d))).toEqual([]);
 
@@ -50,6 +50,16 @@ it("墙饰不报重叠、门区和越界，同位置的落地家具仍会报", (
   const messages = placementProblems({ ...d, furniture: { ...d.furniture, shelf: cabinet } }, regions(d)).map(p => p.message);
   expect(messages.some(m => m.includes("门口通行空间"))).toBe(true);
   expect(messages.some(m => m.includes("超出可用地面"))).toBe(true);
+});
+
+it("墙饰中心不在房间内时报告", () => {
+  const d = room();
+  const check = (x: number, y: number) => {
+    d.furniture = { art: wall("wall-art", [900, 40, 600], x, y, 1300) };
+    return placementProblems(d, regions(d)).map(p => p.message);
+  };
+  expect(check(1500, 4880)).toEqual([]);
+  expect(check(1500, 5500)).toEqual(["装饰画：不在房间内"]);
 });
 
 it("低梁检查计入离地高度", () => {

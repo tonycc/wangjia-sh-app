@@ -13,9 +13,10 @@ export function placementProblems(d:Document,rs:Region[]):PlacementProblem[]{
   const result:PlacementProblem[]=[];
   const doorZones=layoutDoorZones(d);
   for(const item of entries){
-    // 墙饰挂在墙上、不占地面：只检查与低梁的冲突，不检查飘窗、地面边界和门区。
+    // 墙饰挂在墙上、不占地面：不检查飘窗、地面边界和门区，只要求中心在房间内（允许略微嵌墙）。
     const onFloor=!isWallMounted(item.f);
     if(onFloor&&rs.some(r=>r.parentRoomId&&overlapArea(item.footprint,r.polygon)>1))result.push({id:item.id,message:"家具占用附属飘窗区域"});
+    if(!onFloor&&!rs.some(r=>contains(r.polygon,{x:item.f.x,y:item.f.y})))result.push({id:item.id,message:"不在房间内"});
     if(onFloor&&outsideArea(item.footprint,available)>1)result.push({id:item.id,message:"家具超出可用地面或与墙柱重叠"});
     if(onFloor&&!isOpenShower(item.f)&&doorZones.some(p=>overlapArea(p,item.footprint)>1))result.push({id:item.id,message:"家具可能占用门口通行空间"});
     if(isOpenShower(item.f)&&!rs.some(r=>r.room.type==="bathroom"&&outsideArea(item.footprint,r.polygon)<=1))result.push({id:item.id,message:"开放式淋浴区须位于卫生间"});

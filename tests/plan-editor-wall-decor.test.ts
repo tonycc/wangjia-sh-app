@@ -75,6 +75,10 @@ it("低梁检查计入离地高度", () => {
   expect(check()).toEqual([]);
   expect(check(1600)).toEqual([]);
   expect(check(1601)).toEqual(["装饰画：家具与低梁冲突"]);
+  // 墙内的梁与北墙内侧面 y=4900 齐平，取整后略微凸出时不算相碰；真正伸进房间的仍算。
+  const inWall = (y: number) => { d.structuralElements.beam.polygon = [{ x: 0, y }, { x: 6000, y }, { x: 6000, y: 5100 }, { x: 0, y: 5100 }]; return check(1601); };
+  expect(inWall(4899.99)).toEqual([]);
+  expect(inWall(4890)).toEqual(["装饰画：家具与低梁冲突"]);
 });
 
 it("通行不合格时只标红地面家具", () => {

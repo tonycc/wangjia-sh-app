@@ -1,5 +1,5 @@
 // 漫游仅改变视角，结构、家具与保存文档均保持不变。
-import { isRug } from "./floor-items";
+import { clearsFloor } from "./floor-items";
 import type { Document, Point } from "./model";
 import { regions, structuralSurfaces, isConcealedRegion, type Surface, type Region } from "./projection";
 import { add, sub, mul, unit, contains, box, union, bounds, distance, projection, lerp } from "./geometry";
@@ -15,8 +15,8 @@ export function walkSpace(d: Document, rs = regions(d)) {
     return [box(center.x, center.y, o.width, w.thickness + 4, Math.atan2(u.y,u.x)*180/Math.PI)];
   });
   const ground = union(floor, ...thresholds);
-  // 地毯贴地可行走，不作为漫游障碍。
-  const furniture = Object.values(d.furniture).filter(f => !isRug(f));
+  // 地毯贴地可行走、墙饰不占地面，均不作为漫游障碍。
+  const furniture = Object.values(d.furniture).filter(f => !clearsFloor(f));
   const valid = (p: Point, elevation: number) => {
     if (!contains(ground,p)) return false;
     for(const rings of ground) for(const ring of rings) for(let i=0;i<ring.length;i++){
@@ -97,7 +97,7 @@ export function rayPick(d: Document, ray: Ray, rs: Region[] = regions(d)): strin
   let nearest=obstructionDistance(d, ray, rs), selected:string|null=null;
   for(const [id,f] of Object.entries(d.furniture)){
     const angle=f.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),dx=ray.origin.x-f.x,dy=ray.origin.z-f.y;
-    const z=rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0;
+    const z=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
     const origin=[dx*c+dy*s,ray.origin.y-z,-dx*s+dy*c], direction=[ray.direction.x*c+ray.direction.z*s,ray.direction.y,-ray.direction.x*s+ray.direction.z*c];
     const lo=[-f.width/2,0,-f.depth/2],hi=[f.width/2,f.height,f.depth/2];let enter=0,exit=Infinity;
     for(let axis=0;axis<3;axis++){

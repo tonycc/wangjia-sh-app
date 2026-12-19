@@ -1,4 +1,4 @@
-// r108 底层实例化：同款、同尺寸、同标高共用网格，只上传位置与角度。
+// r108 底层实例化：同款、同尺寸、同标高（含离地高度）共用网格，只上传位置与角度。
 import type { ThreeNamespace, ThreeObject, ThreeBufferGeometry, ThreeBufferAttribute, ThreeMaterial } from "threejs-miniprogram";
 import type { Document, Furniture } from "../core/model";
 import { furnitureSurfaces, type Region } from "../core/projection";
@@ -22,7 +22,7 @@ export class FurnitureInstances {
       // 选中件与已换成真实模型的家具不参与实例化。
       if(id===selected||skip.has(id))continue;
       const level=rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0;
-      const key=JSON.stringify([f.categoryId,f.presetId,f.width,f.depth,f.height,level,structureVersion]);
+      const key=JSON.stringify([f.categoryId,f.presetId,f.width,f.depth,f.height,level,f.elevation??0,structureVersion]);
       const members=groups.get(key)??[];members.push({id,furniture:f});groups.set(key,members);
     }
     const active=new Set<string>();

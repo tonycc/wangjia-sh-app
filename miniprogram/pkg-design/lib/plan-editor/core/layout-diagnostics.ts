@@ -9,6 +9,7 @@ import { catalog, reducedFurniture } from "./layout-candidates";
 import { analyzeCirculation } from "./circulation";
 import { kitchenIssues } from "./kitchen-layout";
 import { placementProblems } from "./rules";
+import { isWallMounted } from "./floor-items";
 export function layoutDiagnostics(d: Document, rs = regions(d)) {
   const analysis = analyzeCirculation(d, rs), problems = placementProblems(d, rs), problemIds = new Set(problems.map(p => p.id));
   const issues = [...problems.map(p => p.message), ...doorDirectionNotes(d)], results: { roomId: string; grade: string; reasons: string[] }[] = [];
@@ -28,7 +29,7 @@ export function layoutDiagnostics(d: Document, rs = regions(d)) {
     if (geometryProblem) reasons.push("存在家具重叠、越界或门区冲突，请检查标红家具");
     if (composition.length) entries.filter(([, f]) => ["sink", "stove", "kitchen-cabinet"].includes(f.categoryId)).forEach(([id]) => problemIds.add(id));
     // 窄门等原始结构限制只给结构提示，不把所有家具标成错误。
-    if (!check.layoutPassed && !check.structuralReasons.some(v => v.includes("未识别"))) entries.forEach(([id]) => problemIds.add(id));
+    if (!check.layoutPassed && !check.structuralReasons.some(v => v.includes("未识别"))) entries.filter(([, f]) => !isWallMounted(f)).forEach(([id]) => problemIds.add(id));
     const grade = composition.length || missing.length || !check.passed || unreachable || geometryProblem ? "需调整" : reduced ? "减配" : "完整";
     results.push({ roomId: r.id, grade, reasons });
     issues.push(`${r.room.name}：${grade}${reasons.length ? `；${reasons.join("；")}` : ""}`);

@@ -1,11 +1,11 @@
 import { roomView, inRoomView, clipRoomView } from "./room-view";
 import { structureDisplay, isDisplayAttachment } from "./structure-display";
 import { doorDirections } from "../core/door-directions";
-import { isRug } from "../core/floor-items";
+import { isRug, isWallMounted } from "../core/floor-items";
 import { handles } from "../core/handles";
 import { floorMaterials, WET_ROOM_TYPES } from "../core/materials";
 import type { Guide } from "../core/snap";
-import type { Document, Point } from "../core/model";
+import type { Document, Furniture, Point } from "../core/model";
 import { box, bounds, area, polygon, wallPolygon, add, mul, sub, unit, normal, contains, type MultiPolygon } from "../core/geometry";
 import { regions, type Region } from "../core/projection";
 import { drawFurniture } from "./symbol";
@@ -24,8 +24,8 @@ export function fit(d: Document, width: number, height: number): Viewport {
 export function screen(v: Viewport, p: Point): Point { return { x: (p.x - v.x) * v.scale + v.width / 2, y: (v.y - p.y) * v.scale + v.height / 2 }; }
 export function world(v: Viewport, p: Point): Point { return { x: (p.x - v.width / 2) / v.scale + v.x, y: (v.height / 2 - p.y) / v.scale + v.y }; }
 export function hit(d: Document, p: Point, roomId?: string): string | null { const view = roomView(d, roomId); return inRoomView(view, p) ? layered(d).reverse().find(([, f]) => inRoomView(view, f) && contains(box(f.x, f.y, f.width, f.depth, f.rotation), p))?.[0] ?? null : null; }
-// 地毯压在其他家具下方：先画地毯，点选时最后命中。
-const layered = (d: Document) => { const entries = Object.entries(d.furniture); return [...entries.filter(([, f]) => isRug(f)), ...entries.filter(([, f]) => !isRug(f))]; };
+// 地毯压在其他家具下方、墙饰挂在家具上方：依次画地毯、家具、墙饰，点选顺序相反。
+const layered = (d: Document) => { const entries = Object.entries(d.furniture); const level = (f: Furniture) => isRug(f) ? 0 : isWallMounted(f) ? 2 : 1; return [0, 1, 2].flatMap(n => entries.filter(([, f]) => level(f) === n)); };
 function fill(ctx: CanvasRenderingContext2D, p: MultiPolygon, color: string) { ctx.fillStyle = color; ctx.beginPath(); for (const poly of p)
   for (const ring of poly) {
     ring.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));

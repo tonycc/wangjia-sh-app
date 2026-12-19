@@ -534,6 +534,11 @@ function dimension(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 100_000;
 }
 
+// 离地高度范围与后端 PlanFurniture.elevation 一致。
+function elevation(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 4000;
+}
+
 function parseFurniture(value: unknown): Furniture {
   if (typeof value !== "object" || value === null) throw new Error("运营布局种子无效");
   const raw = value as Record<string, unknown>;
@@ -550,6 +555,7 @@ function parseFurniture(value: unknown): Furniture {
     !dimension(raw.width) ||
     !dimension(raw.depth) ||
     !dimension(raw.height) ||
+    (raw.elevation != null && !elevation(raw.elevation)) ||
     typeof raw.locked !== "boolean" ||
     (raw.origin !== "auto" && raw.origin !== "user")
   ) {
@@ -564,6 +570,7 @@ function parseFurniture(value: unknown): Furniture {
     width: raw.width,
     depth: raw.depth,
     height: raw.height,
+    ...(raw.elevation != null ? { elevation: raw.elevation as number } : {}),
     locked: raw.locked,
     origin: raw.origin,
   };

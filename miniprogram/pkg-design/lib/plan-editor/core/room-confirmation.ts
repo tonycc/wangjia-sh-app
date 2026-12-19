@@ -1,4 +1,4 @@
-import { clone, type Document } from "./model";
+import { clone, type Document, type PlanLayoutSeed, type StructureSync } from "./model";
 
 // 名称预设同时确定自动布局用途；自定义名称保留原用途。
 export const roomNameOptions = [
@@ -14,6 +14,9 @@ export interface RoomConfirmation {
   original: Document;
   edited: Document;
   issues: string[];
+  /** 新户型确认时已套用的运营种子；确认后沿用，保证空间标识一致。 */
+  seed?: { value: PlanLayoutSeed | null; signature: string | null };
+  structureSync?: StructureSync;
 }
 
 export function applyRoomConfirmation(current: Document, confirmation: RoomConfirmation): Document {

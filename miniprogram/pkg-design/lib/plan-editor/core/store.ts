@@ -1,4 +1,4 @@
-import { clone, readOnly, type Document, type Furniture, type PlanLayoutSeed, type Room } from "./model";
+import { clone, readOnly, type Document, type Furniture, type PlanLayoutSeed, type PlanStructure, type Room } from "./model";
 import { floors } from "./topology";
 import { catalog } from "./layout";
 import { composePlanLayout } from "./compose-layout";
@@ -8,7 +8,11 @@ import { roomTypes, floorMaterials } from "./materials";
 import { regions } from "./projection";
 import { contains } from "./geometry";
 type Collection = "furniture" | "rooms";
-type Edit = { field: Collection; id: string; before?: unknown; after?: unknown };
+type ItemEdit = { field: Collection; id: string; before?: unknown; after?: unknown };
+// 墙体、洞口和空间相互引用，整体替换、整体撤销。
+type StructureEdit = { field: "structure"; before: PlanStructure; after: PlanStructure };
+type Edit = ItemEdit | StructureEdit;
+const structureOf = ({ nodes, walls, openings, rooms }: Document): PlanStructure => ({ nodes, walls, openings, rooms });
 export class EditorStore {
   document: Document;
   selected: string | null = null;
@@ -26,8 +30,13 @@ export class EditorStore {
   private editable() { if (readOnly(this.document)) throw new Error("请更新小程序后编辑此方案"); }
   private apply(edits: Edit[], reverse = false) {
     const next = { ...this.document };
-    for (const field of new Set(edits.map(e => e.field))) next[field] = { ...this.document[field] } as never;
-    for (const edit of edits) {
+    const items = edits.filter((e): e is ItemEdit => e.field !== "structure");
+    for (const field of new Set(items.map(e => e.field))) next[field] = { ...this.document[field] } as never;
+    for (const edit of edits) if (edit.field === "structure") {
+      Object.assign(next, clone(reverse ? edit.before : edit.after));
+      this.geometry = null;
+    }
+    for (const edit of items) {
       const map = next[edit.field] as Record<string, unknown>, value = reverse ? edit.before : edit.after;
       if (value !== undefined) map[edit.id] = clone(value); else delete map[edit.id];
     }
@@ -68,9 +77,12 @@ export class EditorStore {
     return id;
   }
   // 清空全部家具（含手动调整与锁定件），按当前布局规则重新自动布局；整体记为一步编辑，可撤销。
-  regenerateLayout(seed: PlanLayoutSeed | null = null) {
+  // target 为套用运营墙体和空间名后的方案，缺省沿用当前墙体。
+  regenerateLayout(seed: PlanLayoutSeed | null = null, target: Document = this.document) {
     this.editable();
-    const before = this.document.furniture, after = composePlanLayout({ ...this.document, furniture: {} }, seed).document.furniture, edits: Edit[] = [];
+    const before = this.document.furniture, after = composePlanLayout({ ...target, furniture: {} }, seed).document.furniture, edits: Edit[] = [];
+    const from = structureOf(this.document), to = structureOf(target);
+    if (JSON.stringify(from) !== JSON.stringify(to)) edits.push({ field: "structure", before: from, after: to });
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       if (JSON.stringify(before[id]) === JSON.stringify(after[id])) continue;
       if (after[id]) this.issued.add(id);

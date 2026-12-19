@@ -58,17 +58,18 @@ describe("户型确认与布局交接", () => {
   });
   it("首次打开读取运营种子，失败时降级默认布局并记未同步；已有方案按种子变更决定是否刷新", async () => {
     const draft = await loadPlanConfirmation("plan", "确认测试");
-    expect(mocks.seed).not.toHaveBeenCalled();
+    expect(mocks.seed).toHaveBeenCalledWith(draft.original.source.structureSnapshotId, { timeoutMs: 3000 });
     await openPlan("plan", "确认测试", draft);
+    // 确认页已取得种子，确认后直接沿用。
     expect(mocks.seed).toHaveBeenCalledTimes(1);
-    expect(mocks.seed).toHaveBeenCalledWith(draft.original.source.structureSnapshotId);
     expect(mocks.layout).toHaveBeenCalledTimes(1);
     expect(mocks.save.mock.calls[0][0]).toMatchObject({ userEdited: false, seedSynced: true, seedSignature: null });
 
     mocks.layout.mockClear();
     mocks.save.mockClear();
-    mocks.seed.mockRejectedValueOnce(new Error("seed down"));
-    await expect(openPlan("plan", "确认测试", draft)).resolves.toBeTruthy();
+    mocks.seed.mockRejectedValue(new Error("seed down"));
+    const offline = await loadPlanConfirmation("plan", "确认测试");
+    await expect(openPlan("plan", "确认测试", offline)).resolves.toBeTruthy();
     expect(mocks.layout).toHaveBeenCalledTimes(1);
     expect(mocks.save.mock.calls[0][0]).toMatchObject({ userEdited: false, seedSynced: false });
 

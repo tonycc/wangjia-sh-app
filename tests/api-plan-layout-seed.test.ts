@@ -83,3 +83,41 @@ it("保留墙饰离地高度，超出范围时拒绝整包", async () => {
     await expect(readPlanLayoutSeed("s")).rejects.toThrow("运营布局种子无效");
   }
 });
+
+const structure = () => ({
+  nodes: { n1: { x: 0, y: 0 }, n2: { x: 4000, y: 0 } },
+  walls: { w1: { a: "n1", b: "n2", thickness: 200, bottom: 0, top: 2800, structure: "partition" } },
+  openings: { o1: { wallId: "w1", offset: 1000, width: 900, sill: 0, head: 2100, kind: "swing_door" } },
+  rooms: { r1: { type: "bedroom", name: "主卧", floorMaterialId: "floor-wood-1", floorElevation: 0, ceilingHeight: 2800, anchor: { x: 1, y: 1 } } },
+});
+const seedWith = (extra: object) => ({ schemaVersion: 1, catalogVersion: "1", generatorVersion: "1", furniture: {}, ...extra });
+
+it("读取运营改过的墙体和空间名，门向缺省统一为 null", async () => {
+  const value = structure(), rooms = { r1: { name: "儿童房", type: "bedroom" } };
+  respond(200, seedWith({ structure: value, rooms }));
+  const seed = (await readPlanLayoutSeed("s"))!;
+  expect(seed.rooms).toEqual(rooms);
+  expect(seed.structure).toEqual({ ...value, openings: { o1: { ...value.openings.o1, hinge: null, swingSide: null } } });
+  respond(200, seedWith({ structure: null, rooms: {} }));
+  const plain = (await readPlanLayoutSeed("s"))!;
+  expect(plain).not.toHaveProperty("structure"); expect(plain).not.toHaveProperty("rooms");
+});
+
+it.each<[string, (s: any) => void]>([
+  ["墙引用不存在的节点", s => { s.walls.w1.b = "missing"; }],
+  ["墙引用对象原型字段", s => { s.walls.w1.b = "toString"; }],
+  ["洞口引用不存在的墙", s => { s.openings.o1.wallId = "missing"; }],
+  ["墙顶不高于墙底", s => { s.walls.w1.top = 0; }],
+  ["实体墙厚度为零", s => { s.walls.w1.thickness = 0; }],
+  ["虚拟墙有厚度", s => { s.walls.w1.structure = "virtual"; }],
+  ["洞口顶不高于下沿", s => { s.openings.o1.head = 0; }],
+  ["未知洞口类型", s => { s.openings.o1.kind = "arch"; }],
+  ["未知开门方向", s => { s.openings.o1.hinge = "middle"; }],
+  ["使用保留标识", s => { s.nodes.constructor = { x: 0, y: 0 }; }],
+  ["空间缺少定位点", s => { delete s.rooms.r1.anchor; }],
+  ["缺少墙体集合", s => { delete s.walls; }],
+])("墙体无效时拒绝整包：%s", async (_name, breakIt) => {
+  const value = structure(); breakIt(value);
+  respond(200, seedWith({ structure: value }));
+  await expect(readPlanLayoutSeed("s")).rejects.toThrow("运营布局种子无效");
+});

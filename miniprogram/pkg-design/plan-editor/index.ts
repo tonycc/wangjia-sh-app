@@ -11,6 +11,8 @@ import { openPlan, type PendingSeedUpdate } from "../lib/plan-editor/platform/lo
 import { planLayoutSeedSignature, type LocalPlan, type SavePlanOptions } from "../../services/plan-document/local";
 import { EditorStore } from "../lib/plan-editor/core/store";
 import { readOnly, type Document, type PlanLayoutSeed } from "../lib/plan-editor/core/model";
+import { applySeedStructure, inferStructureSync, needsStructureBase } from "../lib/plan-editor/core/seed-structure";
+import { fetchStructureBase } from "../lib/plan-editor/platform/structure-base";
 import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
@@ -297,24 +299,35 @@ Page({
     this.localPlan.save(this.store.document);
   },
   saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
-  applyLayoutSeed(seed: PlanLayoutSeed | null, signature: string | null) {
-    if (!this.store || !this.localPlan || this.data.readonly) return;
+  async applyLayoutSeed(seed: PlanLayoutSeed | null, signature: string | null) {
+    const store = this.store, plan = this.localPlan;
+    if (!store || !plan || this.data.readonly) return;
+    let sync = plan.structureSync;
+    if (needsStructureBase(sync, seed)) {
+      const imported = await fetchStructureBase(store.document);
+      if (!this.alive || this.store !== store || this.localPlan !== plan) return;
+      sync = inferStructureSync(store.document, imported);
+    }
+    const applied = sync ? applySeedStructure(store.document, sync, seed) : null, walls = store.document.walls;
     const saveOptions: SavePlanOptions = {
       userEdited: false,
       seedSynced: true,
       seedSignature: signature,
       dismissedSeedSignature: null,
+      ...(applied ? { structureSync: applied.sync } : {}),
     };
     this.pendingSaveOptions = saveOptions;
     try {
-      this.store.regenerateLayout(seed);
+      store.regenerateLayout(seed, applied?.document);
       // 若重排前后家具完全相同，EditorStore.record 不会触发 changed 回调，此处补写元数据。
       if (this.pendingSaveOptions) {
         this.pendingSaveOptions = null;
-        this.localPlan.save(this.store.document, saveOptions);
+        plan.save(store.document, saveOptions);
       }
       this.setData({ error: "" });
-      this.redraw();
+      // 墙体变化后原选中空间可能已不存在，回到全屋并重新适配画布。
+      if (store.document.walls !== walls) { this.setData({ selectedSpace: "" }); this.focusSpace(); }
+      else this.redraw();
     } finally {
       this.pendingSaveOptions = null;
     }
@@ -322,7 +335,9 @@ Page({
   async promptSeedUpdate(update: PendingSeedUpdate) {
     const confirmed = await new Promise<boolean>(resolve => wx.showModal({
       title: "发现最新推荐布局",
-      content: "平台已更新该户型的推荐布局，是否替换为最新布局？当前手动调整将被替换。",
+      content: update.seed.structure || update.seed.rooms
+        ? "平台已更新该户型的墙体或空间，是否使用最新布局？当前家具调整将被替换，你改过的空间名称会保留。"
+        : "平台已更新该户型的推荐布局，是否替换为最新布局？当前手动调整将被替换。",
       confirmText: "使用新布局",
       cancelText: "保留当前",
       success: r => resolve(r.confirm),
@@ -331,11 +346,10 @@ Page({
     if (!this.alive || !this.localPlan) return;
     if (confirmed) {
       if (!this.store || this.data.readonly) return;
-      try {
-        this.applyLayoutSeed(update.seed, update.signature);
-      } catch (e) {
-        this.reportError(e);
-      }
+      wx.showLoading({ title: "正在更新", mask: true });
+      try { await this.applyLayoutSeed(update.seed, update.signature); }
+      catch (e) { this.reportError(e); }
+      finally { wx.hideLoading(); }
       return;
     }
     try {
@@ -353,7 +367,7 @@ Page({
     try {
       const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
       if (!this.store || !this.alive) return;
-      this.applyLayoutSeed(seed, planLayoutSeedSignature(seed));
+      await this.applyLayoutSeed(seed, planLayoutSeedSignature(seed));
     }
     catch (e) { this.reportError(e); }
     finally { wx.hideLoading(); }

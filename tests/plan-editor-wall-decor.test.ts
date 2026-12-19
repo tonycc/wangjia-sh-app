@@ -3,6 +3,8 @@ import { createScopedThreejs } from "threejs-miniprogram";
 import { emptyDocument, type Furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
 import { furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
 import { doorZones } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-space";
+import { isWallMounted } from "../miniprogram/pkg-design/lib/plan-editor/core/floor-items";
+import { defaultLayout } from "../miniprogram/pkg-design/lib/plan-editor/core/layout";
 import { layoutDiagnostics } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-diagnostics";
 import { rayPick, walkSpace } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
 import { regions } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
@@ -73,6 +75,10 @@ it("低梁检查计入离地高度", () => {
   expect(check()).toEqual([]);
   expect(check(1600)).toEqual([]);
   expect(check(1601)).toEqual(["装饰画：家具与低梁冲突"]);
+  // 墙内的梁与北墙内侧面 y=4900 齐平，取整后略微凸出时不算相碰；真正伸进房间的仍算。
+  const inWall = (y: number) => { d.structuralElements.beam.polygon = [{ x: 0, y }, { x: 6000, y }, { x: 6000, y: 5100 }, { x: 0, y: 5100 }]; return check(1601); };
+  expect(inWall(4899.99)).toEqual([]);
+  expect(inWall(4890)).toEqual(["装饰画：家具与低梁冲突"]);
 });
 
 it("通行不合格时只标红地面家具", () => {
@@ -158,4 +164,22 @@ it("种子签名识别离地高度变化，落地家具的签名与旧版一致"
   expect(planLayoutSeedSignature(seed(0))).not.toBe(planLayoutSeedSignature(seed()));
   expect(planLayoutSeedSignature(seed(null))).toBe(planLayoutSeedSignature(seed()));
   expect(planLayoutSeedSignature(seed())).toBe("v1:e1c8deb2acd87a56");
+});
+
+it("自动布局的墙饰通过小程序检查，重新布置和单间重排不重复，删除后不补回", () => {
+  const empty = room();
+  empty.openings.door.offset = 900;
+  const decor = (d: typeof empty) => Object.values(d.furniture).filter(isWallMounted);
+  const d = defaultLayout(empty).document, [art] = decor(d);
+  expect(decor(d)).toHaveLength(1);
+  expect(art).toMatchObject({ categoryId: "wall-art", origin: "auto", elevation: 1300 });
+  expect(placementProblems(d, regions(d))).toEqual([]);
+
+  const store = new EditorStore(d);
+  store.resetRoom("r");
+  expect(decor(store.document)).toEqual([art]);
+  store.regenerateLayout();
+  expect(decor(store.document)).toEqual([art]);
+  store.remove(Object.keys(store.document.furniture).find(id => isWallMounted(store.document.furniture[id]))!);
+  expect(decor(defaultLayout(store.document).document)).toEqual([]);
 });

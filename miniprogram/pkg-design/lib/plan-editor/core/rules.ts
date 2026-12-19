@@ -21,7 +21,9 @@ export function placementProblems(d:Document,rs:Region[]):PlacementProblem[]{
     if(onFloor&&!isOpenShower(item.f)&&doorZones.some(p=>overlapArea(p,item.footprint)>1))result.push({id:item.id,message:"家具可能占用门口通行空间"});
     if(isOpenShower(item.f)&&!rs.some(r=>r.room.type==="bathroom"&&outsideArea(item.footprint,r.polygon)<=1))result.push({id:item.id,message:"开放式淋浴区须位于卫生间"});
     const base=rs.find(r=>contains(r.polygon,{x:item.f.x,y:item.f.y}))?.room.floorElevation??0,bottom=base+(item.f.elevation??0);
-    if(Object.values(d.structuralElements).some(e=>e.kind==="beam"&&e.bottom!=null&&e.top!=null&&bottom+item.f.height>e.bottom&&bottom<e.top&&overlapArea(polygon(e.polygon),item.footprint)>1))result.push({id:item.id,message:"家具与低梁冲突"});
+    // 墙饰四边各收进 2mm（与平台一致），避免墙内与墙面齐平的梁因取整误差被判为相碰。
+    const body=onFloor?item.footprint:box(item.f.x,item.f.y,item.f.width-4,item.f.depth-4,item.f.rotation);
+    if(Object.values(d.structuralElements).some(e=>e.kind==="beam"&&e.bottom!=null&&e.top!=null&&bottom+item.f.height>e.bottom&&bottom<e.top&&overlapArea(polygon(e.polygon),body)>1))result.push({id:item.id,message:"家具与低梁冲突"});
   }
   for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
     const a=entries[i],b=entries[j];if(clearsFloor(a.f)||clearsFloor(b.f))continue;if(a.b.maxX<=b.b.minX||b.b.maxX<=a.b.minX||a.b.maxY<=b.b.minY||b.b.maxY<=a.b.minY)continue;

@@ -19,7 +19,7 @@ function room(type = "living_dining", width = 8000, depth = 6000): Document {
 describe("紧凑卫浴淋浴减配", () => {
   it("独立淋浴放不下时采用开放湿区，三件齐全且几何通路通过", () => {
     const input = room("bathroom", 2000, 2000), result = defaultLayout(input), d = result.document;
-    expect(Object.values(d.furniture).map(f => f.categoryId).sort()).toEqual(["shower", "toilet", "washbasin"]);
+    expect(Object.values(d.furniture).map(f => f.categoryId).sort()).toEqual(["shower", "toilet", "wall-mirror", "washbasin"]);
     expect(result.results[0].grade).toBe("完整");
     expect(result.results[0].reasons).toContain(OPEN_SHOWER_NOTE);
     expect(Object.values(d.furniture).some(isOpenShower)).toBe(true);
@@ -37,14 +37,14 @@ describe("紧凑卫浴淋浴减配", () => {
   });
   it("调整组合后 2.0×2.2 m 卫浴能保留淋浴，不沿用旧的省略结果", () => {
     const result=defaultLayout(room("bathroom",2000,2200));
-    expect(Object.values(result.document.furniture).map(f=>f.categoryId).sort()).toEqual(["shower","toilet","washbasin"]);
+    expect(Object.values(result.document.furniture).map(f=>f.categoryId).sort()).toEqual(["shower","toilet","wall-mirror","washbasin"]);
     expect(result.results[0].circulation.passed).toBe(true);
     expect(roomRequirements(result.document,regions(result.document)[0],Object.values(result.document.furniture)).omitted).toEqual([]);
   });
   it("较大卫浴仍优先生成三件，存在淋浴位置时不能用减配掩盖漏件", () => {
     const result = defaultLayout(room("bathroom", 3000, 3000)), d = result.document;
     expect(result.results[0].grade).toBe("完整");
-    expect(Object.values(d.furniture).map(f=>f.categoryId)).toEqual(["toilet","washbasin","shower"]);
+    expect(Object.values(d.furniture).map(f=>f.categoryId)).toEqual(["toilet","washbasin","shower","wall-mirror"]);
     const id=Object.keys(d.furniture).find(id=>d.furniture[id].categoryId==="shower")!;
     delete d.furniture[id];
     expect(roomRequirements(d, regions(d)[0], Object.values(d.furniture))).toMatchObject({omitted:[],missing:["shower"]});

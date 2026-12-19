@@ -64,6 +64,9 @@ declare module "threejs-miniprogram" {
     dispose(): void;
     encoding: number;
     flipY: boolean;
+    generateMipmaps: boolean;
+    magFilter: number;
+    minFilter: number;
     needsUpdate: boolean;
     repeat: ThreeVector2;
     wrapS: number;
@@ -199,6 +202,8 @@ declare module "threejs-miniprogram" {
     ShapeUtils: { triangulateShape(contour:{x:number;y:number}[],holes:{x:number;y:number}[][]):number[][] };
     DataTexture: new(data:Uint8Array,width:number,height:number,format:number)=>ThreeTexture;
     RGBFormat:number;
+    LinearFilter: number;
+    LinearMipMapLinearFilter: number;
     AmbientLight: new (color: number, intensity?: number) => ThreeObject;
     BoxGeometry: new (width: number, height: number, depth: number) => ThreeGeometry;
     Box3: new () => ThreeBox3;

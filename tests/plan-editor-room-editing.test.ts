@@ -27,3 +27,14 @@ it("房间材料和标高可撤销并原样重载，既有未知材料不阻止�
  store.undo();store.undo();expect(store.document).toEqual(d);
  expect(()=>store.updateRoom(id,{floorElevation:NaN})).toThrow("无效");expect(store.document).toEqual(d);
 });
+
+it("更换墙面材质可撤销；本来就是默认时再选默认不产生记录，未知材质不能选但已有的不影响其他修改",()=>{
+ const {d,id}=plan(),store=new EditorStore(d);
+ store.updateRoom(id,{wallMaterialId:null});expect(store.document).toEqual(d);
+ store.updateRoom(id,{wallMaterialId:"wall-tile-1"});expect(store.document.rooms[id].wallMaterialId).toBe("wall-tile-1");
+ store.undo();expect(store.document).toEqual(d);store.redo();
+ store.updateRoom(id,{wallMaterialId:null});expect(store.document.rooms[id].wallMaterialId).toBeNull();
+ expect(()=>store.updateRoom(id,{wallMaterialId:"wall-future-9"})).toThrow("房间属性无效");
+ d.rooms[id].wallMaterialId="wall-future-9";const legacy=new EditorStore(d);legacy.updateRoom(id,{name:"新名称"});
+ expect(legacy.document.rooms[id]).toMatchObject({name:"新名称",wallMaterialId:"wall-future-9"});
+});

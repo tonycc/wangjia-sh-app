@@ -10,13 +10,14 @@ export interface PlanLayoutSeed {
   catalogVersion: string;
   generatorVersion: string;
   furniture: Record<string, Furniture>;
-  /** 运营改过的空间名称和用途。 */
-  rooms?: Record<string, Pick<Room, "name" | "type">>;
+  /** 运营改过的空间名称、用途和墙面材质。 */
+  rooms?: Record<string, Pick<Room, "name" | "type" | "wallMaterialId">>;
   /** 运营改过墙体后的完整结构。 */
   structure?: PlanStructure;
 }
 export type PlanStructure = Pick<Document, "nodes" | "walls" | "openings" | "rooms">;
-export type RoomEdit = Partial<Pick<Room, "name" | "type" | "floorMaterialId" | "floorElevation" | "ceilingHeight">>;
+/** wallMaterialId 为 null 表示用户选了默认墙面，优先于运营设置。 */
+export type RoomEdit = Partial<Pick<Room, "name" | "type" | "floorMaterialId" | "wallMaterialId" | "floorElevation" | "ceilingHeight">>;
 /** 运营结构的同步状态：用户改动由当前空间与上次同步结果对比得出。 */
 export interface StructureSync {
   /** 运营改动前的原始户型，运营撤销改墙时据此还原。 */

@@ -33,12 +33,14 @@ const geometry = (d: Pick<Document, "nodes" | "walls" | "openings">) => canonica
 const left = roomId(base(), "左室"), right = roomId(base(), "右室");
 
 /** 用管理端草稿真实平移隔墙、改空间名并保存。 */
-function opsSeed(offset: number, names: Record<string, string> = {}): PlanLayoutSeed {
+function opsSeed(offset: number, names: Record<string, string> = {}, walls: Record<string, string> = {}): PlanLayoutSeed {
   const draft = draftOf(null), split = draft.wallAt({ x: 4000, y: 2500 });
   if (offset && !draft.moveWall(split!, offset)) throw Error("样本隔墙未能移动");
   for (const [key, name] of Object.entries(names)) draft.renameRoom(key, name, "study");
+  for (const [key, material] of Object.entries(walls)) draft.setRoomWall(key, material);
   return clone(draft.seed()) as PlanLayoutSeed;
 }
+const SIGNATURES = ["v1:c583f71ab899477e", "v1:c49d983be115d447", "v1:d9848b2b865811ef", "v1:7b8bfc85f2815541"];
 const storage = () => planStorage("owner", "plan");
 function saveRecord(extra: Partial<LocalPlanRecord> = {}) {
   storage().save({ id: "existing", document: composePlanLayout(base(), null).document, importIssues: [], userEdited: false, seedSynced: true, seedSignature: null, ...extra });
@@ -164,6 +166,62 @@ it("摘要仅在墙体或空间名存在时变化，且不受键顺序影响", (
   expect(new Set(all).size).toBe(4);
   // 管理端重新保存后改名只留在墙体的空间中，内容相同则摘要不变。
   expect(planLayoutSeedSignature({ ...plain, structure: unnamed, rooms } as PlanLayoutSeed)).toBe(planLayoutSeedSignature(seed));
+});
+
+it("没有墙面材质的布局摘要与旧版一致，且方案中不出现新字段", async () => {
+  const room = { type: "bedroom", name: "主卧", floorMaterialId: "floor-wood-1", floorElevation: 0, ceilingHeight: 2800, anchor: { x: 1000, y: 1000 } };
+  const plain: PlanLayoutSeed = { schemaVersion: 1, catalogVersion: "1", generatorVersion: "1", furniture: {} };
+  const rooms = { r: { name: "书房", type: "study" } };
+  const structure: PlanLayoutSeed["structure"] = { nodes: { a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } }, openings: {}, rooms: { r: room },
+    walls: { w: { a: "a", b: "b", thickness: 200, bottom: 0, top: 2800, structure: "partition" } } };
+  // 取自增加墙面材质之前的版本；变化会让已有方案误报“布局有更新”。
+  expect([plain, { ...plain, rooms }, { ...plain, structure }, { ...plain, rooms, structure }].map(planLayoutSeedSignature)).toEqual(SIGNATURES);
+  expect(planLayoutSeedSignature({ ...plain, rooms: { r: { ...rooms.r, wallMaterialId: "wall-tile-1" } } })).not.toBe(SIGNATURES[1]);
+
+  mocks.seed.mockResolvedValue(opsSeed(500, { [left]: "书房" }));
+  await openPlan("plan", "户型");
+  mocks.seed.mockResolvedValue(opsSeed(0, { [right]: "客房" }));
+  await openPlan("plan", "户型");
+  expect(JSON.stringify(storage().read())).not.toContain("wallMaterialId");
+});
+
+it.each([0, 500])("未编辑方案随运营更换墙面，撤销后恢复默认；用户改过的空间名不受影响（隔墙平移 %s）", async offset => {
+  const draft = await loadPlanConfirmation("plan", "户型");
+  draft.edited.rooms[right].name = "儿童房";
+  await openPlan("plan", "户型", draft);
+  mocks.seed.mockResolvedValue(opsSeed(offset, {}, { [left]: "wall-tile-1", [right]: "wall-wood-1" }));
+  const updated = (await openPlan("plan", "户型")).plan.document;
+  expect(updated.rooms[left].wallMaterialId).toBe("wall-tile-1");
+  expect(updated.rooms[right]).toMatchObject({ name: "儿童房", wallMaterialId: "wall-wood-1" });
+  mocks.seed.mockResolvedValue(opsSeed(offset, {}, { [right]: "wall-wood-1" }));
+  expect((await openPlan("plan", "户型")).plan.document.rooms[left]).not.toHaveProperty("wallMaterialId");
+});
+
+it("用户选的墙面优先于运营设置，选回默认也算；没选过的空间跟随运营", async () => {
+  const pick = (seed: PlanLayoutSeed | null, id: string, material: string | null) => async () => {
+    mocks.seed.mockResolvedValue(seed);
+    const { plan } = await openPlan("plan", "户型"), store = new EditorStore(plan.document);
+    store.updateRoom(id, { wallMaterialId: material });
+    plan.save(store.document, { userEdited: false });
+  };
+  await pick(null, left, "wall-paint-beige")();
+  mocks.seed.mockResolvedValue(opsSeed(500, {}, { [left]: "wall-tile-1", [right]: "wall-tile-1" }));
+  const first = (await openPlan("plan", "户型")).plan.document;
+  expect([first.rooms[left].wallMaterialId, first.rooms[right].wallMaterialId]).toEqual(["wall-paint-beige", "wall-tile-1"]);
+
+  await pick(opsSeed(500, {}, { [left]: "wall-tile-1", [right]: "wall-tile-1" }), right, null)();
+  mocks.seed.mockResolvedValue(opsSeed(300, {}, { [left]: "wall-wood-1", [right]: "wall-wood-1" }));
+  const next = (await openPlan("plan", "户型")).plan.document;
+  expect([next.rooms[left].wallMaterialId, next.rooms[right].wallMaterialId]).toEqual(["wall-paint-beige", null]);
+});
+
+it("用户在运营设置之前换过墙面又选回默认，之后仍保持默认", async () => {
+  const { plan } = await openPlan("plan", "户型"), store = new EditorStore(plan.document);
+  store.updateRoom(left, { wallMaterialId: "wall-wood-1" });
+  store.updateRoom(left, { wallMaterialId: null });
+  plan.save(store.document, { userEdited: false });
+  mocks.seed.mockResolvedValue(opsSeed(0, {}, { [left]: "wall-tile-1" }));
+  expect((await openPlan("plan", "户型")).plan.document.rooms[left].wallMaterialId).toBeNull();
 });
 
 /** 在左室或右室角落加墙隔出新空间。 */

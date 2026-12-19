@@ -21,6 +21,8 @@ function roomEdit(before: Room, after: Room): RoomEdit | null {
   const edit: RoomEdit = {
     ...(after.name !== before.name || after.type !== before.type ? { name: after.name, type: after.type } : {}),
     ...(after.floorMaterialId !== before.floorMaterialId ? { floorMaterialId: after.floorMaterialId } : {}),
+    // 从未设置与主动选回默认（null）不同，后者须覆盖运营设置。
+    ...(after.wallMaterialId !== before.wallMaterialId ? { wallMaterialId: after.wallMaterialId ?? null } : {}),
     ...(after.floorElevation !== before.floorElevation ? { floorElevation: after.floorElevation } : {}),
     ...(after.ceilingHeight !== before.ceilingHeight ? { ceilingHeight: after.ceilingHeight } : {}),
   };

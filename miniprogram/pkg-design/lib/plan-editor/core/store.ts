@@ -4,7 +4,7 @@ import { catalog } from "./layout";
 import { composePlanLayout } from "./compose-layout";
 import { resize, snapAngle } from "./editing";
 import { presets } from "./presets";
-import { roomTypes, floorMaterials } from "./materials";
+import { roomTypes, floorMaterials, wallMaterials } from "./materials";
 import { regions } from "./projection";
 import { contains } from "./geometry";
 type Collection = "furniture" | "rooms";
@@ -128,11 +128,14 @@ export class EditorStore {
     if (!item || !presets(item.categoryId).some(p => p.id === presetId)) throw new Error("请选择同类家具款式");
     this.updateFurniture(id, { presetId });
   }
-  updateRoom(id: string, patch: Partial<Pick<Room, "name" | "type" | "floorMaterialId" | "floorElevation" | "ceilingHeight">>) {
+  updateRoom(id: string, patch: Partial<Pick<Room, "name" | "type" | "floorMaterialId" | "wallMaterialId" | "floorElevation" | "ceilingHeight">>) {
     this.editable(); const before = this.document.rooms[id]; if (!before) throw new Error("房间不存在");
-    const after = { ...before, ...patch };
+    const { wallMaterialId, ...others } = patch;
+    // 本来就是默认墙面时再选默认，不算修改。
+    const after = { ...before, ...others, ...(wallMaterialId !== undefined && wallMaterialId !== (before.wallMaterialId ?? null) ? { wallMaterialId } : {}) };
     if (!after.name.trim() || after.name.length > 128 || (after.type!==before.type&&!roomTypes.some(t => t.id === after.type))
-      || (after.floorMaterialId!==before.floorMaterialId&&!floorMaterials.some(m => m.id === after.floorMaterialId)) || !Number.isFinite(after.floorElevation)
+      || (after.floorMaterialId!==before.floorMaterialId&&!floorMaterials.some(m => m.id === after.floorMaterialId))
+      || (after.wallMaterialId != null && after.wallMaterialId !== before.wallMaterialId && !wallMaterials.some(m => m.id === after.wallMaterialId)) || !Number.isFinite(after.floorElevation)
       || Math.abs(after.floorElevation) > 1e6 || !Number.isFinite(after.ceilingHeight) || after.ceilingHeight <= 0 || after.ceilingHeight > 100000) throw new Error("房间属性无效");
     if (JSON.stringify(before) !== JSON.stringify(after)) this.record([{ field: "rooms", id, before, after }]);
   }

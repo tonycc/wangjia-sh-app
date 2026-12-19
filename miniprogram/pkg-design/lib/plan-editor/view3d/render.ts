@@ -135,7 +135,7 @@ export class Plan3D {
       if(previous?.key===entityKey)continue;
       if(previous)this.releaseEntity(previous);
       if(model){
-        const elevation=rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0;
+        const elevation=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
         const group=placeModel(this.three,model,f,elevation),owned:ThreeLambertMaterial[]=[];
         // 选中件复制材质后加绿色自发光，不影响共享模板。
         if(id===selected)group.traverse(o=>{if(!o.material||Array.isArray(o.material))return;const m=(o.material as ThreeLambertMaterial).clone();m.emissive?.setHex(0x2f6040);owned.push(m);o.material=m;});

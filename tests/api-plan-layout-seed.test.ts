@@ -69,3 +69,17 @@ it("200 返回世界毫米家具表，字段不合法时拒绝整包", async () 
   respond(200, { schemaVersion: 2, catalogVersion: "1", generatorVersion: "1", furniture: {} });
   await expect(readPlanLayoutSeed("bad-schema")).rejects.toThrow("运营布局种子无效");
 });
+
+it("保留墙饰离地高度，超出范围时拒绝整包", async () => {
+  const seed = (elevation: unknown) => ({ schemaVersion: 1, catalogVersion: "1", generatorVersion: "1", furniture: { art: { ...bed, categoryId: "wall-art", elevation } } });
+  for (const value of [0, 1300, 4000]) {
+    respond(200, seed(value));
+    expect((await readPlanLayoutSeed("s"))!.furniture.art.elevation).toBe(value);
+  }
+  respond(200, seed(null));
+  expect((await readPlanLayoutSeed("s"))!.furniture.art).not.toHaveProperty("elevation");
+  for (const value of [-1, 4001, "1300"]) {
+    respond(200, seed(value));
+    await expect(readPlanLayoutSeed("s")).rejects.toThrow("运营布局种子无效");
+  }
+});

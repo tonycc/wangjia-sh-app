@@ -38,7 +38,9 @@ export function planLayoutSeedSignature(seed: PlanLayoutSeed | null): string | n
   if (!seed) return null;
   const furniture = Object.keys(seed.furniture).sort().map(id => {
     const f = seed.furniture[id];
-    return [id, f.categoryId, f.presetId, f.x, f.y, f.rotation, f.width, f.depth, f.height, f.locked, f.origin];
+    const fields = [id, f.categoryId, f.presetId, f.x, f.y, f.rotation, f.width, f.depth, f.height, f.locked, f.origin];
+    // 仅在有离地高度时追加，落地家具的摘要与旧版一致，升级后不会误报布局更新。
+    return f.elevation == null ? fields : [...fields, f.elevation];
   });
   const canonical = JSON.stringify([seed.schemaVersion, seed.catalogVersion, seed.generatorVersion, furniture]);
   return `v1:${fnv1a32(canonical, 0x811c9dc5, 0x01000193)}${fnv1a32(canonical, 0x9e3779b9, 0x85ebca6b)}`;

@@ -13,8 +13,9 @@ const extent = (s: Shape): number[] => s.kind === "rect" ? [s.x, s.y, s.x + s.wi
 const shapesOf = (category: string, size: number[]) => furnitureShapes(furniture(category, size, 0, 0, 0));
 const isRect = (s: Shape): s is Extract<Shape, { kind: "rect" }> => s.kind === "rect";
 
-it("目录全部类别都登记了现算规则，不落入占地外框兜底", () => {
-  expect(Object.keys(catalog.categories).filter(c => !shapeCategories.includes(c))).toEqual([]);
+it("除软装摆件外，目录类别都登记了现算规则，不落入占地外框兜底", () => {
+  // 软装摆件没有固定形态，平台侧同样只画占地外框。
+  expect(Object.keys(catalog.categories).filter(c => !shapeCategories.includes(c))).toEqual(["soft-decor"]);
 });
 
 it("全部类别、标准档与款式下图元不越出家具占地，尺寸均为正数", () => {

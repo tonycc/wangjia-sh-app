@@ -7,6 +7,7 @@ import { structuralSurfaces, furnitureSurfaces, regions, type Region } from "../
 import { bounds, contains, polygon } from "../core/geometry";
 import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
+import { wallFinishMeshes } from "./wall-finish";
 import { styledOpeningSurfaces } from "./openings";
 import { FurnitureModels, placeModel, type FetchModels } from "./furniture-models";
 import { ModelTemplates, wxTextureLoader } from "./model-loader";
@@ -80,7 +81,8 @@ export class Plan3D {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
     this.renderer.setClearColor(0xf7f3ec);
-    this.camera = new t.PerspectiveCamera(50, this.aspect, 1, 200000);
+    // 近裁剪面越近，远处的深度越粗，贴墙 3mm 的饰面会与墙体闪烁；漫游时离墙和家具至少 180mm。
+    this.camera = new t.PerspectiveCamera(50, this.aspect, 50, 200000);
     this.scene.add(new t.AmbientLight(0xffffff, 0.7));
     const sun = new t.DirectionalLight(0xffffff, 0.6);
     sun.position.set(10000, 20000, 10000);
@@ -118,6 +120,7 @@ export class Plan3D {
       const rs = derived ?? regions(d);
       const surfaces = structuralSurfaces(d, rs);
       surfaceMeshes(this.three,styledOpeningSurfaces(d, surfaces),this.group);
+      wallFinishMeshes(this.three,d,rs,this.group);
       this.structureKey = key; this.structureVersion++;
       const b = bounds(polygon(Object.values(d.nodes))); this.sceneBounds = b;
       if(initial)this.center = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };

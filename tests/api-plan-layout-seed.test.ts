@@ -103,6 +103,26 @@ it("读取运营改过的墙体和空间名，门向缺省统一为 null", async
   expect(plain).not.toHaveProperty("structure"); expect(plain).not.toHaveProperty("rooms");
 });
 
+it("读取运营设置的墙面材质：未设置或为 null 时不写该字段，不认识的材质保留，格式不合法时拒绝整包", async () => {
+  const seed = (wallMaterialId: unknown) => {
+    const value: any = structure(); value.rooms.r1.wallMaterialId = wallMaterialId;
+    return seedWith({ structure: value, rooms: { r1: { name: "主卧", type: "bedroom", wallMaterialId } } });
+  };
+  for (const id of ["wall-tile-1", "wall-future-9"]) {
+    respond(200, seed(id));
+    const result = (await readPlanLayoutSeed("s"))!;
+    expect([result.rooms!.r1.wallMaterialId, result.structure!.rooms.r1.wallMaterialId]).toEqual([id, id]);
+  }
+  for (const id of [null, undefined]) {
+    respond(200, seed(id));
+    expect(JSON.stringify(await readPlanLayoutSeed("s"))).not.toContain("wallMaterialId");
+  }
+  for (const id of ["", 1, {}]) {
+    respond(200, seed(id));
+    await expect(readPlanLayoutSeed("s")).rejects.toThrow("运营布局种子无效");
+  }
+});
+
 it.each<[string, (s: any) => void]>([
   ["墙引用不存在的节点", s => { s.walls.w1.b = "missing"; }],
   ["墙引用对象原型字段", s => { s.walls.w1.b = "toString"; }],

@@ -622,9 +622,17 @@ function parseOpening(raw: Record<string, unknown>): Opening {
   return { wallId, offset, width, sill, head, kind, hinge, swingSide };
 }
 
-function parseRoomName(raw: Record<string, unknown>): { name: string; type: string } {
+// 未设置时不写该字段，已有布局的摘要才不会变化。
+function parseWallMaterial(raw: Record<string, unknown>): Pick<Room, "wallMaterialId"> {
+  const { wallMaterialId } = raw;
+  if (wallMaterialId == null) return {};
+  if (!identifier(wallMaterialId)) invalidSeed();
+  return { wallMaterialId };
+}
+
+function parseRoomOverride(raw: Record<string, unknown>): Pick<Room, "name" | "type" | "wallMaterialId"> {
   if (!identifier(raw.name) || !identifier(raw.type)) invalidSeed();
-  return { name: raw.name, type: raw.type };
+  return { name: raw.name, type: raw.type, ...parseWallMaterial(raw) };
 }
 
 function parseRoom(raw: Record<string, unknown>): Room {
@@ -634,7 +642,7 @@ function parseRoom(raw: Record<string, unknown>): Room {
     !identifier(type) || typeof name !== "string" || name.length > 128 || !identifier(floorMaterialId) ||
     !coordinate(floorElevation) || !dimension(ceilingHeight) || typeof anchor !== "object" || anchor === null
   ) invalidSeed();
-  return { type, name, floorMaterialId, floorElevation, ceilingHeight, anchor: parsePoint(anchor as Record<string, unknown>) };
+  return { type, name, floorMaterialId, ...parseWallMaterial(raw), floorElevation, ceilingHeight, anchor: parsePoint(anchor as Record<string, unknown>) };
 }
 
 // 校验规则与后端 PlanStructureOverride 一致；墙体无效时拒绝整包，避免家具落在旧墙体上。
@@ -672,7 +680,7 @@ function parsePlanLayoutSeed(value: unknown): PlanLayoutSeed {
     if (!identifier(id) || RESERVED_IDS.has(id)) throw new Error("运营布局种子无效");
     furniture[id] = parseFurniture(item);
   }
-  const rooms = raw.rooms == null ? {} : parseRecord(raw.rooms, 200, parseRoomName);
+  const rooms = raw.rooms == null ? {} : parseRecord(raw.rooms, 200, parseRoomOverride);
   return {
     schemaVersion: 1,
     catalogVersion: raw.catalogVersion,

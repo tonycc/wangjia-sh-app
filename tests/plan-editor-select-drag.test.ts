@@ -21,7 +21,7 @@ function host(mode:"2d"|"3d"){
   // 视口：世界 (3000,2500) 位于屏幕 (200,300)，0.1 px/mm。
   const viewport={x:3000,y:2500,scale:.1,width:400,height:600};
   const h=Object.assign({},definition,{data:{...(definition.data as object),mode,loading:false},alive:true,store,viewport,ctx,
-    three:{busy:false,pick:()=>"sofa",update:vi.fn()},openDrawer:vi.fn(),setData(patch:object){Object.assign(this.data,patch);}}) as Record<string,any>;
+    three:{busy:false,pickWall:()=>null,pick:()=>"sofa",update:vi.fn()},openDrawer:vi.fn(),setData(patch:object){Object.assign(this.data,patch);}}) as Record<string,any>;
   return {h,store};
 }
 const tap=(h:Record<string,any>,x:number,y:number)=>{h.touchStart({touches:[{x,y}]});h.touchEnd();};

@@ -1,9 +1,10 @@
+import { wallFinishes, type WallFinish } from "@tonycc/plan-editor";
 import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera, ThreeLambertMaterial } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
-import { startWalk, moveWalk, walkSpace, rayPick, teleportPoint, roomViewpoint, type WalkPose, type Ray } from "../core/navigation";
+import { startWalk, moveWalk, walkSpace, rayPick, wallPick, teleportPoint, roomViewpoint, type WalkPose, type Ray } from "../core/navigation";
 import { birdviewDistance, distanceForScale, scaleForDistance, ease } from "./camera";
 import type { Document } from "../core/model";
-import { structuralSurfaces, furnitureSurfaces, regions, type Region } from "../core/projection";
+import { structuralSurfaces, furnitureSurfaces, regions, type Region, type Surface } from "../core/projection";
 import { bounds, contains, polygon } from "../core/geometry";
 import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
@@ -48,6 +49,9 @@ export class Plan3D {
   private flying = false;
   private savedBird: {center:{x:number;y:number};distance:number;yaw:number;pitch:number}|null=null;
   private structureVersion=0;
+  private drawn: Surface[] = [];
+  // 首次点选时计算，墙体或材质变化后重算。
+  private finishes: WallFinish[] | null = null;
   setVisible(value:boolean){this.visible=value;if(!value)this.stopFlight();}
   private stopFlight(){if(this.flight)clearInterval(this.flight);this.flight=null;this.flying=false;}
   get busy(){return this.flying;}
@@ -119,7 +123,8 @@ export class Plan3D {
       this.scene.add(this.group);
       const rs = derived ?? regions(d);
       const surfaces = structuralSurfaces(d, rs);
-      surfaceMeshes(this.three,styledOpeningSurfaces(d, surfaces),this.group);
+      this.drawn = styledOpeningSurfaces(d, surfaces); this.finishes = null;
+      surfaceMeshes(this.three,this.drawn,this.group);
       wallFinishMeshes(this.three,d,rs,this.group);
       this.structureKey = key; this.structureVersion++;
       const b = bounds(polygon(Object.values(d.nodes))); this.sceneBounds = b;
@@ -203,6 +208,12 @@ export class Plan3D {
     return {origin:{...origin,z:-origin.z},direction:{x:forward.x+right.x*nx+up.x*ny,y:forward.y+up.y*ny,z:-(forward.z+right.z*nx+up.z*ny)}};
   }
   pick(x:number,y:number){return this.document?rayPick(this.document,this.ray(x,y)):null;}
+  pickWall(x:number,y:number):WallFinish|null{
+    if(!this.document||this.flying)return null;
+    const rs=this.lastDerived??regions(this.document);
+    this.finishes??=wallFinishes(this.document,rs);
+    return wallPick(this.document,this.ray(x,y),rs,this.finishes,this.drawn);
+  }
   teleport(x:number,y:number){
     if(this.flying||!this.walk||!this.space||!this.document)return false;
     const p=teleportPoint(this.document,this.space,this.ray(x,y));if(!p)return false;

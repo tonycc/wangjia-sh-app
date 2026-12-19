@@ -27,9 +27,9 @@
     <button class="dock-item" data-drawer="goods" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/goods.svg"/><text>商品</text></button>
     <button class="next-button" bindtap="nextStep" disabled="{{loading || readonly || transitioning || advancing}}" loading="{{advancing}}"><image wx:if="{{!advancing}}" src="../assets/editor/next.svg"/><text>下一步</text></button>
   </view></view>
-  <view wx:if="{{drawer && drawer !== 'room'}}" class="drawer-mask" bindtap="closeDrawer" catchtouchmove="noop"/>
+  <view wx:if="{{drawer && drawer !== 'room'}}" class="drawer-mask {{drawer === 'wall' ? 'is-clear' : ''}}" bindtap="closeDrawer" catchtouchmove="noop"/>
   <view wx:if="{{drawer && drawer !== 'room'}}" class="drawer" catchtouchmove="noop">
-    <view class="drawer-heading"><button class="drawer-close" bindtap="closeDrawer" aria-label="关闭">×</button><text>{{drawer === 'more' ? '更多' : drawer === 'goods' ? '商品' : itemLabel}}</text></view>
+    <view class="drawer-heading"><button class="drawer-close" bindtap="closeDrawer" aria-label="关闭">×</button><text>{{drawer === 'more' ? '更多' : drawer === 'goods' ? '商品' : drawer === 'wall' ? wallRoomName : itemLabel}}</text></view>
     <scroll-view scroll-y class="drawer-body">
       <view wx:if="{{error}}" class="error">{{error}}</view>
       <view wx:if="{{drawer === 'more'}}" class="panel-content">
@@ -39,6 +39,7 @@
         </view>
       </view>
       <view wx:if="{{drawer === 'goods'}}" class="panel-content panel-grid"><button wx:for="{{furnitureChoices}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGoods">{{item.label}}</button><text wx:if="{{!furnitureChoices.length}}" class="empty">暂无家具</text></view>
+      <view wx:if="{{drawer === 'wall'}}" class="panel-content wall-grid"><button wx:for="{{wallChoices}}" wx:key="id" class="wall-option {{wallMaterial === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="chooseWall"><view class="wall-swatch" style="background: {{item.color}}"/><text>{{item.label}}</text></button></view>
       <view wx:if="{{drawer === 'furniture'}}" class="panel-content">
         <view class="panel-grid"><button wx:if="{{mode === '2d'}}" bindtap="rotateFurniture" data-delta="90" disabled="{{readonly || itemLocked}}">旋转 90°</button><picker range="{{presetChoices}}" range-key="label" bindchange="changePreset" disabled="{{readonly || itemLocked}}"><view class="picker-button">替换款式</view></picker></view>
         <view wx:if="{{mode === '2d'}}" class="field-row"><text>角度</text><input type="digit" value="{{angle}}" data-field="angle" bindinput="inputDimension" disabled="{{readonly || itemLocked}}"/><button bindtap="rotateFurniture" disabled="{{readonly || itemLocked}}">应用</button></view>

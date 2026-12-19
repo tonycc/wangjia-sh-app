@@ -1,18 +1,47 @@
-import { LocalPlan, planStorage, uuid, type LocalPlanRecord } from "../../../../services/plan-document/local";
+import {
+  isPlanUserEdited,
+  LocalPlan,
+  planLayoutSeedSignature,
+  planStorage,
+  uuid,
+  type GenerationDiagnostics,
+  type LocalPlanRecord,
+} from "../../../../services/plan-document/local";
 import { getSession, createFloorplanSnapshot, readPlanLayoutSeed } from "../../../../services/api";
-import { clone, readOnly, type Document, type PlanLayoutSeed } from "../core/model";
+import { clone, readOnly, type PlanLayoutSeed } from "../core/model";
 import { importStructure } from "../core/import";
 import { composePlanLayout } from "../core/compose-layout";
 import { applyRoomConfirmation, type RoomConfirmation } from "../core/room-confirmation";
 
-async function layoutWithSeed(document: Document) {
-  let seed: PlanLayoutSeed | null = null;
+const CACHED_SEED_CHECK_TIMEOUT_MS = 3000;
+
+export interface PendingSeedUpdate {
+  seed: PlanLayoutSeed;
+  signature: string;
+}
+
+type SeedFetchResult =
+  | { ok: true; seed: PlanLayoutSeed | null; signature: string | null }
+  | { ok: false };
+
+async function fetchSeed(structureSnapshotId: string, timeoutMs?: number): Promise<SeedFetchResult> {
   try {
-    seed = await readPlanLayoutSeed(document.source.structureSnapshotId);
+    const seed = timeoutMs === undefined
+      ? await readPlanLayoutSeed(structureSnapshotId)
+      : await readPlanLayoutSeed(structureSnapshotId, { timeoutMs });
+    return { ok: true, seed, signature: planLayoutSeedSignature(seed) };
   } catch {
-    // 首次写入不能因种子接口失败而打不开户型。
+    // 种子接口不可用或超时时静默降级，保证首次导入与离线打开不受阻塞。
+    return { ok: false };
   }
-  return composePlanLayout(document, seed);
+}
+
+function toGenerationDiagnostics(generated: ReturnType<typeof composePlanLayout>): GenerationDiagnostics {
+  return {
+    version: 1,
+    rooms: generated.results.map(({ roomId, grade, reasons, checks, combinations }) => ({ roomId, grade, reasons, checks, combinations })),
+    housePassed: generated.house.passed,
+  };
 }
 
 function ownerId() {
@@ -42,7 +71,11 @@ export async function loadPlanConfirmation(planId: string, name: string): Promis
   if (readOnly(loaded.document)) throw new Error("请更新小程序后确认此户型");
   return { owner, instanceId: loaded.cached?.id, original: loaded.document, edited: clone(loaded.document), issues: loaded.issues };
 }
-export async function openPlan(planId: string, name: string, confirmation?: RoomConfirmation) {
+export async function openPlan(planId: string, name: string, confirmation?: RoomConfirmation): Promise<{
+  plan: LocalPlan;
+  issues: string[];
+  pendingSeedUpdate?: PendingSeedUpdate;
+}> {
   const owner = ownerId();
   if (confirmation && (confirmation.owner !== owner || confirmation.original.source.kujialePlanId !== planId))
     throw new Error("账号或户型已切换，请重新确认");
@@ -52,19 +85,73 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
   const latest = planStorage(owner, planId).read(), cached = latest ?? loaded.cached;
   if (loaded.cached && !latest) throw new Error("原方案已删除，请返回后重新选择户型");
   if (confirmation?.instanceId && confirmation.instanceId !== cached?.id) throw new Error("方案已更换，请返回后重新确认空间");
-  const current = cached?.document ?? loaded.document;
-  if (confirmation && readOnly(current)) throw new Error("请更新小程序后确认此户型");
-  const document = confirmation ? applyRoomConfirmation(current, confirmation) : current;
-  const generated = cached ? undefined : await layoutWithSeed(document);
-  const record: LocalPlanRecord = {
-    id: cached?.id ?? uuid(), document: generated?.document ?? document, importIssues: loaded.issues,
-    ...(cached?.generation ? { generation: cached.generation } : {}),
+
+  if (!cached) {
+    const current = loaded.document;
+    if (confirmation && readOnly(current)) throw new Error("请更新小程序后确认此户型");
+    const document = confirmation ? applyRoomConfirmation(current, confirmation) : current;
+    const fetched = await fetchSeed(document.source.structureSnapshotId);
+    checkOwner(owner);
+    const generated = composePlanLayout(document, fetched.ok ? fetched.seed : null);
+    const record: LocalPlanRecord = {
+      id: uuid(),
+      document: generated.document,
+      importIssues: loaded.issues,
+      generation: toGenerationDiagnostics(generated),
+      userEdited: false,
+      seedSynced: fetched.ok,
+      ...(fetched.ok ? { seedSignature: fetched.signature } : {}),
+    };
+    planStorage(owner, planId).save(record);
+    return { plan: new LocalPlan(owner, planId, record), issues: loaded.issues };
+  }
+
+  if (confirmation && readOnly(cached.document)) throw new Error("请更新小程序后确认此户型");
+  // 提前校验空间确认冲突，避免无效网络请求。
+  if (confirmation) applyRoomConfirmation(cached.document, confirmation);
+
+  const fetched = readOnly(cached.document)
+    ? ({ ok: false } as const)
+    : await fetchSeed(cached.document.source.structureSnapshotId, CACHED_SEED_CHECK_TIMEOUT_MS);
+  checkOwner(owner);
+  const afterFetch = planStorage(owner, planId).read();
+  if (!afterFetch) throw new Error("原方案已删除，请返回后重新选择户型");
+  if (afterFetch.id !== cached.id) throw new Error("方案已更换，请返回后重新确认空间");
+
+  const baseDocument = confirmation ? applyRoomConfirmation(afterFetch.document, confirmation) : afterFetch.document;
+  let record: LocalPlanRecord = { ...afterFetch, document: baseDocument, importIssues: loaded.issues };
+  let dirty = Boolean(confirmation);
+  let pendingSeedUpdate: PendingSeedUpdate | undefined;
+
+  if (fetched.ok && !readOnly(baseDocument)) {
+    const unchanged = afterFetch.seedSynced === true && afterFetch.seedSignature === fetched.signature;
+    const syncedEmpty = afterFetch.seedSynced !== true && fetched.seed === null;
+    if (!unchanged) {
+      if (syncedEmpty) {
+        record = { ...record, seedSynced: true, seedSignature: null };
+        dirty = true;
+      } else if (!isPlanUserEdited(afterFetch)) {
+        const generated = composePlanLayout({ ...baseDocument, furniture: {} }, fetched.seed);
+        record = {
+          ...record,
+          document: generated.document,
+          generation: toGenerationDiagnostics(generated),
+          userEdited: false,
+          seedSynced: true,
+          seedSignature: fetched.signature,
+        };
+        delete record.dismissedSeedSignature;
+        dirty = true;
+      } else if (fetched.seed !== null && fetched.signature !== null && afterFetch.dismissedSeedSignature !== fetched.signature) {
+        pendingSeedUpdate = { seed: fetched.seed, signature: fetched.signature };
+      }
+    }
+  }
+
+  if (dirty) planStorage(owner, planId).save(record);
+  return {
+    plan: new LocalPlan(owner, planId, record),
+    issues: loaded.issues,
+    ...(pendingSeedUpdate ? { pendingSeedUpdate } : {}),
   };
-  if (generated) record.generation = {
-    version: 1,
-    rooms: generated.results.map(({ roomId, grade, reasons, checks, combinations }) => ({ roomId, grade, reasons, checks, combinations })),
-    housePassed: generated.house.passed,
-  };
-  planStorage(owner, planId).save(record);
-  return { plan: new LocalPlan(owner, planId, record), issues: loaded.issues };
 }

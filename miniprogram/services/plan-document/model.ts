@@ -23,8 +23,8 @@ export interface StructureSync {
   base: PlanStructure;
   /** 上次同步后的空间。 */
   rooms: Document["rooms"];
-  /** 历次同步累计的用户空间改动。 */
-  userRooms: Record<string, RoomEdit>;
+  /** 历次同步累计的用户空间改动；空间标识可能被运营重复使用，另以位置核对。 */
+  userRooms: Record<string, { anchor: Point; edit: RoomEdit }>;
 }
 export const CATALOG_VERSION = "1";
 export const GENERATOR_VERSION = "1";

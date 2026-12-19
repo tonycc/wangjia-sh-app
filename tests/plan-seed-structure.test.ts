@@ -157,10 +157,46 @@ it("只有家具的种子不读取原始户型", async () => {
 it("摘要仅在墙体或空间名存在时变化，且不受键顺序影响", () => {
   const seed = opsSeed(500, { [left]: "书房", [right]: "客房" });
   const { structure, rooms, ...plain } = seed;
+  const unnamed = { ...structure!, rooms: base().rooms };
   const reversed = { ...seed, rooms: Object.fromEntries(Object.entries(rooms!).reverse()), structure: { ...structure!, walls: Object.fromEntries(Object.entries(structure!.walls).reverse()) } };
   expect(planLayoutSeedSignature(reversed)).toBe(planLayoutSeedSignature(seed));
-  const all = [plain, { ...plain, rooms }, { ...plain, structure }, seed].map(value => planLayoutSeedSignature(value as PlanLayoutSeed));
+  const all = [plain, { ...plain, rooms }, { ...plain, structure: unnamed }, seed].map(value => planLayoutSeedSignature(value as PlanLayoutSeed));
   expect(new Set(all).size).toBe(4);
+  // 管理端重新保存后改名只留在墙体的空间中，内容相同则摘要不变。
+  expect(planLayoutSeedSignature({ ...plain, structure: unnamed, rooms } as PlanLayoutSeed)).toBe(planLayoutSeedSignature(seed));
+});
+
+/** 在左室或右室角落加墙隔出新空间；平台每次都从头分配空间标识。 */
+function partitionSeed(x: number): { seed: PlanLayoutSeed; created: string[] } {
+  const draft = draftOf(null);
+  if (!draft.addWall({ x, y: 0 }, { x, y: 2500 }) || !draft.addWall({ x, y: 2500 }, { x: x < 4000 ? 0 : 9000, y: 2500 })) throw Error("样本加墙失败");
+  const seed = clone(draft.seed()) as PlanLayoutSeed;
+  return { seed, created: Object.keys(seed.structure!.rooms).filter(key => key !== left && key !== right) };
+}
+
+it("运营重复使用空间标识时，用户改动不会套到别处的新空间；恢复原墙体后仍有效", async () => {
+  const first = partitionSeed(2000), second = partitionSeed(7000), reused = second.created.find(key => first.created.includes(key))!;
+  expect(reused).toBeTruthy();
+  expect(second.seed.structure!.rooms[reused].anchor).not.toEqual(first.seed.structure!.rooms[reused].anchor);
+  mocks.seed.mockResolvedValue(first.seed);
+  const draft = await loadPlanConfirmation("plan", "户型");
+  draft.edited.rooms[reused] = { ...draft.edited.rooms[reused], name: "卫生间", type: "bathroom" };
+  await openPlan("plan", "户型", draft);
+  mocks.seed.mockResolvedValue(second.seed);
+  expect((await openPlan("plan", "户型")).plan.document.rooms[reused]).toMatchObject({ name: "新建空间", type: "unknown" });
+  mocks.seed.mockResolvedValue(first.seed);
+  expect((await openPlan("plan", "户型")).plan.document.rooms[reused]).toMatchObject({ name: "卫生间", type: "bathroom" });
+});
+
+it("未编辑的已有方案进入确认页时先同步，确认所见与保存一致", async () => {
+  await openPlan("plan", "户型");
+  mocks.seed.mockResolvedValue(opsSeed(500));
+  const draft = await loadPlanConfirmation("plan", "户型");
+  expect(geometry(draft.original)).not.toBe(geometry(base()));
+  draft.edited.rooms[left].name = "儿童房";
+  const { plan } = await openPlan("plan", "户型", draft);
+  expect(geometry(plan.document)).toBe(geometry(draft.original));
+  expect(plan.document.rooms[left].name).toBe("儿童房");
 });
 
 async function editorHost(confirm: boolean) {
@@ -190,7 +226,7 @@ it("已编辑的旧方案接受更新后换用运营墙体并保留空间名，�
   expect(geometry(saved.document)).toBe(geometry(draftOf(seed).document));
   expect(saved.document.rooms[right].name).toBe("儿童房");
   expect(saved).toMatchObject({ userEdited: false });
-  expect(saved.structureSync!.userRooms[right].name).toBe("儿童房");
+  expect(saved.structureSync!.userRooms[right].edit.name).toBe("儿童房");
   host.store.undo();
   expect(host.store.document).toEqual(legacy);
   host.store.redo();
@@ -211,4 +247,45 @@ it("已编辑方案拒绝更新后保持旧墙体，单间重新布置不使用�
   (wx as any).showModal = (o: { success(r: { confirm: boolean }): void }) => o.success({ confirm: true });
   await host.resetRoom();
   expect(reset).toHaveBeenCalledWith(left, null);
+});
+
+it.each([true, false])("运营删除整份布局后询问已编辑方案是否恢复原始户型（接受：%s）", async accept => {
+  mocks.seed.mockResolvedValue(opsSeed(500));
+  const { plan } = await openPlan("plan", "户型"), moved = geometry(plan.document);
+  plan.save({ ...plan.document, name: "已编辑" });
+  mocks.seed.mockResolvedValue(null);
+  const host = await editorHost(accept), modal = (wx as any).showModal.mock.calls[0][0];
+  expect(modal.content).toContain("恢复原始户型");
+  expect(Math.max(modal.confirmText.length, modal.cancelText.length)).toBeLessThanOrEqual(4);
+  await vi.waitFor(() => expect(storage().read()).toMatchObject(accept ? { seedSignature: null, userEdited: false } : { dismissedSeedSignature: "none" }));
+  expect(geometry(host.store.document)).toBe(accept ? geometry(base()) : moved);
+  expect((await openPlan("plan", "户型")).pendingSeedUpdate).toBeUndefined();
+});
+
+it("弹窗未能打开时不记为拒绝，下次仍会询问", async () => {
+  saveRecord({ userEdited: true });
+  mocks.seed.mockResolvedValue(opsSeed(500));
+  const { pendingSeedUpdate } = await openPlan("plan", "户型");
+  const host = await editorHost(false);
+  saveRecord({ userEdited: true });
+  (wx as any).showModal = (o: { fail(): void }) => o.fail();
+  await host.promptSeedUpdate(pendingSeedUpdate);
+  expect(storage().read()).not.toHaveProperty("dismissedSeedSignature");
+});
+
+it.each([false, true])("接受更新时写盘失败会保留错误，之后补写同步记录（期间又编辑：%s）", async edited => {
+  saveRecord({ userEdited: true });
+  const seed = opsSeed(500, { [left]: "书房" }), fs = wx.getFileSystemManager();
+  mocks.seed.mockResolvedValue(seed);
+  let full = true;
+  (wx as any).getFileSystemManager = () => ({ ...fs, writeFileSync(p: string, s: string) { if (full) throw Error("ENOSPC"); (fs as any).writeFileSync(p, s); } });
+  const host = await editorHost(true);
+  await vi.waitFor(() => expect((wx as any).hideLoading).toHaveBeenCalled());
+  expect(host.data.error).toContain("ENOSPC");
+  full = false;
+  if (edited) host.store.rotate(Object.keys(host.store.document.furniture)[0], 45); else host.saveOnExit();
+  const saved = storage().read()!;
+  expect(saved).toMatchObject({ userEdited: edited, seedSignature: planLayoutSeedSignature(seed) });
+  expect(geometry(saved.document)).toBe(geometry(draftOf(seed).document));
+  expect(saved.structureSync!.userRooms).toEqual({});
 });

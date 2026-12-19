@@ -192,7 +192,7 @@ describe("户型确认与布局交接", () => {
     expect(mocks.layout).not.toHaveBeenCalled();
   });
   it("确认期间同一空间被改名时不覆盖", async () => {
-    mocks.cached = saved(); const draft = await loadPlanConfirmation("plan", "确认测试");
+    mocks.cached = saved({ seedSynced: true, seedSignature: null }); const draft = await loadPlanConfirmation("plan", "确认测试");
     draft.edited.rooms.r.name = "主卧"; mocks.cached.document.rooms.r.name = "书房";
     await expect(openPlan("plan", "确认测试", draft)).rejects.toThrow("其他位置修改");
     expect(mocks.save).not.toHaveBeenCalled();
@@ -203,12 +203,12 @@ describe("户型确认与布局交接", () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
   it("旧方案在确认期间删除时不得复活为新实例", async () => {
-    mocks.cached = saved(); const draft = await loadPlanConfirmation("plan", "确认测试"); mocks.cached = null;
+    mocks.cached = saved({ seedSynced: true, seedSignature: null }); const draft = await loadPlanConfirmation("plan", "确认测试"); mocks.cached = null;
     await expect(openPlan("plan", "确认测试", draft)).rejects.toThrow("原方案已删除");
     expect(mocks.layout).not.toHaveBeenCalled(); expect(mocks.save).not.toHaveBeenCalled();
   });
   it("旧方案实例更换时不得把确认结果写入新实例", async () => {
-    mocks.cached = saved(); const draft = await loadPlanConfirmation("plan", "确认测试"); mocks.cached.id = "replacement";
+    mocks.cached = saved({ seedSynced: true, seedSignature: null }); const draft = await loadPlanConfirmation("plan", "确认测试"); mocks.cached.id = "replacement";
     await expect(openPlan("plan", "确认测试", draft)).rejects.toThrow("方案已更换");
     expect(mocks.save).not.toHaveBeenCalled();
   });

@@ -1,9 +1,16 @@
-import { canonicalJson, clone, type Document, type PlanLayoutSeed, type PlanStructure, type RoomEdit, type StructureSync } from "./model";
+import { canonicalJson, clone, type Document, type PlanLayoutSeed, type PlanStructure, type Point, type RoomEdit, type StructureSync } from "./model";
 import { contains, distance } from "./geometry";
 import { regions } from "./projection";
 import { normalize } from "./topology";
 
 type Room = Document["rooms"][string];
+
+/** 位置仍落在同一空间内才算对应，防止标识复用后套到别的空间。 */
+function sameRoom(document: Document, id: string, anchor: Point): boolean {
+  const room = document.rooms[id];
+  if (!room) return false;
+  return distance(room.anchor, anchor) <= 1 || regions(document).some(r => r.id === id && contains(r.polygon, anchor));
+}
 
 function structureOf(document: PlanStructure): PlanStructure {
   return clone({ nodes: document.nodes, walls: document.walls, openings: document.openings, rooms: document.rooms });
@@ -35,7 +42,7 @@ export function inferStructureSync(document: Document, imported: Document): Stru
     const target = same ? id : importedRegions.find(r => contains(r.polygon, room.anchor))?.id;
     const before = target ? imported.rooms[target] : undefined;
     const edit = before && roomEdit(before, room);
-    if (target && edit) userRooms[target] = edit;
+    if (target && edit) userRooms[target] = { anchor: room.anchor, edit };
   }
   return { base: structureOf(imported), rooms: clone(document.rooms), userRooms };
 }
@@ -52,14 +59,17 @@ export function needsStructureBase(sync: StructureSync | undefined, seed: PlanLa
 export function applySeedStructure(document: Document, sync: StructureSync, seed: PlanLayoutSeed | null): { document: Document; sync: StructureSync } {
   const userRooms = clone(sync.userRooms);
   for (const [id, room] of Object.entries(document.rooms)) {
-    const edit = sync.rooms[id] && roomEdit(sync.rooms[id], room);
-    if (edit) userRooms[id] = { ...userRooms[id], ...edit };
+    const before = sync.rooms[id], edit = before && distance(before.anchor, room.anchor) <= 1 && roomEdit(before, room);
+    if (!edit) continue;
+    const previous = userRooms[id] && sameRoom(document, id, userRooms[id].anchor) ? userRooms[id].edit : {};
+    userRooms[id] = { anchor: clone(room.anchor), edit: { ...previous, ...edit } };
   }
   let next: Document = { ...document, ...clone(seed?.structure ?? sync.base) };
   if (seed?.structure) next = normalize(next, [], true);
-  for (const edits of [seed?.rooms ?? {}, userRooms])
-    for (const [id, edit] of Object.entries(edits))
-      if (next.rooms[id]) next.rooms[id] = { ...next.rooms[id], ...edit };
+  for (const [id, edit] of Object.entries(seed?.rooms ?? {}))
+    if (next.rooms[id]) next.rooms[id] = { ...next.rooms[id], ...edit };
+  for (const [id, { anchor, edit }] of Object.entries(userRooms))
+    if (sameRoom(next, id, anchor)) next.rooms[id] = { ...next.rooms[id], ...edit };
   return { document: next, sync: { base: sync.base, rooms: clone(next.rooms), userRooms } };
 }
 

@@ -35,6 +35,13 @@ function fnv1a32(input: string, seed: number, prime: number): string {
   return hash.toString(16).padStart(8, "0");
 }
 
+// 管理端重新保存时会把改名并入墙体中的空间，两种写法内容相同，摘要也应相同。
+function finalStructure({ rooms, structure }: PlanLayoutSeed) {
+  if (!structure) return { rooms };
+  const named = Object.entries(structure.rooms).map(([id, room]) => [id, { ...room, ...rooms?.[id] }]);
+  return { structure: { ...structure, rooms: Object.fromEntries(named) } };
+}
+
 /** 计算运营布局种子的确定性摘要，忽略家具键顺序，不依赖 Node crypto。 */
 export function planLayoutSeedSignature(seed: PlanLayoutSeed | null): string | null {
   if (!seed) return null;
@@ -45,10 +52,13 @@ export function planLayoutSeedSignature(seed: PlanLayoutSeed | null): string | n
     return f.elevation == null ? fields : [...fields, f.elevation];
   });
   // 同理，仅在运营改过墙体或空间名时追加。
-  const structure = seed.rooms || seed.structure ? [canonicalJson([seed.rooms ?? null, seed.structure ?? null])] : [];
+  const structure = seed.rooms || seed.structure ? [canonicalJson(finalStructure(seed))] : [];
   const canonical = JSON.stringify([seed.schemaVersion, seed.catalogVersion, seed.generatorVersion, furniture, ...structure]);
   return `v1:${fnv1a32(canonical, 0x811c9dc5, 0x01000193)}${fnv1a32(canonical, 0x9e3779b9, 0x85ebca6b)}`;
 }
+
+/** 用户拒绝“恢复原始户型”时记录的摘要；此时平台已没有种子。 */
+export const NO_SEED_SIGNATURE = "none";
 
 /** 判断方案是否经过用户手动编辑；老缓存缺省 userEdited 时按是否存在 origin="user" 家具兜底。 */
 export function isPlanUserEdited(record: Pick<LocalPlanRecord, "userEdited" | "document">): boolean {

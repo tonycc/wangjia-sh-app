@@ -135,3 +135,38 @@ it("只读方案点墙不打开面板", () => {
   expect(h.data.drawer).toBe("");
   three.dispose();
 });
+
+it("慢慢转动视角、双指缩放后松手不打开面板，手指轻微抖动仍算点击", () => {
+  const { h, three } = editor(), at = (...points: number[][]) => ({ touches: points.map(([x, y]) => ({ x, y })) });
+  h.data.walking = true; walkTo(three, {});
+  h.touchStart(at([200, 300]));
+  for (let i = 1; i <= 30; i++) h.touchMove(at([200 + i * 1.5, 300]));
+  for (let i = 29; i >= 0; i--) h.touchMove(at([200 + i * 1.5, 300]));
+  h.touchEnd(); expect(h.data.drawer).toBe("");
+  // 第一根手指不动，只移动第二根；或双指按下后直接松开。
+  h.touchStart(at([200, 300])); h.touchStart(at([200, 300], [260, 300])); h.touchMove(at([200, 300], [300, 300]));
+  h.touchEnd(); expect(h.data.drawer).toBe("");
+  h.touchStart(at([200, 300], [260, 300])); h.touchEnd(); expect(h.data.drawer).toBe("");
+  h.touchStart(at([200, 300])); h.touchMove(at([202, 301])); h.touchEnd();
+  expect(h.data.drawer).toBe("wall");
+  three.dispose();
+});
+
+it("开放淋浴区只有贴地湿区，不挡后面的墙；有隔断的淋浴房仍会挡住", () => {
+  const d = plan(), shower = furniture("shower", [900, 900, 2100], 3400, 2500, 0);
+  d.furniture.shower = { ...shower, presetId: "shower-open-1" };
+  expect(pick(d, [2000, 2500, 1600], [4000, 2500, 1600])?.roomId).toBe("left");
+  d.furniture.shower = { ...shower, presetId: "shower-1" };
+  expect(pick(d, [2000, 2500, 1600], [4000, 2500, 1600])).toBeNull();
+});
+
+it.each([["", "未命名房间"], ["  ", "未命名房间"], ["长".repeat(129), "长".repeat(129)]])("房间名为空或超长时也能更换墙面（%#）", (name, title) => {
+  const d = plan(); d.rooms.left.name = name;
+  const { h, three } = editor(d);
+  walkTo(three, {}); tap(h);
+  expect(h.data.wallRoomName).toBe(title);
+  choose(h, "wall-tile-1");
+  expect(h.store.document.rooms.left).toMatchObject({ name, wallMaterialId: "wall-tile-1" });
+  expect(() => h.store.updateRoom("left", { name: " " + name })).toThrow("房间属性无效");
+  three.dispose();
+});

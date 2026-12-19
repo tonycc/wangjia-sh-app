@@ -31,7 +31,7 @@ export const shellControls = {
     const room = this.store?.document.rooms[id];
     if (!this.store || !room || this.data.readonly || this.data.mode !== "3d") return;
     this.store.selected = null;
-    this.setData({ wallRoom: id, wallRoomName: room.name, wallMaterial: wallMaterialOf(room)?.id ?? "" });
+    this.setData({ wallRoom: id, wallRoomName: room.name.trim() || "未命名房间", wallMaterial: wallMaterialOf(room)?.id ?? "" });
     this.openDrawer({ currentTarget: { dataset: { drawer: "wall" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   chooseWall(this: Host, event: WechatMiniprogram.BaseEvent) {

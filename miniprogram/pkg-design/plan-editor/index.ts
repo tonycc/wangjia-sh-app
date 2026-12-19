@@ -17,6 +17,7 @@ import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
 import { Plan3D } from "../lib/plan-editor/view3d/render";
+const TAP_SLOP_PX = 5;
 type Canvas = {
   width: number;
   height: number;
@@ -44,7 +45,10 @@ Page({
     startX: number;
     startY: number;
     distance: number;
-    moved?: boolean;
+    /** 按下时的屏幕位置。 */
+    downX: number;
+    downY: number;
+    moved: boolean;
     handle?: "rotate" | null;
   } | null,
   alive: false, planId: "", planName: "",
@@ -219,14 +223,15 @@ Page({
     const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q, this.data.selectedSpace) : null;
     if (this.data.mode === "2d")
       this.store.selected = id;
-    this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
+    this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, downX: p.x, downY: p.y, moved: e.touches.length > 1, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
     this.redraw();
   },
   touchMove(e: WechatMiniprogram.TouchCanvas) {
     if (!this.drag || !this.viewport || !this.store || !e.touches.length)
       return;
     const p = e.touches[0], drag = this.drag;
-    if (Math.hypot(p.x-drag.x,p.y-drag.y)>2) drag.moved=true;
+    // 按总位移判断，慢慢拖动也不会误当成点击；双指操作一律不是点击。
+    if (e.touches.length > 1 || Math.hypot(p.x-drag.downX,p.y-drag.downY)>TAP_SLOP_PX) drag.moved=true;
     if (e.touches.length > 1) {
       const distance = Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y);
       if (drag.distance) {

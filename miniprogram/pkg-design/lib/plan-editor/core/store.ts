@@ -133,7 +133,8 @@ export class EditorStore {
     const { wallMaterialId, ...others } = patch;
     // 本来就是默认墙面时再选默认，不算修改。
     const after = { ...before, ...others, ...(wallMaterialId !== undefined && wallMaterialId !== (before.wallMaterialId ?? null) ? { wallMaterialId } : {}) };
-    if (!after.name.trim() || after.name.length > 128 || (after.type!==before.type&&!roomTypes.some(t => t.id === after.type))
+    // 导入的名称可能为空或超长，只在改名时校验。
+    if ((after.name !== before.name && (!after.name.trim() || after.name.length > 128)) || (after.type!==before.type&&!roomTypes.some(t => t.id === after.type))
       || (after.floorMaterialId!==before.floorMaterialId&&!floorMaterials.some(m => m.id === after.floorMaterialId))
       || (after.wallMaterialId != null && after.wallMaterialId !== before.wallMaterialId && !wallMaterials.some(m => m.id === after.wallMaterialId)) || !Number.isFinite(after.floorElevation)
       || Math.abs(after.floorElevation) > 1e6 || !Number.isFinite(after.ceilingHeight) || after.ceilingHeight <= 0 || after.ceilingHeight > 100000) throw new Error("房间属性无效");

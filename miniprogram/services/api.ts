@@ -1,6 +1,6 @@
 import type { components, paths } from "@tonycc/api-client";
 import { env } from "../config/env";
-import type { Furniture, PlanLayoutSeed } from "./plan-document/model";
+import type { Furniture, Opening, PlanLayoutSeed, PlanStructure, Point, Room, Wall } from "./plan-document/model";
 import {
   clearSession,
   getSession,
@@ -510,17 +510,19 @@ export function createFloorplanSnapshot(
 
 export async function getStructureSnapshot(
   snapshotId: string,
+  options?: { timeoutMs?: number },
 ): Promise<GetStructureSnapshotResponse> {
   return request<GetStructureSnapshotResponse>({
     auth: true,
     method: "GET",
     path: `/api/v1/structure-snapshots/${encodeURIComponent(snapshotId)}`,
+    ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
   });
 }
 
 export type { PlanLayoutSeed };
 
-const RESERVED_FURNITURE_IDS = new Set(["__proto__", "constructor", "prototype"]);
+const RESERVED_IDS = new Set(["__proto__", "constructor", "prototype"]);
 
 function identifier(value: unknown): value is string {
   return typeof value === "string" && value.length >= 1 && value.length <= 128;
@@ -576,6 +578,79 @@ function parseFurniture(value: unknown): Furniture {
   };
 }
 
+function invalidSeed(): never {
+  throw new Error("运营布局种子无效");
+}
+
+function parseRecord<T>(value: unknown, limit: number, parse: (item: Record<string, unknown>) => T): Record<string, T> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) invalidSeed();
+  const entries = Object.entries(value);
+  if (entries.length > limit) invalidSeed();
+  const result: Record<string, T> = {};
+  for (const [id, item] of entries) {
+    if (!identifier(id) || RESERVED_IDS.has(id) || typeof item !== "object" || item === null) invalidSeed();
+    result[id] = parse(item as Record<string, unknown>);
+  }
+  return result;
+}
+
+function parsePoint(raw: Record<string, unknown>): Point {
+  if (!coordinate(raw.x) || !coordinate(raw.y)) invalidSeed();
+  return { x: raw.x, y: raw.y };
+}
+
+function parseWall(raw: Record<string, unknown>): Wall {
+  const { a, b, thickness, bottom, top } = raw;
+  const structure = (["load_bearing", "partition", "unknown", "virtual"] as const).find(v => v === raw.structure);
+  if (
+    !identifier(a) || !identifier(b) || !coordinate(thickness) || thickness < 0 || thickness > 10_000 ||
+    !coordinate(bottom) || !coordinate(top) || top <= bottom ||
+    !structure || (structure === "virtual") !== (thickness === 0)
+  ) invalidSeed();
+  return { a, b, thickness, bottom, top, structure };
+}
+
+function parseOpening(raw: Record<string, unknown>): Opening {
+  const { wallId, offset, width, sill, head } = raw;
+  const kind = (["swing_door", "sliding_door", "opening", "window"] as const).find(v => v === raw.kind);
+  const hinge = raw.hinge == null ? null : (["start", "end"] as const).find(v => v === raw.hinge);
+  const swingSide = raw.swingSide == null ? null : (["left", "right"] as const).find(v => v === raw.swingSide);
+  if (
+    !identifier(wallId) || !coordinate(offset) || !dimension(width) || !coordinate(sill) || !coordinate(head) ||
+    head <= sill || !kind || hinge === undefined || swingSide === undefined
+  ) invalidSeed();
+  return { wallId, offset, width, sill, head, kind, hinge, swingSide };
+}
+
+function parseRoomName(raw: Record<string, unknown>): { name: string; type: string } {
+  if (!identifier(raw.name) || !identifier(raw.type)) invalidSeed();
+  return { name: raw.name, type: raw.type };
+}
+
+function parseRoom(raw: Record<string, unknown>): Room {
+  const { type, name, floorMaterialId, anchor } = raw;
+  const floorElevation = raw.floorElevation ?? 0, ceilingHeight = raw.ceilingHeight ?? 2800;
+  if (
+    !identifier(type) || typeof name !== "string" || name.length > 128 || !identifier(floorMaterialId) ||
+    !coordinate(floorElevation) || !dimension(ceilingHeight) || typeof anchor !== "object" || anchor === null
+  ) invalidSeed();
+  return { type, name, floorMaterialId, floorElevation, ceilingHeight, anchor: parsePoint(anchor as Record<string, unknown>) };
+}
+
+// 校验规则与后端 PlanStructureOverride 一致；墙体无效时拒绝整包，避免家具落在旧墙体上。
+function parseStructure(value: unknown): PlanStructure {
+  if (typeof value !== "object" || value === null) invalidSeed();
+  const raw = value as Record<string, unknown>;
+  const nodes = parseRecord(raw.nodes, 5000, parsePoint), walls = parseRecord(raw.walls, 5000, parseWall);
+  const openings = parseRecord(raw.openings, 1000, parseOpening), rooms = parseRecord(raw.rooms, 200, parseRoom);
+  const has = (map: object, id: string) => Object.prototype.hasOwnProperty.call(map, id);
+  if (
+    Object.values(walls).some(w => !has(nodes, w.a) || !has(nodes, w.b)) ||
+    Object.values(openings).some(o => !has(walls, o.wallId))
+  ) invalidSeed();
+  return { nodes, walls, openings, rooms };
+}
+
 function parsePlanLayoutSeed(value: unknown): PlanLayoutSeed {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("运营布局种子无效");
   const raw = value as Record<string, unknown>;
@@ -594,14 +669,17 @@ function parsePlanLayoutSeed(value: unknown): PlanLayoutSeed {
   if (entries.length > 2000) throw new Error("运营布局种子无效");
   const furniture: PlanLayoutSeed["furniture"] = {};
   for (const [id, item] of entries) {
-    if (!identifier(id) || RESERVED_FURNITURE_IDS.has(id)) throw new Error("运营布局种子无效");
+    if (!identifier(id) || RESERVED_IDS.has(id)) throw new Error("运营布局种子无效");
     furniture[id] = parseFurniture(item);
   }
+  const rooms = raw.rooms == null ? {} : parseRecord(raw.rooms, 200, parseRoomName);
   return {
     schemaVersion: 1,
     catalogVersion: raw.catalogVersion,
     generatorVersion: raw.generatorVersion,
     furniture,
+    ...(Object.keys(rooms).length ? { rooms } : {}),
+    ...(raw.structure != null ? { structure: parseStructure(raw.structure) } : {}),
   };
 }
 

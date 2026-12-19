@@ -4,8 +4,10 @@ import { roomTypes, floorMaterials } from "../lib/plan-editor/core/materials";
 import { presets } from "../lib/plan-editor/core/presets";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { contains } from "../lib/plan-editor/core/geometry";
+import { matchesSeedStructure } from "../lib/plan-editor/core/seed-structure";
 import type { Document } from "../lib/plan-editor/core/model";
 import { readPlanLayoutSeed } from "../../services/api";
+import type { LocalPlan } from "../../services/plan-document/local";
 type Regions = ReturnType<typeof regions>;
 // 空间区域只取决于结构与房间字段；拖动家具时这些字段引用不变，复用上次结果，
 // 避免 touchmove 每帧重跑多边形布尔运算。
@@ -22,7 +24,7 @@ export const controlData = { tool: "furniture", roomId: "", roomName: "", roomTy
   elevation: "0", ceiling: "2800", roomTypes, floorMaterials, roomChoices: [] as { id: string; label: string }[],
   presetChoices: [] as { id: string; label: string; color: number }[] };
 interface Host {
-  data: typeof controlData & { mode: string; readonly: boolean; transitioning?:boolean }; store: EditorStore | null; viewport: { scale: number } | null;
+  data: typeof controlData & { mode: string; readonly: boolean; transitioning?:boolean }; store: EditorStore | null; localPlan: LocalPlan | null; viewport: { scale: number } | null;
   setData(patch: Record<string, unknown>): void; redraw(): void; reportError(e: unknown): void; touchCancel(): void;
   controlsKey: string; roomFormKey:string; refreshControls(): void; loadRoom(id: string): void;
 }
@@ -78,7 +80,9 @@ export const editorControls = {
     try {
       const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
       if (!this.store || this.data.readonly) return;
-      edit(this, s => { s.resetRoom(this.data.roomId, seed); });
+      // 保留旧墙体的方案不能使用按新墙体摆放的推荐家具，改为自动布局。
+      const usable = matchesSeedStructure(this.store.document, this.localPlan?.structureSync, seed) ? seed : null;
+      edit(this, s => { s.resetRoom(this.data.roomId, usable); });
     } catch (e) { this.reportError(e); }
     finally { wx.hideLoading(); }
   },

@@ -8,9 +8,11 @@ import { snap, type Guide } from "../lib/plan-editor/core/snap";
 import { layoutDiagnostics, importNotes } from "../lib/plan-editor/core/layout-diagnostics";
 import { getSelectedPlan, readPlanLayoutSeed } from "../../services/api";
 import { openPlan, type PendingSeedUpdate } from "../lib/plan-editor/platform/local";
-import { planLayoutSeedSignature, type LocalPlan, type SavePlanOptions } from "../../services/plan-document/local";
+import { NO_SEED_SIGNATURE, planLayoutSeedSignature, type LocalPlan, type SavePlanOptions } from "../../services/plan-document/local";
 import { EditorStore } from "../lib/plan-editor/core/store";
 import { readOnly, type Document, type PlanLayoutSeed } from "../lib/plan-editor/core/model";
+import { applySeedStructure, inferStructureSync, matchesSeedStructure, needsStructureBase } from "../lib/plan-editor/core/seed-structure";
+import { fetchStructureBase } from "../lib/plan-editor/platform/structure-base";
 import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
@@ -46,7 +48,8 @@ Page({
     handle?: "rotate" | null;
   } | null,
   alive: false, planId: "", planName: "",
-  pendingSaveOptions: null as SavePlanOptions | null,
+  // 尚未写入的同步记录；写盘失败时保留，随下次保存补写。
+  pendingSaveOptions: null as SavePlanOptions | null, applyingSeed: false,
   async onLoad(options: Record<string, string>) {
     this.alive = true;
     const selected = getSelectedPlan();
@@ -61,9 +64,8 @@ Page({
       if (!this.alive) return;
       this.localPlan = plan;
       this.store = new EditorStore(plan.document, d => {
-        const saveOptions = this.pendingSaveOptions ?? undefined;
-        this.pendingSaveOptions = null;
-        try { plan.save(d, saveOptions); this.setData({ error: "" }); }
+        if (this.pendingSaveOptions && !this.applyingSeed) this.pendingSaveOptions = { ...this.pendingSaveOptions, userEdited: true };
+        try { this.savePlan(plan, d); this.setData({ error: "" }); }
         catch (e) { this.reportError(e); }
         this.redraw();
       });
@@ -294,52 +296,72 @@ Page({
     this.setData({ error: e instanceof Error ? e.message : "方案保存失败，请重试" }); },
   persistPlan() {
     if (!this.localPlan || !this.store) throw new Error("请先打开户型");
-    this.localPlan.save(this.store.document);
+    this.savePlan(this.localPlan, this.store.document);
+  },
+  savePlan(plan: LocalPlan, document: Document) {
+    plan.save(document, this.pendingSaveOptions ?? undefined);
+    this.pendingSaveOptions = null;
   },
   saveOnExit() { if (!this.localPlan || !this.store || this.data.readonly) return; try { this.persistPlan(); } catch (e) { this.reportError(e); } },
-  applyLayoutSeed(seed: PlanLayoutSeed | null, signature: string | null) {
-    if (!this.store || !this.localPlan || this.data.readonly) return;
+  async applyLayoutSeed(seed: PlanLayoutSeed | null, signature: string | null) {
+    const store = this.store, plan = this.localPlan;
+    if (!store || !plan || this.data.readonly) return;
+    let sync = plan.structureSync;
+    if (needsStructureBase(sync, seed)) {
+      const imported = await fetchStructureBase(store.document);
+      if (!this.alive || this.store !== store || this.localPlan !== plan) return;
+      sync = inferStructureSync(store.document, imported);
+    }
+    const applied = sync ? applySeedStructure(store.document, sync, seed) : null, before = store.document;
     const saveOptions: SavePlanOptions = {
       userEdited: false,
       seedSynced: true,
       seedSignature: signature,
       dismissedSeedSignature: null,
+      ...(applied ? { structureSync: applied.sync } : {}),
     };
     this.pendingSaveOptions = saveOptions;
+    this.applyingSeed = true;
     try {
-      this.store.regenerateLayout(seed);
-      // 若重排前后家具完全相同，EditorStore.record 不会触发 changed 回调，此处补写元数据。
-      if (this.pendingSaveOptions) {
-        this.pendingSaveOptions = null;
-        this.localPlan.save(this.store.document, saveOptions);
-      }
+      store.regenerateLayout(seed, applied?.document);
+      // 重排前后完全相同时不会触发 changed 回调，或回调写盘失败时，在此补写；仍失败则交由调用方提示。
+      if (this.pendingSaveOptions) this.savePlan(plan, store.document);
       this.setData({ error: "" });
-      this.redraw();
     } finally {
-      this.pendingSaveOptions = null;
+      this.applyingSeed = false;
+      // 布局未能生成时方案没有变化，不留下同步记录。
+      if (store.document === before && this.pendingSaveOptions === saveOptions) this.pendingSaveOptions = null;
+      // 墙体变化后原选中空间可能已不存在，回到全屋并重新适配画布。
+      if (store.document.walls !== before.walls) { this.setData({ selectedSpace: "" }); this.focusSpace(); }
+      else this.redraw();
     }
   },
   async promptSeedUpdate(update: PendingSeedUpdate) {
-    const confirmed = await new Promise<boolean>(resolve => wx.showModal({
+    if (!this.store || !this.localPlan) return;
+    const sameWalls = matchesSeedStructure(this.store.document, this.localPlan.structureSync, update.seed);
+    const question = !update.seed ? "平台已撤销该户型的墙体调整，是否恢复原始户型并重新布局？"
+      : sameWalls ? "平台已更新该户型的推荐布局，是否替换为最新布局？" : "平台已更新该户型的墙体，是否使用最新墙体和布局？";
+    const confirmed = await new Promise<boolean | null>(resolve => wx.showModal({
       title: "发现最新推荐布局",
-      content: "平台已更新该户型的推荐布局，是否替换为最新布局？当前手动调整将被替换。",
-      confirmText: "使用新布局",
+      content: `${question}当前家具调整将被替换，无法恢复；你改过的空间名称会保留。`,
+      // 微信限制按钮文字最多 4 个汉字，超出时弹窗无法打开。
+      confirmText: "立即更新",
       cancelText: "保留当前",
       success: r => resolve(r.confirm),
-      fail: () => resolve(false),
+      fail: () => resolve(null),
     }));
-    if (!this.alive || !this.localPlan) return;
+    // 弹窗没能打开不等于用户拒绝，下次再问。
+    if (confirmed === null || !this.alive || !this.localPlan) return;
     if (confirmed) {
       if (!this.store || this.data.readonly) return;
-      try {
-        this.applyLayoutSeed(update.seed, update.signature);
-      } catch (e) {
-        this.reportError(e);
-      }
+      wx.showLoading({ title: "正在更新", mask: true });
+      try { await this.applyLayoutSeed(update.seed, update.signature); }
+      catch (e) { this.reportError(e); }
+      finally { wx.hideLoading(); }
       return;
     }
     try {
-      this.localPlan.dismissSeedUpdate(update.signature);
+      this.localPlan.dismissSeedUpdate(update.signature ?? NO_SEED_SIGNATURE);
     } catch {
       // 忽略写盘失败，不影响用户继续编辑当前方案。
     }
@@ -347,13 +369,13 @@ Page({
   // 用户主动按当前规则重新生成布局：清空全部家具后自动布局，不可恢复。
   async regenerateLayout() {
     if (!this.store || this.data.readonly || this.data.transitioning) return;
-    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按最新规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
+    const confirmed = await new Promise<boolean>(resolve => wx.showModal({ title: "重新生成布局", content: "将清空当前全部家具（含手动调整），按平台最新户型和规则重新摆放，无法恢复。", confirmText: "重新生成", success: r => resolve(r.confirm), fail: () => resolve(false) }));
     if (!confirmed || !this.store || !this.alive) return;
     wx.showLoading({ title: "正在生成", mask: true });
     try {
       const seed = await readPlanLayoutSeed(this.store.document.source.structureSnapshotId);
       if (!this.store || !this.alive) return;
-      this.applyLayoutSeed(seed, planLayoutSeedSignature(seed));
+      await this.applyLayoutSeed(seed, planLayoutSeedSignature(seed));
     }
     catch (e) { this.reportError(e); }
     finally { wx.hideLoading(); }

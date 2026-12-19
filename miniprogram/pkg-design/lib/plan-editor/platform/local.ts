@@ -1,6 +1,7 @@
 import {
   isPlanUserEdited,
   LocalPlan,
+  NO_SEED_SIGNATURE,
   planLayoutSeedSignature,
   planStorage,
   uuid,
@@ -8,16 +9,19 @@ import {
   type LocalPlanRecord,
 } from "../../../../services/plan-document/local";
 import { getSession, createFloorplanSnapshot, readPlanLayoutSeed } from "../../../../services/api";
-import { clone, readOnly, type PlanLayoutSeed } from "../core/model";
+import { clone, readOnly, type Document, type PlanLayoutSeed } from "../core/model";
 import { importStructure } from "../core/import";
 import { composePlanLayout } from "../core/compose-layout";
 import { applyRoomConfirmation, type RoomConfirmation } from "../core/room-confirmation";
+import { applySeedStructure, inferStructureSync, matchesSeedStructure, needsStructureBase, newStructureSync } from "../core/seed-structure";
+import { fetchStructureBase } from "./structure-base";
 
 const CACHED_SEED_CHECK_TIMEOUT_MS = 3000;
 
 export interface PendingSeedUpdate {
-  seed: PlanLayoutSeed;
-  signature: string;
+  /** null 表示平台已删除布局，方案可恢复为原始户型。 */
+  seed: PlanLayoutSeed | null;
+  signature: string | null;
 }
 
 type SeedFetchResult =
@@ -66,10 +70,21 @@ async function loadPlan(owner: string, planId: string, name: string, draft?: Roo
   return { cached: null, document: imported.document, issues: imported.issues.map(i => i.message) };
 }
 export async function loadPlanConfirmation(planId: string, name: string): Promise<RoomConfirmation> {
-  const owner = ownerId(), loaded = await loadPlan(owner, planId, name);
+  const owner = ownerId(), saved = planStorage(owner, planId).read();
+  // 未编辑的方案先同步到最新，使确认时看到的与保存的一致。
+  if (saved && !readOnly(saved.document) && !isPlanUserEdited(saved)) await openPlan(planId, name);
+  const loaded = await loadPlan(owner, planId, name);
   checkOwner(owner);
   if (readOnly(loaded.document)) throw new Error("请更新小程序后确认此户型");
-  return { owner, instanceId: loaded.cached?.id, original: loaded.document, edited: clone(loaded.document), issues: loaded.issues };
+  if (!loaded.cached) {
+    // 新户型直接确认运营改过的墙体和空间名；读取失败时先确认原始户型。
+    const fetched = await fetchSeed(loaded.document.source.structureSnapshotId, CACHED_SEED_CHECK_TIMEOUT_MS);
+    checkOwner(owner);
+    const applied = applySeedStructure(loaded.document, newStructureSync(loaded.document), fetched.ok ? fetched.seed : null);
+    return { owner, original: applied.document, edited: clone(applied.document), issues: loaded.issues, structureSync: applied.sync,
+      ...(fetched.ok ? { seed: { value: fetched.seed, signature: fetched.signature } } : {}) };
+  }
+  return { owner, instanceId: loaded.cached.id, original: loaded.document, edited: clone(loaded.document), issues: loaded.issues };
 }
 export async function openPlan(planId: string, name: string, confirmation?: RoomConfirmation): Promise<{
   plan: LocalPlan;
@@ -90,9 +105,13 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
     const current = loaded.document;
     if (confirmation && readOnly(current)) throw new Error("请更新小程序后确认此户型");
     const document = confirmation ? applyRoomConfirmation(current, confirmation) : current;
-    const fetched = await fetchSeed(document.source.structureSnapshotId);
+    // 落盘内容须与用户确认时看到的一致：确认页没取到种子时这里不补取，下次打开再同步。
+    const fetched: SeedFetchResult = !confirmation ? await fetchSeed(document.source.structureSnapshotId)
+      : confirmation.seed ? { ok: true, seed: confirmation.seed.value, signature: confirmation.seed.signature } : { ok: false };
     checkOwner(owner);
-    const generated = composePlanLayout(document, fetched.ok ? fetched.seed : null);
+    const seed = fetched.ok ? fetched.seed : null;
+    const applied = applySeedStructure(document, confirmation?.structureSync ?? newStructureSync(document), seed);
+    const generated = composePlanLayout(applied.document, seed);
     const record: LocalPlanRecord = {
       id: uuid(),
       document: generated.document,
@@ -101,6 +120,7 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
       userEdited: false,
       seedSynced: fetched.ok,
       ...(fetched.ok ? { seedSignature: fetched.signature } : {}),
+      structureSync: applied.sync,
     };
     planStorage(owner, planId).save(record);
     return { plan: new LocalPlan(owner, planId, record), issues: loaded.issues };
@@ -114,6 +134,12 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
     ? ({ ok: false } as const)
     : await fetchSeed(cached.document.source.structureSnapshotId, CACHED_SEED_CHECK_TIMEOUT_MS);
   checkOwner(owner);
+  let imported: Document | null = null;
+  if (fetched.ok && fetched.signature !== cached.seedSignature && !isPlanUserEdited(cached) && needsStructureBase(cached.structureSync, fetched.seed)) {
+    // 取不到原始户型时本次不更新，下次打开重试，避免覆盖用户改过的空间名。
+    imported = await fetchStructureBase(cached.document, CACHED_SEED_CHECK_TIMEOUT_MS).catch(() => null);
+    checkOwner(owner);
+  }
   const afterFetch = planStorage(owner, planId).read();
   if (!afterFetch) throw new Error("原方案已删除，请返回后重新选择户型");
   if (afterFetch.id !== cached.id) throw new Error("方案已更换，请返回后重新确认空间");
@@ -131,18 +157,24 @@ export async function openPlan(planId: string, name: string, confirmation?: Room
         record = { ...record, seedSynced: true, seedSignature: null };
         dirty = true;
       } else if (!isPlanUserEdited(afterFetch)) {
-        const generated = composePlanLayout({ ...baseDocument, furniture: {} }, fetched.seed);
-        record = {
-          ...record,
-          document: generated.document,
-          generation: toGenerationDiagnostics(generated),
-          userEdited: false,
-          seedSynced: true,
-          seedSignature: fetched.signature,
-        };
-        delete record.dismissedSeedSignature;
-        dirty = true;
-      } else if (fetched.seed !== null && fetched.signature !== null && afterFetch.dismissedSeedSignature !== fetched.signature) {
+        const sync = afterFetch.structureSync ?? (imported ? inferStructureSync(baseDocument, imported) : undefined);
+        if (sync || !needsStructureBase(sync, fetched.seed)) {
+          const applied = sync ? applySeedStructure(baseDocument, sync, fetched.seed) : { document: baseDocument };
+          const generated = composePlanLayout({ ...applied.document, furniture: {} }, fetched.seed);
+          record = {
+            ...record,
+            document: generated.document,
+            generation: toGenerationDiagnostics(generated),
+            userEdited: false,
+            seedSynced: true,
+            seedSignature: fetched.signature,
+            ...("sync" in applied ? { structureSync: applied.sync } : {}),
+          };
+          delete record.dismissedSeedSignature;
+          dirty = true;
+        }
+      } else if (afterFetch.dismissedSeedSignature !== (fetched.signature ?? NO_SEED_SIGNATURE)
+        && (fetched.seed !== null || !matchesSeedStructure(baseDocument, afterFetch.structureSync, null))) {
         pendingSeedUpdate = { seed: fetched.seed, signature: fetched.signature };
       }
     }

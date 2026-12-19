@@ -1,5 +1,5 @@
 import { getSession } from "../api";
-import { clone, readOnly, type Document, type PlanLayoutSeed } from "./model";
+import { canonicalJson, clone, readOnly, type Document, type PlanLayoutSeed, type StructureSync } from "./model";
 
 // 仅记录首次自动生成的诊断；用户编辑后的状态仍从当前文档重新校验。
 export interface GenerationDiagnostics {
@@ -16,12 +16,14 @@ export interface LocalPlanRecord {
   seedSynced?: boolean;
   seedSignature?: string | null;
   dismissedSeedSignature?: string;
+  structureSync?: StructureSync;
 }
 export interface SavePlanOptions {
   userEdited?: boolean;
   seedSynced?: boolean;
   seedSignature?: string | null;
   dismissedSeedSignature?: string | null;
+  structureSync?: StructureSync;
 }
 
 function fnv1a32(input: string, seed: number, prime: number): string {
@@ -33,6 +35,13 @@ function fnv1a32(input: string, seed: number, prime: number): string {
   return hash.toString(16).padStart(8, "0");
 }
 
+// 管理端重新保存时会把改名并入墙体中的空间，两种写法内容相同，摘要也应相同。
+function finalStructure({ rooms, structure }: PlanLayoutSeed) {
+  if (!structure) return { rooms };
+  const named = Object.entries(structure.rooms).map(([id, room]) => [id, { ...room, ...rooms?.[id] }]);
+  return { structure: { ...structure, rooms: Object.fromEntries(named) } };
+}
+
 /** 计算运营布局种子的确定性摘要，忽略家具键顺序，不依赖 Node crypto。 */
 export function planLayoutSeedSignature(seed: PlanLayoutSeed | null): string | null {
   if (!seed) return null;
@@ -42,9 +51,14 @@ export function planLayoutSeedSignature(seed: PlanLayoutSeed | null): string | n
     // 仅在有离地高度时追加，落地家具的摘要与旧版一致，升级后不会误报布局更新。
     return f.elevation == null ? fields : [...fields, f.elevation];
   });
-  const canonical = JSON.stringify([seed.schemaVersion, seed.catalogVersion, seed.generatorVersion, furniture]);
+  // 同理，仅在运营改过墙体或空间名时追加。
+  const structure = seed.rooms || seed.structure ? [canonicalJson(finalStructure(seed))] : [];
+  const canonical = JSON.stringify([seed.schemaVersion, seed.catalogVersion, seed.generatorVersion, furniture, ...structure]);
   return `v1:${fnv1a32(canonical, 0x811c9dc5, 0x01000193)}${fnv1a32(canonical, 0x9e3779b9, 0x85ebca6b)}`;
 }
+
+/** 用户拒绝“恢复原始户型”时记录的摘要；此时平台已没有种子。 */
+export const NO_SEED_SIGNATURE = "none";
 
 /** 判断方案是否经过用户手动编辑；老缓存缺省 userEdited 时按是否存在 origin="user" 家具兜底。 */
 export function isPlanUserEdited(record: Pick<LocalPlanRecord, "userEdited" | "document">): boolean {
@@ -75,6 +89,7 @@ export function planStorage(owner: string, planId: string) {
         ...(typeof data.seedSynced === "boolean" ? { seedSynced: data.seedSynced } : {}),
         ...(data.seedSignature === null || typeof data.seedSignature === "string" ? { seedSignature: data.seedSignature } : {}),
         ...(typeof data.dismissedSeedSignature === "string" ? { dismissedSeedSignature: data.dismissedSeedSignature } : {}),
+        ...(data.structureSync?.base && data.structureSync.rooms && data.structureSync.userRooms ? { structureSync: data.structureSync } : {}),
       };
     },
     save(data: LocalPlanRecord) {
@@ -91,6 +106,7 @@ export function planStorage(owner: string, planId: string) {
 export class LocalPlan {
   constructor(readonly owner: string, readonly planId: string, private record: LocalPlanRecord) {}
   get document() { return this.record.document; }
+  get structureSync() { return this.record.structureSync; }
   get userEdited() { return isPlanUserEdited(this.record); }
   private check() {
     if (getSession()?.user_id !== this.owner) throw new Error("账号已切换，请重新打开户型");
@@ -113,6 +129,7 @@ export class LocalPlan {
       ...(typeof nextUserEdited === "boolean" ? { userEdited: nextUserEdited } : {}),
       ...(options?.seedSynced !== undefined ? { seedSynced: options.seedSynced } : {}),
       ...(options?.seedSignature !== undefined ? { seedSignature: options.seedSignature } : {}),
+      ...(options?.structureSync ? { structureSync: options.structureSync } : {}),
     };
     if (options?.dismissedSeedSignature === null) {
       delete next.dismissedSeedSignature;

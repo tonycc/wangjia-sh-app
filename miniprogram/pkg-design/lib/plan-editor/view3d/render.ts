@@ -10,6 +10,7 @@ import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
 import { wallFinishMeshes } from "./wall-finish";
 import { styledOpeningSurfaces } from "./openings";
+import { ProceduralFurniture, placeFurniture } from "./procedural-furniture";
 import { FurnitureModels, placeModel, type FetchModels } from "./furniture-models";
 import { ModelTemplates, wxTextureLoader } from "./model-loader";
 import { parseGlb } from "./glb";
@@ -40,6 +41,7 @@ export class Plan3D {
   private entities = new Map<string,{key:string;group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[]}>();
   // 真实家具模型不放进 z 镜像的参数化家具组，避免模型被镜像；坐标在摆放时转换。
   private modelGroup: ThreeObject;
+  private procedural: ProceduralFurniture;
   private models: FurnitureModels | null = null;
   private lastSelected: string | null = null;
   private lastDerived: Region[] | undefined;
@@ -79,6 +81,7 @@ export class Plan3D {
     this.scene.add(this.furniture);
     this.modelGroup = new t.Group();
     this.scene.add(this.modelGroup);
+    this.procedural = new ProceduralFurniture(t);
     this.renderer = new t.WebGLRenderer({ canvas, antialias: true });
     const instancing=!!(this.renderer.capabilities?.isWebGL2||this.renderer.extensions?.get("ANGLE_instanced_arrays"));
     this.instances=new FurnitureInstances(t,this.furniture,g=>this.release(g),instancing);
@@ -134,17 +137,20 @@ export class Plan3D {
     }
     const rs=derived??regions(d);
     const ready=this.models?.ready(d,rs)??new Map();
-    const instanced=this.instances.update(d,rs,selected,this.structureVersion,new Set(ready.keys()));
+    // 优先用真实模型，其次是共享的精细模型；两者都没有的家具才画成方块。
+    this.finishes??=wallFinishes(d,rs);
+    const detailed=this.procedural.update(d,rs,this.finishes,new Set(ready.keys()));
+    const instanced=this.instances.update(d,rs,selected,this.structureVersion,new Set([...ready.keys(),...detailed.keys()]));
     for(const [id,entry] of this.entities)if(!d.furniture[id]||instanced.has(id)){this.releaseEntity(entry);this.entities.delete(id);}
     for(const [id,f] of Object.entries(d.furniture)){
       if(instanced.has(id))continue;
-      const model=ready.get(id);
-      const entityKey=JSON.stringify([f,id===selected,this.structureVersion,model?.contentHash??null]),previous=this.entities.get(id);
+      const model=ready.get(id),detail=detailed.get(id);
+      const entityKey=JSON.stringify([f,id===selected,this.structureVersion,model?.contentHash??detail?.key??null]),previous=this.entities.get(id);
       if(previous?.key===entityKey)continue;
       if(previous)this.releaseEntity(previous);
-      if(model){
+      if(model||detail){
         const elevation=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
-        const group=placeModel(this.three,model,f,elevation),owned:ThreeLambertMaterial[]=[];
+        const group=model?placeModel(this.three,model,f,elevation):placeFurniture(detail!,f,elevation),owned:ThreeLambertMaterial[]=[];
         // 选中件复制材质后加绿色自发光，不影响共享模板。
         if(id===selected)group.traverse(o=>{if(!o.material||Array.isArray(o.material))return;const m=(o.material as ThreeLambertMaterial).clone();m.emissive?.setHex(0x2f6040);owned.push(m);o.material=m;});
         this.modelGroup.add(group);this.entities.set(id,{key:entityKey,group,shared:true,owned});continue;
@@ -248,5 +254,5 @@ export class Plan3D {
         materials.add(m);
         m.map?.dispose();m.dispose();
       } }); group.parent?.remove(group); }
-  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
+  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.procedural.dispose(); this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
 }

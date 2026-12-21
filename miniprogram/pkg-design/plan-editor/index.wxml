@@ -1,7 +1,6 @@
 <view class="editor {{drawer === 'room' ? 'space-open' : ''}}">
   <view class="view-bar">
     <view class="view-switch"><button class="view-tab {{mode === '2d' ? 'active' : ''}}" data-mode="2d" bindtap="chooseView" disabled="{{loading || transitioning || advancing}}">2D</button><button class="view-tab {{mode === '3d' ? 'active' : ''}}" data-mode="3d" bindtap="chooseView" disabled="{{loading || transitioning || advancing}}">3D</button></view>
-    <button wx:if="{{mode === '3d' && !transitioning}}" class="walk-toggle {{walking ? 'active' : ''}}" bindtap="toggleWalk" disabled="{{loading || advancing}}"><image src="../assets/editor/walk.svg"/><text>{{walking ? '退出漫游' : '漫游'}}</text></button>
   </view>
   <view wx:if="{{error || readonly}}" class="error">{{error || '此方案版本较新，请更新小程序后编辑。'}}</view>
   <view class="viewport">
@@ -18,10 +17,7 @@
       </scroll-view>
     </view>
   </view>
-  <view class="dock-area"><view wx:if="{{mode === '3d' && walking}}" class="dock walk-dock">
-    <view class="walk-pad" catchtouchstart="joystickStart" catchtouchmove="joystickMove" catchtouchend="stopJoystick" catchtouchcancel="stopJoystick"><view class="walk-knob" style="transform: translate({{joystickX * 0.5}}px, {{joystickY * 0.5}}px)"/></view>
-    <scroll-view scroll-x class="walk-rooms" enhanced show-scrollbar="{{false}}"><view class="walk-room-list"><button wx:for="{{walkRooms}}" wx:key="id" class="walk-room {{walkRoom === item.id ? 'is-active' : ''}}" data-id="{{item.id}}" bindtap="goWalkRoom">{{item.label}}</button></view></scroll-view>
-  </view><view wx:else class="dock">
+  <view class="dock-area"><view class="dock">
     <button class="dock-item" data-drawer="more" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/more.svg"/><text>更多</text></button>
     <button class="dock-item" data-drawer="room" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/room.svg"/><text>空间</text></button>
     <button class="dock-item" data-drawer="goods" bindtap="openDrawer" disabled="{{loading || transitioning || advancing}}"><image src="../assets/editor/goods.svg"/><text>商品</text></button>

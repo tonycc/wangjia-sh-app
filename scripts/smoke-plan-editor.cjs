@@ -220,7 +220,7 @@ const watchdog = setTimeout(() => {
   if (errors.length) throw new Error(`检测到 ${errors.length} 条小程序运行异常`);
   report.status = sample ? 'provided_sample_simulator_smoke_passed' : synthetic ? 'synthetic_simulator_smoke_passed' : 'simulator_smoke_passed';
   if (performanceEnabled) report.performance_note = '开发者工具真实画布：6轮预热、10轮测量；自动化端间隔50ms触发2D页面重绘/3D相机交互，记录CPU提交耗时；不代表GPU完成耗时或真机FPS。后台模拟器定时器受限，不报告帧率。';
-  if (editingEnabled) report.editing_note = '真实微信移动、旋转、替换、撤销及漫游处理，合成数据且不保存；不等于 M2 全量功能、布局质量或真机验收。';
+  if (editingEnabled) report.editing_note = '真实微信移动、旋转、替换与撤销处理，合成数据且不保存；不等于 M2 全量功能、布局质量或真机验收。';
   report.note = '只证明当前模拟器的 2D/3D 初始化；不等于保存联调、10 套样本或真机帧率验收。';
 })().catch(error => {
   report.error = error.message;

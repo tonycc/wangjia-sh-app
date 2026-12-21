@@ -82,12 +82,12 @@ function editor(d = plan()) {
 }
 const tap = (h: Record<string, any>) => { h.touchStart({ touches: [{ x: 200, y: 300 }] }); h.touchEnd(); };
 const choose = (h: Record<string, any>, id: string) => h.chooseWall({ currentTarget: { dataset: { id } } });
-const walkTo = (three: Plan3D, pose: object) => { (three as any).walk = { x: 2000, y: 2500, elevation: 0, yaw: Math.PI / 2, pitch: 0, ...pose }; three.draw(); };
+const aimWall = (three: Plan3D) => { Object.assign(three as any, { center: { x: 2000, y: 4900 }, targetHeight: 1500, distance: 8000, yaw: 0, pitch: 0.6 }); three.draw(); };
 
-it("漫游时点墙打开该房间的面板，每次更换都保存并刷新截图，关闭后位置和视角不变", () => {
+it("3D 点墙打开该房间的面板，每次更换都保存并刷新截图，关闭后视角不变", () => {
   const { h, three, frames, changed } = editor();
-  h.data.walking = true; h.store.selected = null; walkTo(three, {});
-  const pose = three.walkPose;
+  h.store.selected = null; aimWall(three);
+  const view = three.view2d;
   tap(h);
   expect(h.data).toMatchObject({ drawer: "wall", wallRoom: "left", wallRoomName: "左室", wallMaterial: "" });
   expect(frames).toHaveLength(1);
@@ -100,20 +100,10 @@ it("漫游时点墙打开该房间的面板，每次更换都保存并刷新截�
   expect([frames.length, changed.mock.calls.length]).toEqual([4, 3]);
   expect(h.store.document.rooms.right).not.toHaveProperty("wallMaterialId");
   h.closeDrawer();
-  expect(h.data).toMatchObject({ drawer: "", drawerPreview: "", walking: true });
-  expect(three.walkPose).toEqual(pose);
+  expect(h.data).toMatchObject({ drawer: "", drawerPreview: "" });
+  expect(three.view2d).toEqual(view);
   // 换过材质后墙面仍可点选。
   tap(h); expect(h.data.drawer).toBe("wall");
-  three.dispose();
-});
-
-it("漫游时点地面仍为移动，不打开面板", () => {
-  const { h, three } = editor();
-  h.data.walking = true;
-  three.setWalk(true); (three as any).stopFlight(); walkTo(three, { pitch: -1 });
-  const before = three.walkPose!;
-  tap(h);
-  expect(h.data.drawer).toBe(""); expect(three.walkPose!.x).toBeGreaterThan(before.x);
   three.dispose();
 });
 
@@ -121,7 +111,7 @@ it("点墙会取消家具选中；不认识的材质在面板中按默认标出�
   const d = plan(); d.rooms.left.wallMaterialId = "wall-future-9";
   d.furniture.bed = furniture("bed", [1500, 2000, 900], 1200, 1500, 0);
   const { h, three } = editor(d);
-  h.store.selected = "bed"; walkTo(three, {}); tap(h);
+  h.store.selected = "bed"; aimWall(three); tap(h);
   expect(h.store.selected).toBeNull();
   expect(h.data).toMatchObject({ drawer: "wall", wallMaterial: "" });
   choose(h, "wall-unknown");
@@ -131,14 +121,14 @@ it("点墙会取消家具选中；不认识的材质在面板中按默认标出�
 
 it("只读方案点墙不打开面板", () => {
   const { h, three } = editor();
-  h.data.readonly = true; walkTo(three, {}); tap(h);
+  h.data.readonly = true; aimWall(three); tap(h);
   expect(h.data.drawer).toBe("");
   three.dispose();
 });
 
 it("慢慢转动视角、双指缩放后松手不打开面板，手指轻微抖动仍算点击", () => {
   const { h, three } = editor(), at = (...points: number[][]) => ({ touches: points.map(([x, y]) => ({ x, y })) });
-  h.data.walking = true; walkTo(three, {});
+  aimWall(three);
   h.touchStart(at([200, 300]));
   for (let i = 1; i <= 30; i++) h.touchMove(at([200 + i * 1.5, 300]));
   for (let i = 29; i >= 0; i--) h.touchMove(at([200 + i * 1.5, 300]));
@@ -163,7 +153,7 @@ it("开放淋浴区只有贴地湿区，不挡后面的墙；有隔断的淋浴�
 it.each([["", "未命名房间"], ["  ", "未命名房间"], ["长".repeat(129), "长".repeat(129)]])("房间名为空或超长时也能更换墙面（%#）", (name, title) => {
   const d = plan(); d.rooms.left.name = name;
   const { h, three } = editor(d);
-  walkTo(three, {}); tap(h);
+  aimWall(three); tap(h);
   expect(h.data.wallRoomName).toBe(title);
   choose(h, "wall-tile-1");
   expect(h.store.document.rooms.left).toMatchObject({ name, wallMaterialId: "wall-tile-1" });

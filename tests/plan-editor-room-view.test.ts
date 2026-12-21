@@ -19,10 +19,10 @@ function fixture(){
 function context(){return new Proxy({} as CanvasRenderingContext2D,{get(target,key){const map=target as unknown as Record<PropertyKey,unknown>;return map[key]??(map[key]=vi.fn());}});}
 it("单空间仅绘制本房间家具和名称，切回全屋使背景缓存失效并恢复全部内容",()=>{
  const d=fixture(),before=JSON.stringify(d),rs=regions(d),ctx=context(),background=context(),layer:BackgroundLayer={canvas:{} as CanvasImageSource,ctx:background},v={x:3000,y:1500,scale:.05,width:400,height:600};
- vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],undefined,layer,{schematic:true,onlyRoom:"left"});
+ vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],layer,{schematic:true,onlyRoom:"left"});
  expect(drawFurniture).toHaveBeenCalledTimes(1);expect(ctx.fillText).toHaveBeenCalledWith("左卧室",0,0);expect(ctx.fillText).not.toHaveBeenCalledWith("右卧室",0,0);expect(background.clip).toHaveBeenCalledWith("evenodd");
- vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],undefined,layer,{schematic:true,onlyRoom:"right"});expect(drawFurniture).toHaveBeenCalledTimes(1);expect(background.clearRect).toHaveBeenCalledTimes(2);
- vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],undefined,layer,{schematic:true,onlyRoom:""});expect(drawFurniture).toHaveBeenCalledTimes(2);expect(background.clearRect).toHaveBeenCalledTimes(3);expect(JSON.stringify(d)).toBe(before);
+ vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],layer,{schematic:true,onlyRoom:"right"});expect(drawFurniture).toHaveBeenCalledTimes(1);expect(background.clearRect).toHaveBeenCalledTimes(2);
+ vi.mocked(drawFurniture).mockClear();render(ctx,d,v,null,rs,new Set(),[],layer,{schematic:true,onlyRoom:""});expect(drawFurniture).toHaveBeenCalledTimes(2);expect(background.clearRect).toHaveBeenCalledTimes(3);expect(JSON.stringify(d)).toBe(before);
 });
 it("隐藏家具不可点击，全屋恢复点击；相邻房间不属于所选空间",()=>{
  const d=fixture(),view=roomView(d,"left");expect(inRoomView(view,d.furniture.rightChair)).toBe(false);

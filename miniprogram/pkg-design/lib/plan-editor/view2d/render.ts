@@ -149,7 +149,7 @@ function structure(ctx:CanvasRenderingContext2D,d:Document,v:Viewport,rs:Region[
   }
   ctx.restore();
 }
-export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, selected: string | null, rs: Region[] = regions(d), problems: Set<string> = new Set(), guides: Guide[] = [], walk?: {x:number;y:number;yaw:number}, layer?:BackgroundLayer, presentation: Presentation = {}) {
+export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, selected: string | null, rs: Region[] = regions(d), problems: Set<string> = new Set(), guides: Guide[] = [], layer?:BackgroundLayer, presentation: Presentation = {}) {
   if(layer){
     const previous=layer.document,key=JSON.stringify([v, presentation]);
     if(layer.key!==key||!previous||previous.nodes!==d.nodes||previous.walls!==d.walls||previous.openings!==d.openings||previous.rooms!==d.rooms||previous.structuralElements!==d.structuralElements){
@@ -223,11 +223,6 @@ export function render(ctx: CanvasRenderingContext2D, d: Document, v: Viewport, 
       }
       ctx.restore();
     } else label(ctx, r.room.name, r.room.anchor.x, r.room.anchor.y);
-  }
-  if(walk){
-    ctx.fillStyle="rgba(57,108,82,.18)";ctx.beginPath();ctx.moveTo(walk.x,walk.y);
-    const direction=Math.PI/2-walk.yaw;ctx.arc(walk.x,walk.y,50/v.scale,direction-.45,direction+.45);ctx.closePath();ctx.fill();
-    ctx.fillStyle="#396c52";ctx.beginPath();ctx.arc(walk.x,walk.y,6/v.scale,0,Math.PI*2);ctx.fill();
   }
   ctx.restore();
 }

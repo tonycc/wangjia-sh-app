@@ -4,7 +4,6 @@ import { importStructure } from "../miniprogram/pkg-design/lib/plan-editor/core/
 import { isConcealedRegion, regions, structuralSurfaces } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { area, contains } from "../miniprogram/pkg-design/lib/plan-editor/core/geometry";
 import { clone } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
-import { walkSpace } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
 import { render, fit } from "../miniprogram/pkg-design/lib/plan-editor/view2d/render";
 import { editorControls, controlData } from "../miniprogram/pkg-design/plan-editor/editor-controls";
 const imported = () => importStructure(sample, "concealed", "脱敏结构").document;
@@ -56,7 +55,7 @@ it.each([false, true])("2D 确认模式 %s：封闭区不单独显示名称面�
     const m = target as unknown as Record<PropertyKey, unknown>; return m[key] ?? (m[key] = vi.fn());
   } });
   ctx.fill = vi.fn(() => colors.push(ctx.fillStyle as string));
-  render(ctx, d, { ...fit(d, 4000, 5000), scale: .3 }, null, rs, new Set(), [], undefined, undefined,
+  render(ctx, d, { ...fit(d, 4000, 5000), scale: .3 }, null, rs, new Set(), [], undefined,
     { confirmation, selectedRoom: hidden[0].id });
   const texts = vi.mocked(ctx.fillText).mock.calls.map(c => c[0]);
   for (const r of hidden) { expect(texts).not.toContain(r.room.name); expect(texts).not.toContain(`${(area(r.polygon)/1e6).toFixed(2)}m²`); }
@@ -64,11 +63,10 @@ it.each([false, true])("2D 确认模式 %s：封闭区不单独显示名称面�
   expect(colors.filter(c => c === "#656964").length).toBeGreaterThan(hidden.length);
   expect(JSON.stringify(d)).toBe(before);
 });
-it("鸟瞰使用结构灰且不铺材质，漫游不能进入附属封闭区", () => {
-  const d = imported(), rs = regions(d), surfaces = structuralSurfaces(d, rs), walk = walkSpace(d, rs);
+it("鸟瞰使用结构灰且不铺材质", () => {
+  const d = imported(), rs = regions(d), surfaces = structuralSurfaces(d, rs);
   for (const r of rs.filter(isConcealedRegion)) {
     expect(surfaces.find(s => s.id === r.id)).toMatchObject({ color: 0x656964, materialId: undefined });
-    expect(walk.valid(r.room.anchor, r.room.floorElevation)).toBe(false);
   }
 });
 it("编辑页空间列表和点击入口排除封闭区", () => {

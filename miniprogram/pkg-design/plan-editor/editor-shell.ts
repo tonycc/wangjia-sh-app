@@ -19,9 +19,9 @@ interface Host {
   ctx: CanvasRenderingContext2D | null; canvas3d: { toDataURL(type?: string): string } | null;
   alive: boolean; planId: string; drawerDocument: Document | null;
   setData(patch: Record<string, unknown>, callback?: () => void): void;
-  focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; stopJoystick(): void; refreshControls(): void;
+  focusSpace(): void; redraw(options?: { menu?: boolean }): void; touchCancel(): void; refreshControls(): void;
   reportError(error: unknown): void; closeDrawer(): void; openDrawer(event: WechatMiniprogram.BaseEvent): void;
-  switchMode(): Promise<void>; toggleWalk(): void;
+  switchMode(): Promise<void>;
   persistPlan(): void; deletePlan(): Promise<void>; regenerateLayout(): Promise<void>;
 }
 export const shellControls = {
@@ -52,7 +52,7 @@ export const shellControls = {
     if (!this.store || this.data.loading || this.data.advancing || this.data.transitioning || !["more", "room", "goods", "furniture", "wall"].includes(drawer)) return;
     if (drawer === "room" && this.data.mode !== "2d") { wx.showToast({ title: "请在 2D 视图中选择空间", icon: "none" }); return; }
     if (drawer === this.data.drawer) { this.closeDrawer(); return; }
-    this.touchCancel(); this.stopJoystick(); this.refreshControls();
+    this.touchCancel(); this.refreshControls();
     if (drawer === "room") {
       const spaceChoices = regions(this.store.document).filter(r => !r.parentRoomId && !isConcealedRegion(r) && this.store!.document.rooms[r.id])
         .map(r => ({ id: r.id, label: r.room.name }));

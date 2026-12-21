@@ -75,7 +75,7 @@ Page({
     this.roomRegions = regions(this.store.document);
     if (this.ctx && this.viewport) {
       render(this.ctx, { ...this.store.document, furniture: {} }, this.viewport, null, this.roomRegions,
-        new Set(), [], undefined, undefined, { confirmation: true, selectedRoom: selectedRoom ?? this.data.selectedRoom });
+        new Set(), [], undefined, { confirmation: true, selectedRoom: selectedRoom ?? this.data.selectedRoom });
     }
     if (this.data.mode === "3d") this.three?.update({ ...this.store.document, furniture: {} }, null, this.roomRegions);
     this.setData({ canUndo: this.store.canUndo, canRedo: this.store.canRedo, directionNote: [...doorDirectionNotes(this.store.document), ...(this.confirmation?.issues.filter(note => note.startsWith("旧方案门")) ?? [])].join("；") });

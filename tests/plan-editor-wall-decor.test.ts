@@ -6,7 +6,7 @@ import { doorZones } from "../miniprogram/pkg-design/lib/plan-editor/core/layout
 import { isWallMounted } from "../miniprogram/pkg-design/lib/plan-editor/core/floor-items";
 import { defaultLayout } from "../miniprogram/pkg-design/lib/plan-editor/core/layout";
 import { layoutDiagnostics } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-diagnostics";
-import { rayPick, walkSpace } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
+import { rayPick } from "../miniprogram/pkg-design/lib/plan-editor/core/navigation";
 import { regions } from "../miniprogram/pkg-design/lib/plan-editor/core/projection";
 import { placementProblems } from "../miniprogram/pkg-design/lib/plan-editor/core/rules";
 import { EditorStore } from "../miniprogram/pkg-design/lib/plan-editor/core/store";
@@ -90,11 +90,6 @@ it("通行不合格时只标红地面家具", () => {
   expect(problemIds.has("art")).toBe(false);
 });
 
-it("漫游可以从墙饰下方走过", () => {
-  const d = room();
-  d.furniture.shelf = wall("wall-shelf", [1000, 250, 40], 3000, 2500, 1500);
-  expect(walkSpace(d).valid({ x: 3000, y: 2500 }, 100)).toBe(true);
-});
 
 it("3D 点选按房间标高加离地高度命中", () => {
   const d = room();

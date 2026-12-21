@@ -119,7 +119,7 @@ export function exportFloorplan(
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
-      drawPlan(ctx, document, fit(document, width, height), null, undefined, new Set(), [], undefined, undefined, { schematic: true, selectedRoom });
+      drawPlan(ctx, document, fit(document, width, height), null, undefined, new Set(), [], undefined, { schematic: true, selectedRoom });
     } catch (error) {
       reject(error);
       return;

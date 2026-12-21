@@ -20,7 +20,7 @@ it("本地保存失败时保留页面，不跳转并恢复按钮",async()=>{
 });
 it("家具面板先截取新帧，再隐藏原生 3D 画布",()=>{
  const events:string[]=[];
- const h={...host(),data:{...host().data,mode:"3d"},store:{document:{furniture:{}}},touchCancel:vi.fn(),stopJoystick:vi.fn(),refreshControls:vi.fn(),
+ const h={...host(),data:{...host().data,mode:"3d"},store:{document:{furniture:{}}},touchCancel:vi.fn(),refreshControls:vi.fn(),
  three:{draw:()=>events.push("draw"),setVisible:()=>events.push("hide")},canvas3d:{toDataURL:()=>{events.push("snapshot");return "data:image/png;base64,test";}}};
  shellControls.openDrawer.call(h as unknown as ThisParameterType<typeof shellControls.openDrawer>,{currentTarget:{dataset:{drawer:"more"}}} as unknown as WechatMiniprogram.BaseEvent);
  expect(events).toEqual(["draw","snapshot","hide"]);expect(h.data.drawer).toBe("more");

@@ -21,13 +21,9 @@ module.exports=async(app,page,report,captureCanvas)=>{
   await captureCanvas('2d');await tapEditorControl(page, 'switchMode');await ready();
   check(await page.data('mode')==='3d','未进入 3D');
   await captureCanvas('3d');
-  await tapEditorControl(page, 'toggleWalk');await until(()=>page.data('walking'));
-  await until(()=>app.evaluate(()=>!getCurrentPages().slice(-1)[0].three.busy));
-  const walk=await app.evaluate(()=>{const p=getCurrentPages().slice(-1)[0],before=JSON.stringify(p.store.document);p.three.step(100,0);p.three.orbit(20,10);return {pose:p.three.walkPose,unchanged:before===JSON.stringify(p.store.document)};});
-  check(walk.pose&&walk.unchanged,'漫游改动了方案');
   await tapEditorControl(page, 'switchMode');await ready();
   await app.evaluate(()=>{const p=getCurrentPages().slice(-1)[0];p.undo();p.undo();p.undo();});
   check(await app.evaluate(text=>JSON.stringify(getCurrentPages().slice(-1)[0].store.document)===text,before.document),'三个编辑命令未精确撤销');
-  report.editing={move:true,rotate:true,replace:true,size_preserved:true,undo_redo:true,cancelled_controls_absent:true,walk_without_document_changes:true};
-  report.stages.push('m2_move_replace_rotate_walk_passed');
+  report.editing={move:true,rotate:true,replace:true,size_preserved:true,undo_redo:true,cancelled_controls_absent:true};
+  report.stages.push('m2_move_replace_rotate_passed');
 };

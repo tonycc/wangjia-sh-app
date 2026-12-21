@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { emptyDocument } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
 import { furniture } from "../miniprogram/pkg-design/lib/plan-editor/core/layout-candidates";
 import { world, screen, hit, render } from "../miniprogram/pkg-design/lib/plan-editor/view2d/render";
@@ -11,7 +11,6 @@ vi.mock("../miniprogram/pkg-design/vendor/threejs", async () => {
     setPixelRatio() {} setSize() {} setClearColor() {} render() {} dispose() {}
   } }) };
 });
-afterEach(() => vi.useRealTimers());
 const view = { x: 3000, y: 2500, width: 400, height: 600, scale: .05 };
 function plan() {
   const d = emptyDocument("orientation", "00000000-0000-4000-8000-000000000001", "方向回归");
@@ -52,14 +51,14 @@ it("结构与家具统一翻转，但名称和面积字形保持正向且面积�
     fillText(text:string,x:number,y:number){labels.push({text,x:transform.x+x*transform.sx,y:transform.y+y*transform.sy,sy:transform.sy});},
   };
   const ctx = new Proxy(base,{get(target,key){return (target as unknown as Record<PropertyKey,unknown>)[key]??(()=>{});}}) as unknown as CanvasRenderingContext2D;
-  render(ctx,{...d,furniture:{}},view,null,undefined,new Set(),[],undefined,undefined,{confirmation:true});
+  render(ctx,{...d,furniture:{}},view,null,undefined,new Set(),[],undefined,{confirmation:true});
   expect(labels).toHaveLength(2); expect(labels.every(l=>l.sy>0)).toBe(true);
   expect(labels[1].y-labels[0].y).toBeCloseTo(13);
   expect((labels[0].y+labels[1].y)/2).toBeCloseTo(view.height/2);
   expect(JSON.stringify(d)).toBe(before);
 });
 type Internals = { camera:ThreeCamera & {updateMatrixWorld(force:boolean):void}; three:ThreeNamespace;
-  group:ThreeObject; furniture:ThreeObject; yaw:number; walk:{x:number;y:number;elevation:number;yaw:number;pitch:number}|null };
+  group:ThreeObject; furniture:ThreeObject; yaw:number };
 function project(scene:Plan3D,x:number,y:number,height:number) {
   const s=scene as unknown as Internals;
   s.camera.updateMatrixWorld(true);
@@ -86,17 +85,4 @@ it("3D 几何和 2D 朝向一致，普通网格点选与真实相机投影互逆
     expect(JSON.stringify(d)).toBe(before);
   } finally {scene.dispose();}
 });
-it("漫游向前增加文档 Y，向右增加 X；相机与返回 2D 使用原文档坐标", () => {
-  vi.useFakeTimers(); const d=plan();d.furniture={}; const scene=new Plan3D({},400,600,1),s=scene as unknown as Internals;
-  try {
-    scene.update(d);expect(scene.setWalk(true)).toBe(true);vi.advanceTimersByTime(640);
-    s.walk={x:3000,y:2500,elevation:0,yaw:0,pitch:0};scene.draw();
-    expect(s.camera.position.z).toBe(-2500);
-    expect(scene.ray(200,300).direction.z).toBeGreaterThan(0);
-    scene.step(100,0);scene.step(0,100);
-    expect(scene.walkPose).toMatchObject({x:3100,y:2600});
-    expect(scene.view2d).toMatchObject({x:3100,y:2600});
-    scene.orbit(10,0);expect(scene.ray(200,300).direction.x).toBeGreaterThan(0);
-    scene.setWalk(false);vi.advanceTimersByTime(640);
-  } finally {scene.dispose();}
-});
+

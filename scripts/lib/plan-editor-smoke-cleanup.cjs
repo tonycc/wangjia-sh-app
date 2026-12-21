@@ -4,7 +4,7 @@ module.exports = function clearTemporaryEditor(token, initialData) {
   if (!p || p.route !== 'pkg-design/plan-editor/index' || p.__planEditorSmokeToken !== token
     || p.planId || p.localPlan || !['synthetic-runtime-only', 'redacted-sample-runtime-only'].includes(p.store?.document.source.kujialePlanId))
     return { cleared: false, reason: '页面或临时样本身份不匹配，保留当前方案' };
-  p.stopTransition(); p.stopJoystick(); clearTimeout(p.timer);
+  p.stopTransition(); clearTimeout(p.timer);
   p.three?.dispose();
   if (p.ctx) p.ctx.clearRect(0, 0, p.ctx.canvas.width, p.ctx.canvas.height);
   p.three = null; p.ctx = null; p.background = undefined; p.viewport = null;

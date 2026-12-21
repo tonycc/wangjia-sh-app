@@ -1,6 +1,5 @@
 import { fitRoomView } from "../lib/plan-editor/view2d/room-view";
 import { shellData, shellControls } from "./editor-shell";
-import { navigationData, navigationControls } from "./navigation-controls";
 import { controlData, editorControls, replaceablePresets } from "./editor-controls";
 import { hitHandle, dragHandle } from "../lib/plan-editor/core/handles";
 import { catalog } from "../lib/plan-editor/core/layout";
@@ -24,9 +23,8 @@ type Canvas = {
   getContext(type: "2d"): CanvasRenderingContext2D;
 };
 Page({
-  ...editorControls, ...navigationControls, ...shellControls,
-  joystickTimer: null as ReturnType<typeof setInterval> | null, joystickOrigin: null as {x:number;y:number} | null,
-  data: { ...controlData, ...navigationData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", selected: "", readonly: false,
+  ...editorControls, ...shellControls,
+  data: { ...controlData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", selected: "", readonly: false,
     itemLabel: "", itemLocked: false, angle: "", itemWidth: "", itemDepth: "" },
   store: null as EditorStore | null, localPlan: null as LocalPlan | null, ctx: null as CanvasRenderingContext2D | null,
   canvas3d: null as { toDataURL(type?: string): string } | null,
@@ -89,8 +87,8 @@ Page({
   },
   onReady() { this.createCanvas(); },
   onShow() { this.three?.setVisible(this.data.mode === "3d" && !this.data.drawer); this.redraw(); },
-  onHide() { this.stopTransition(); this.three?.setVisible(false); this.stopJoystick(); this.saveOnExit(); },
-  onUnload() { this.stopTransition(); this.stopJoystick(); this.saveOnExit(); this.alive = false; this.three?.dispose(); },
+  onHide() { this.stopTransition(); this.three?.setVisible(false); this.saveOnExit(); },
+  onUnload() { this.stopTransition(); this.saveOnExit(); this.alive = false; this.three?.dispose(); },
   createCanvas() {
     if (!this.store || this.ctx)
       return;
@@ -138,7 +136,7 @@ Page({
       this.layoutIssues = [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100);
     }
     if (this.ctx && this.viewport) {
-      render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.three?.walkPose ?? undefined, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
+      render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
       // 选中家具的操作浮窗画在画布最上层；拖动、平移、缩放过程中不画，松手后在新位置出现。
       const item = this.store.selected ? d.furniture[this.store.selected] : undefined;
       const locked = this.data.readonly || !!item?.locked;
@@ -180,12 +178,12 @@ Page({
   },
   async switchMode() {
     if(!this.store||!this.viewport)return;
-    this.stopJoystick();this.touchCancel();
+    this.touchCancel();
     if(this.data.transitioning){this.viewTarget=1-this.viewTarget;return;}
     const going3d=this.data.mode==="2d";
     if(!going3d&&this.three){const view=this.three.view2d;this.viewport={...this.viewport,...view};}
     this.transitionView={...this.viewport};this.viewTarget=going3d?1:0;this.viewProgress=going3d?0:1;
-    await new Promise<void>(resolve => this.setData({mode:"3d",walking:false,transitioning:true,viewOpacity:going3d?0:1}, resolve));
+    await new Promise<void>(resolve => this.setData({mode:"3d",transitioning:true,viewOpacity:going3d?0:1}, resolve));
     try{
       if(!this.three)await new Promise<void>((resolve,reject)=>{
         this.createSelectorQuery().select("#plan3d").fields({node:true,size:true}).exec((result:{node:{toDataURL(type?:string):string};width:number;height:number}[])=>{
@@ -203,7 +201,7 @@ Page({
     }catch(e){this.setData({mode:"2d",transitioning:false,viewOpacity:0});this.reportError(e);}
   },
   touchStart(e: WechatMiniprogram.TouchCanvas) {
-    if (this.data.drawer || this.data.advancing || this.data.transitioning || this.three?.busy || !this.store || !this.viewport || !e.touches.length)
+    if (this.data.drawer || this.data.advancing || this.data.transitioning || !this.store || !this.viewport || !e.touches.length)
       return;
     const p = e.touches[0], q = world(this.viewport, { x: p.x, y: p.y });
     if (this.data.mode === "2d" && this.data.tool !== "furniture") { this.toolTap(q); this.drag = null; return; }
@@ -269,9 +267,7 @@ Page({
     let wall: string | undefined;
     if(this.data.mode==="3d"&&this.drag&&!this.drag.moved&&this.store){
       wall=this.data.readonly?undefined:this.three?.pickWall(this.drag.x,this.drag.y)?.roomId;
-      // 漫游时点地面瞬移、点墙面更换材质；点到家具不选中、不弹面板。
       if(wall)this.store.selected=null;
-      else if(this.data.walking)this.three?.teleport(this.drag.x,this.drag.y);
       else this.store.selected=this.three?.pick(this.drag.x,this.drag.y)??null;
     }
     if (this.preview && this.drag?.id && this.store) {
@@ -280,7 +276,7 @@ Page({
   } this.preview = null; this.drag = null; this.guides = []; this.redraw();
     // 2D 点选只在画布上显示操作浮窗，选中后可直接拖动；3D 不拖动家具，仍打开详情面板。
     if (wall) this.openWall(wall);
-    else if (tapped && this.store?.selected && this.data.mode === "3d" && !this.data.walking) this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
+    else if (tapped && this.store?.selected && this.data.mode === "3d") this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
   clearSelection() { if (!this.store) return; this.store.selected = null; this.redraw(); },

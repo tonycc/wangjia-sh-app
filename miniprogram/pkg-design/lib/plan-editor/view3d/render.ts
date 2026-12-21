@@ -1,7 +1,7 @@
 import { wallFinishes, type WallFinish } from "@tonycc/plan-editor";
 import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera, ThreeLambertMaterial } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
-import { startWalk, moveWalk, walkSpace, rayPick, wallPick, teleportPoint, roomViewpoint, type WalkPose, type Ray, type LocalBox } from "../core/navigation";
+import { rayPick, wallPick, type Ray, type LocalBox } from "../core/navigation";
 import { birdviewDistance, distanceForScale, scaleForDistance, ease } from "./camera";
 import type { Document } from "../core/model";
 import { structuralSurfaces, furnitureSurfaces, regions, type Region, type Surface } from "../core/projection";
@@ -29,9 +29,6 @@ export class Plan3D {
   private pitch = 0.85;
   private aspect: number;
   private document: Document | null = null;
-  private walk: WalkPose | null = null;
-  private lastWalk: WalkPose | null = null;
-  private space: ReturnType<typeof walkSpace> | null = null;
   private sceneBounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private width: number; private height: number;
   private targetHeight = 0;
@@ -48,19 +45,13 @@ export class Plan3D {
   private lastDerived: Region[] | undefined;
   private disposed = false;
   private visible = true;
-  private flight: ReturnType<typeof setInterval> | null = null;
-  private flying = false;
-  private savedBird: {center:{x:number;y:number};distance:number;yaw:number;pitch:number}|null=null;
   private structureVersion=0;
   private drawn: Surface[] = [];
   // 首次点选时计算，墙体或材质变化后重算。
   private finishes: WallFinish[] | null = null;
-  setVisible(value:boolean){this.visible=value;if(!value)this.stopFlight();}
-  private stopFlight(){if(this.flight)clearInterval(this.flight);this.flight=null;this.flying=false;}
-  get busy(){return this.flying;}
-  get view2d(){return {x:this.walk?.x??this.center.x,y:this.walk?.y??this.center.y,scale:scaleForDistance(this.height,this.distance)};}
+  setVisible(value:boolean){this.visible=value;}
+  get view2d(){return {x:this.center.x,y:this.center.y,scale:scaleForDistance(this.height,this.distance)};}
   transition(progress:number,view:{x:number;y:number;scale:number}) {
-    this.stopFlight();if(this.walk)this.lastWalk={...this.walk};this.walk=null;this.space=null;
     this.center={x:view.x,y:view.y};const t=ease(progress);this.yaw=this.transitionBird.yaw*t;
     this.camera.fov=10+40*t;this.camera.updateProjectionMatrix();
     this.distance=distanceForScale(this.height,view.scale,this.camera.fov);
@@ -89,7 +80,7 @@ export class Plan3D {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
     this.renderer.setClearColor(0xf7f3ec);
-    // 近裁剪面越近，远处的深度越粗，贴墙 3mm 的饰面会与墙体闪烁；漫游时离墙和家具至少 180mm。
+    // 近裁剪面越近，远处的深度越粗，贴墙 3mm 的饰面会与墙体闪烁。
     this.camera = new t.PerspectiveCamera(50, this.aspect, 50, 200000);
     this.scene.add(new t.AmbientLight(0xffffff, 0.7));
     const sun = new t.DirectionalLight(0xffffff, 0.6);
@@ -117,7 +108,7 @@ export class Plan3D {
   }
   update(d: Document, selected: string | null = null, derived?: Region[]) {
     this.lastSelected = selected; this.lastDerived = derived;
-    if(this.document!==d&&this.walk)this.space=walkSpace(d,derived??regions(d)); this.document = d;
+    this.document = d;
     const key = JSON.stringify([d.nodes, d.walls, d.openings, d.rooms, d.structuralElements]);
     if (key !== this.structureKey) {
       const initial=!this.structureKey;
@@ -166,71 +157,31 @@ export class Plan3D {
     this.draw();
   }
   orbit(dx: number, dy: number) {
-    if(this.flying)return;
-    if(this.walk){this.walk.yaw+=dx*.008;this.walk.pitch=Math.max(-Math.PI/3,Math.min(Math.PI/3,this.walk.pitch+dy*.006));}
-    else {this.yaw -= dx * .008; this.pitch = Math.max(20*Math.PI/180,Math.min(89*Math.PI/180,this.pitch+dy*.006));}
+    this.yaw -= dx * .008; this.pitch = Math.max(20*Math.PI/180,Math.min(89*Math.PI/180,this.pitch+dy*.006));
     this.draw();
   }
-  pan(dx:number,dy:number){if(this.walk)return;const factor=this.distance/Math.max(this.height,1);this.center.x=Math.max(this.sceneBounds.minX,Math.min(this.sceneBounds.maxX,this.center.x-(dx*Math.cos(this.yaw)+dy*Math.sin(this.yaw))*factor));this.center.y=Math.max(this.sceneBounds.minY,Math.min(this.sceneBounds.maxY,this.center.y+(dy*Math.cos(this.yaw)-dx*Math.sin(this.yaw))*factor));this.draw();}
-  zoom(ratio: number) { if(this.walk)return; this.distance = Math.max(1000, Math.min(100000, this.distance * ratio)); this.draw(); }
-  setWalk(enabled:boolean){
-    if(this.flying)return false;
-    const origin={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    const before=this.walk;
-    if(enabled){if(!this.document)return false;const pose=startWalk(this.document);if(!pose)return false;
-      this.savedBird={center:{...this.center},distance:this.distance,yaw:this.yaw,pitch:this.pitch};this.walk=pose;this.space=walkSpace(this.document);
-    }else{this.walk=null;this.space=null;if(this.savedBird)Object.assign(this,this.savedBird);}
-    this.draw();const target={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    const lookTo=this.walk?{x:this.walk.x+Math.sin(this.walk.yaw)*1000,y:this.walk.elevation+1600,z:-(this.walk.y+Math.cos(this.walk.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
-    const lookFrom=before?{x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:-(before.y+Math.cos(before.yaw)*1000)}:{x:this.center.x,y:0,z:-this.center.y};
-    const started=Date.now();this.flying=true;
-    this.flight=setInterval(()=>{const t=ease((Date.now()-started)/600),lerp=(a:number,b:number)=>a+(b-a)*t;
-      this.camera.position.set(lerp(origin.x,target.x),lerp(origin.y,target.y),lerp(origin.z,target.z));this.camera.lookAt(lerp(lookFrom.x,lookTo.x),lerp(lookFrom.y,lookTo.y),lerp(lookFrom.z,lookTo.z));
-      if(this.visible)this.renderer.render(this.scene,this.camera);if(t===1){this.stopFlight();this.draw();}
-    },16);return true;
-  }
-  // 漫游中飞到指定房间的观察点，沿用进入漫游的 0.6 秒过渡。
-  goToRoom(roomId:string){
-    if(this.flying||!this.walk||!this.space||!this.document)return false;
-    const pose=roomViewpoint(this.document,roomId,this.space);if(!pose)return false;
-    const before=this.walk,origin={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    this.walk=pose;const target={x:pose.x,y:pose.elevation+1600,z:-pose.y};
-    const lookFrom={x:before.x+Math.sin(before.yaw)*1000,y:before.elevation+1600+Math.sin(before.pitch)*1000,z:-(before.y+Math.cos(before.yaw)*1000)};
-    const lookTo={x:pose.x+Math.sin(pose.yaw)*1000,y:pose.elevation+1600,z:-(pose.y+Math.cos(pose.yaw)*1000)};
-    const started=Date.now();this.flying=true;
-    this.flight=setInterval(()=>{const t=ease((Date.now()-started)/600),lerp=(a:number,b:number)=>a+(b-a)*t;
-      this.camera.position.set(lerp(origin.x,target.x),lerp(origin.y,target.y),lerp(origin.z,target.z));this.camera.lookAt(lerp(lookFrom.x,lookTo.x),lerp(lookFrom.y,lookTo.y),lerp(lookFrom.z,lookTo.z));
-      if(this.visible)this.renderer.render(this.scene,this.camera);if(t===1){this.stopFlight();this.draw();}
-    },16);return true;
-  }
-  step(forward:number,side:number){if(this.flying||!this.walk||!this.space)return;const y=this.walk.yaw;this.walk=moveWalk(this.space,this.walk,Math.sin(y)*forward+Math.cos(y)*side,Math.cos(y)*forward-Math.sin(y)*side);this.draw();}
-  get walkPose(){const pose=this.walk??this.lastWalk;return pose?{...pose}:null;}
+  pan(dx:number,dy:number){const factor=this.distance/Math.max(this.height,1);this.center.x=Math.max(this.sceneBounds.minX,Math.min(this.sceneBounds.maxX,this.center.x-(dx*Math.cos(this.yaw)+dy*Math.sin(this.yaw))*factor));this.center.y=Math.max(this.sceneBounds.minY,Math.min(this.sceneBounds.maxY,this.center.y+(dy*Math.cos(this.yaw)-dx*Math.sin(this.yaw))*factor));this.draw();}
+  zoom(ratio: number) { this.distance = Math.max(1000, Math.min(100000, this.distance * ratio)); this.draw(); }
   ray(x:number,y:number):Ray{
     const origin={x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z};
-    const forward=this.walk?{x:Math.sin(this.walk.yaw)*Math.cos(this.walk.pitch),y:Math.sin(this.walk.pitch),z:-Math.cos(this.walk.yaw)*Math.cos(this.walk.pitch)}:{x:this.center.x-origin.x,y:this.targetHeight-origin.y,z:-this.center.y-origin.z};
+    const forward={x:this.center.x-origin.x,y:this.targetHeight-origin.y,z:-this.center.y-origin.z};
     const len=Math.hypot(forward.x,forward.y,forward.z)||1;forward.x/=len;forward.y/=len;forward.z/=len;
     const h=Math.hypot(forward.x,forward.z)||1,right={x:-forward.z/h,y:0,z:forward.x/h};
     const up={x:-right.z*forward.y,y:right.z*forward.x-right.x*forward.z,z:right.x*forward.y};
     const factor=Math.tan(this.camera.fov*Math.PI/360),nx=(2*x/this.width-1)*factor*this.aspect,ny=(1-2*y/this.height)*factor;
-    // 拾取、碰撞和漫游内核继续使用文档坐标，射线离开展示层时转换回来。
+    // 拾取与遮挡计算继续使用文档坐标，射线离开展示层时转换回来。
     return {origin:{...origin,z:-origin.z},direction:{x:forward.x+right.x*nx+up.x*ny,y:forward.y+up.y*ny,z:-(forward.z+right.z*nx+up.z*ny)}};
   }
   pick(x:number,y:number){return this.document?rayPick(this.document,this.ray(x,y),undefined,this.parts):null;}
   pickWall(x:number,y:number):WallFinish|null{
-    if(!this.document||this.flying)return null;
+    if(!this.document)return null;
     const rs=this.lastDerived??regions(this.document);
     this.finishes??=wallFinishes(this.document,rs);
     return wallPick(this.document,this.ray(x,y),rs,this.finishes,this.drawn,this.parts);
   }
-  teleport(x:number,y:number){
-    if(this.flying||!this.walk||!this.space||!this.document)return false;
-    const p=teleportPoint(this.document,this.space,this.ray(x,y));if(!p)return false;
-    this.walk={...this.walk,...p};this.draw();return true;
-  }
 
   // 按服务端出图机位（文档毫米，水平视场）取景并立即绘制一帧，供视角缩略图导出。
   shoot(c:ShotCamera,elevation=0){
-    this.stopFlight();if(this.walk)this.lastWalk={...this.walk};this.walk=null;this.space=null;
     this.group.scale.y=this.furniture.scale.y=this.modelGroup.scale.y=1;
     const half=c.fov_horizontal_deg*Math.PI/360;
     this.camera.fov=2*Math.atan(Math.tan(half)/Math.max(.01,this.aspect))*180/Math.PI;this.camera.updateProjectionMatrix();
@@ -239,9 +190,8 @@ export class Plan3D {
     this.renderer.render(this.scene,this.camera);
   }
   draw() {
-    if(!this.visible||this.flying)return;
-    if(this.walk){const w=this.walk;this.camera.position.set(w.x,w.elevation+1600,-w.y);this.camera.lookAt(w.x+Math.sin(w.yaw)*Math.cos(w.pitch)*1000,w.elevation+1600+Math.sin(w.pitch)*1000,-(w.y+Math.cos(w.yaw)*Math.cos(w.pitch)*1000));}
-    else {const horizontal=this.distance*Math.cos(this.pitch);this.camera.position.set(this.center.x+horizontal*Math.sin(this.yaw),this.targetHeight+this.distance*Math.sin(this.pitch),-this.center.y+horizontal*Math.cos(this.yaw));this.camera.lookAt(this.center.x,this.targetHeight,-this.center.y);}
+    if(!this.visible)return;
+    const horizontal=this.distance*Math.cos(this.pitch);this.camera.position.set(this.center.x+horizontal*Math.sin(this.yaw),this.targetHeight+this.distance*Math.sin(this.pitch),-this.center.y+horizontal*Math.cos(this.yaw));this.camera.lookAt(this.center.x,this.targetHeight,-this.center.y);
     this.renderer.render(this.scene,this.camera);
   }
   // 模型实体共享模板几何与材质，只移出场景并释放自己复制的材质。
@@ -256,5 +206,5 @@ export class Plan3D {
         materials.add(m);
         m.map?.dispose();m.dispose();
       } }); group.parent?.remove(group); }
-  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.procedural.dispose(); this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
+  dispose() { this.disposed = true; this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.procedural.dispose(); this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
 }

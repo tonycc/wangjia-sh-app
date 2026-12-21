@@ -3,7 +3,7 @@ const clearTemporaryEditor = require("../scripts/lib/plan-editor-smoke-cleanup.c
 function editor() {
   return { route:"pkg-design/plan-editor/index",__planEditorSmokeToken:"this-run",planId:"",localPlan:null as unknown,
     store:{document:{source:{kujialePlanId:"redacted-sample-runtime-only"}}},
-    stopTransition:vi.fn(),stopJoystick:vi.fn(),timer:undefined,three:{dispose:vi.fn()},
+    stopTransition:vi.fn(),timer:undefined,three:{dispose:vi.fn()},
     ctx:{canvas:{width:300,height:200},clearRect:vi.fn()},setData:vi.fn(),
     roomRegions:[],preview:{},validatedDocument:{},background:{},guides:[{}],problemIds:new Set(["problem"]),panelKey:"selected",importIssues:["old"] };
 }

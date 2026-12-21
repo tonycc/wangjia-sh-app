@@ -25,7 +25,7 @@
   </view></view>
   <view wx:if="{{drawer && drawer !== 'room'}}" class="drawer-mask {{drawer === 'wall' ? 'is-clear' : ''}}" bindtap="closeDrawer" catchtouchmove="noop"/>
   <view wx:if="{{drawer && drawer !== 'room'}}" class="drawer" catchtouchmove="noop">
-    <view class="drawer-heading"><button class="drawer-close" bindtap="closeDrawer" aria-label="关闭">×</button><text>{{drawer === 'more' ? '更多' : drawer === 'goods' ? '商品' : drawer === 'wall' ? wallRoomName : itemLabel}}</text></view>
+    <view class="drawer-heading"><button class="drawer-close" bindtap="closeDrawer" aria-label="关闭">×</button><text>{{drawer === 'more' ? '更多' : drawer === 'goods' ? (replacingFurnitureId ? '替换商品（' : '商品（') + goodsTotal + '）' : wallRoomName}}</text></view>
     <scroll-view scroll-y class="drawer-body">
       <view wx:if="{{error}}" class="error">{{error}}</view>
       <view wx:if="{{drawer === 'more'}}" class="panel-content">
@@ -34,13 +34,12 @@
           <button class="action-row" data-action="deletePlan" bindtap="drawerAction"><view class="action-text"><text class="action-title">重新识别空间</text><text class="action-desc">重新确认房间类型，当前布局将清除</text></view><text class="action-arrow">›</text></button>
         </view>
       </view>
-      <view wx:if="{{drawer === 'goods'}}" class="panel-content panel-grid"><button wx:for="{{furnitureChoices}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGoods">{{item.label}}</button><text wx:if="{{!furnitureChoices.length}}" class="empty">暂无家具</text></view>
-      <view wx:if="{{drawer === 'wall'}}" class="panel-content wall-grid"><button wx:for="{{wallChoices}}" wx:key="id" class="wall-option {{wallMaterial === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="chooseWall"><view class="wall-swatch" style="background: {{item.color}}"/><text>{{item.label}}</text></button></view>
-      <view wx:if="{{drawer === 'furniture'}}" class="panel-content">
-        <view class="panel-grid"><button wx:if="{{mode === '2d'}}" bindtap="rotateFurniture" data-delta="90" disabled="{{readonly || itemLocked}}">旋转 90°</button><picker wx:if="{{presetChoices.length}}" range="{{presetChoices}}" range-key="label" bindchange="changePreset" disabled="{{readonly || itemLocked}}"><view class="picker-button">替换款式</view></picker></view>
-        <view wx:if="{{mode === '2d'}}" class="field-row"><text>角度</text><input type="digit" value="{{angle}}" data-field="angle" bindinput="inputDimension" disabled="{{readonly || itemLocked}}"/><button bindtap="rotateFurniture" disabled="{{readonly || itemLocked}}">应用</button></view>
-        <view class="size-hint">{{itemWidth}} × {{itemDepth}} mm{{itemLocked ? ' · 已锁定' : ''}}</view>
+      <view wx:if="{{drawer === 'goods'}}" class="panel-content">
+        <scroll-view scroll-x class="goods-tabs" enhanced show-scrollbar="{{false}}"><view class="goods-tab-list"><button wx:for="{{goodsGroups}}" wx:key="*this" class="goods-tab {{goodsGroup === item ? 'is-active' : ''}}" data-group="{{item}}" bindtap="chooseGoodsGroup">{{item}}</button></view></scroll-view>
+        <view class="goods-grid"><button wx:for="{{furnitureChoices}}" wx:key="id" class="goods-card" data-id="{{item.id}}" bindtap="selectGoods" disabled="{{readonly}}"><image class="goods-thumb" src="{{item.image}}" mode="aspectFit" lazy-load/><text class="goods-name">{{item.label}}</text><text class="goods-meta">{{item.sizeText}}</text></button></view>
+        <text wx:if="{{!furnitureChoices.length}}" class="empty">暂无家具</text>
       </view>
+      <view wx:if="{{drawer === 'wall'}}" class="panel-content wall-grid"><button wx:for="{{wallChoices}}" wx:key="id" class="wall-option {{wallMaterial === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="chooseWall"><view class="wall-swatch" style="background: {{item.color}}"/><text>{{item.label}}</text></button></view>
     </scroll-view>
   </view>
 </view>

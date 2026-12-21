@@ -21,7 +21,7 @@ function host(mode:"2d"|"3d"){
   // 视口：世界 (3000,2500) 位于屏幕 (200,300)，0.1 px/mm。
   const viewport={x:3000,y:2500,scale:.1,width:400,height:600};
   const h=Object.assign({},definition,{data:{...(definition.data as object),mode,loading:false},alive:true,store,viewport,ctx,
-    three:{pickWall:()=>null,pick:()=>"sofa",update:vi.fn()},openDrawer:vi.fn(),setData(patch:object){Object.assign(this.data,patch);}}) as Record<string,any>;
+    three:{pickWall:()=>null,pick:()=>"sofa",update:vi.fn(),setVisible:vi.fn()},openDrawer:vi.fn(),setData(patch:object,cb?:()=>void){Object.assign(this.data,patch);cb?.();}}) as Record<string,any>;
   return {h,store};
 }
 const tap=(h:Record<string,any>,x:number,y:number)=>{h.touchStart({touches:[{x,y}]});h.touchEnd();};
@@ -62,32 +62,89 @@ it("锁定家具的浮窗按钮不可用，点到也不改动", () => {
   tap(h,h.menu.x+MENU_WIDTH/3*2.5,h.menu.y+20);
   expect(store.document.furniture.sofa).toMatchObject({rotation:0,locked:true});expect(store.selected).toBe("sofa");
 });
-it("替换用系统选项菜单选择款式", () => {
+it("点击替换弹出商品抽屉，不再调用系统选项菜单", () => {
   const {h,store}=host("2d");
+  h.ctx = new Proxy({} as Record<string,unknown>,{get:(t,k)=>typeof k==="string"&&k in t?t[k]:k==="canvas"?{toDataURL:()=>"data:image/png;base64,ok"}:()=>({width:10}),set:(t,k,v)=>{t[k as string]=v;return true;}});
   tap(h,200,300);
-  const showActionSheet=vi.fn((o:{itemList:string[];success:(r:{tapIndex:number})=>void})=>o.success({tapIndex:1}));vi.stubGlobal("wx",{showActionSheet});
+  const showActionSheet=vi.fn();vi.stubGlobal("wx",{showActionSheet});
   tap(h,h.menu.x+MENU_WIDTH/2,h.menu.y+20);
-  expect(showActionSheet.mock.calls[0][0].itemList).toEqual(["自然浅色","暖木深色"]);
-  expect(store.document.furniture.sofa.presetId).toBe("sofa-2");
+  expect(showActionSheet).not.toHaveBeenCalled();
+  expect(h.data.drawer).toBe("goods");
+  expect(h.data.replacingFurnitureId).toBe("sofa");
+  expect(h.data.furnitureChoices).toHaveLength(64);
+  h.selectGoods({ currentTarget: { dataset: { id: "style:sofa-corner" } } });
+  expect(h.data.drawer).toBe("");
+  expect(h.data.replacingFurnitureId).toBe("");
+  expect(store.document.furniture.sofa).toMatchObject({ categoryId: "sofa", presetId: "style:sofa-corner", width: 2800, depth: 1700, x: 3000, y: 2500 });
   vi.unstubAllGlobals();
 });
-it("3D 点选家具仍打开详情面板", () => {
-  const {h}=host("3d");
+it("3D 点选家具改为与 2D 相同的交互：画布直接绘制操作浮窗并按坐标命中旋转、替换、删除，支持直接拖动", () => {
+  const {h,store}=host("3d");
+  const orbit=vi.fn(), setMenu=vi.fn();
+  h.canvas3d={toDataURL:()=>"data:image/png;base64,3dok"};
+  h.three={
+    pickWall:()=>null,
+    pick:()=>"sofa",
+    update:vi.fn(),
+    draw:vi.fn(),
+    setVisible:vi.fn(),
+    setMenu,
+    orbit,
+    view2d:{x:3000,y:2500,scale:0.1},
+    groundPoint:(x:number,y:number)=>({x:3000+(x-200)*10,y:2500-(y-300)*10}),
+    furnitureMenuPosition:()=>({x:107,y:355}),
+  };
+
+  // 1. 点选家具：选中并在 3D 画布直接绘制浮窗，不打开底部详情面板
   tap(h,200,300);
-  expect(h.openDrawer).toHaveBeenCalled();
+  expect(store.selected).toBe("sofa");
+  expect(h.openDrawer).not.toHaveBeenCalled();
+  expect(h.data.drawer).toBe("");
+  expect(h.menu).toMatchObject({x:107,y:355});
+  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","replace","delete"]);
+  expect(setMenu).toHaveBeenLastCalledWith(h.menu);
+
+  // 2. 3D 按住已选中家具拖动：沿水平面移动家具（不旋转视角），touchStart 不触发冗余 3D 重绘，拖动中隐藏浮窗，松手后恢复浮窗
+  const beforeX=store.document.furniture.sofa.x;
+  h.three.update.mockClear();
+  h.touchStart({touches:[{x:200,y:300}]});
+  expect(h.three.update).not.toHaveBeenCalled();
+  h.touchMove({touches:[{x:240,y:300}]});
+  expect(h.menu).toBeNull();
+  expect(setMenu).toHaveBeenLastCalledWith(null);
+  expect(orbit).not.toHaveBeenCalled();
+  h.touchEnd();
+  expect(store.document.furniture.sofa.x).not.toBe(beforeX);
+  expect(h.menu).toMatchObject({x:107,y:355});
+
+  // 3. 3D 直接点击画布浮窗按钮：旋转 90°
+  const col=(i:number)=>h.menu.x+MENU_WIDTH/3*(i+.5), my=h.menu.y+20;
+  tap(h,col(0),my);
+  expect(store.document.furniture.sofa.rotation).toBe(90);
+
+  // 4. 3D 直接点击画布浮窗按钮：替换弹出商品抽屉并原地替换
+  tap(h,col(1),my);
+  expect(h.data.drawer).toBe("goods");
+  expect(h.data.replacingFurnitureId).toBe("sofa");
+  h.selectGoods({currentTarget:{dataset:{id:"style:sofa-corner"}}});
+  expect(h.data.drawer).toBe("");
+  expect(store.document.furniture.sofa).toMatchObject({categoryId:"sofa",presetId:"style:sofa-corner",rotation:90});
+
+  // 5. 3D 直接点击画布浮窗按钮：删除家具并隐藏浮窗
+  tap(h,col(2),my);
+  expect(store.document.furniture.sofa).toBeUndefined();
+  expect(store.selected).toBeNull();
+  expect(h.menu).toBeNull();
+  expect(setMenu).toHaveBeenLastCalledWith(null);
 });
-it("目录款式的家具不提供替换：浮窗只有旋转和删除，面板没有可选款式", () => {
+it("目录款式的家具同样提供旋转、替换、删除三个浮窗按钮", () => {
   const {h,store}=host("2d");
   store.updateFurniture("sofa",{presetId:"style:sofa-corner"});
   tap(h,200,300);
-  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","delete"]);expect(h.data.presetChoices).toEqual([]);
+  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","replace","delete"]);
   const m=h.menu;
-  tap(h,m.x+MENU_WIDTH*.25,m.y+20);
+  tap(h,m.x+MENU_WIDTH/3*0.5,m.y+20);
   expect(store.document.furniture.sofa).toMatchObject({rotation:90,presetId:"style:sofa-corner",width:2000,depth:900});
-  // 换回默认款后恢复替换入口；两次选中的品类相同，不能沿用上次的空列表。
-  store.updateFurniture("sofa",{presetId:"sofa-1"});h.redraw();
-  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","replace","delete"]);expect(h.data.presetChoices).toHaveLength(2);
-  store.updateFurniture("sofa",{presetId:"style:sofa-corner"});h.redraw();
-  tap(h,h.menu.x+MENU_WIDTH*.75,h.menu.y+20);
+  tap(h,m.x+MENU_WIDTH/3*2.5,m.y+20);
   expect(store.document.furniture.sofa).toBeUndefined();
 });

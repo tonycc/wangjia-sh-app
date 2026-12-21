@@ -148,6 +148,7 @@ declare module "threejs-miniprogram" {
   };
 
   export type ThreeRenderer = {
+    autoClear?: boolean;
     capabilities: { getMaxAnisotropy(): number; isWebGL2?: boolean };
     extensions?: { get(name:string): unknown };
     clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
@@ -187,6 +188,7 @@ declare module "threejs-miniprogram" {
 
   type ThreeMaterialOptions = {
     color?: number;
+    depthTest?: boolean;
     depthWrite?: boolean;
     emissive?: number;
     map?: ThreeTexture;
@@ -203,6 +205,8 @@ declare module "threejs-miniprogram" {
     ShapeUtils: { triangulateShape(contour:{x:number;y:number}[],holes:{x:number;y:number}[][]):number[][] };
     DataTexture: new(data:Uint8Array,width:number,height:number,format:number)=>ThreeTexture;
     RGBFormat:number;
+    RGBAFormat:number;
+    PlaneBufferGeometry: new (width: number, height: number) => ThreeGeometry;
     LinearFilter: number;
     LinearMipMapLinearFilter: number;
     AmbientLight: new (color: number, intensity?: number) => ThreeObject;

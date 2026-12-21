@@ -12,6 +12,7 @@
     "lint": "eslint miniprogram --ext .ts",
     "test": "vitest run",
     "preview:furniture": "node scripts/preview-plan-furniture.mjs",
+    "generate:goods-thumbs": "node scripts/generate-goods-thumbnails.mjs",
     "audit:plan-samples": "node scripts/audit-plan-editor-samples.cjs",
     "smoke:plan-editor": "node scripts/smoke-plan-editor.cjs",
     "check:plan-performance": "node scripts/benchmark-plan-layout.cjs tests/fixtures/plan-editor-real-samples.manifest.json tests/fixtures/plan-editor-performance/m2-ordinary-flat-v1.source.json test-results/plan-editor-performance-gate.json --check"

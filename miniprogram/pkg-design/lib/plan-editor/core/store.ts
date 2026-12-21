@@ -1,3 +1,4 @@
+import { defaultElevation } from "@tonycc/plan-editor";
 import { clone, readOnly, type Document, type Furniture, type PlanLayoutSeed, type PlanStructure, type Room } from "./model";
 import { floors } from "./topology";
 import { catalog } from "./layout";
@@ -67,12 +68,23 @@ export class EditorStore {
     if (!id || id.length > 128 || ["__proto__", "constructor", "prototype"].includes(id) || this.issued.has(id)) throw new Error("家具标识无效或已使用");
     this.issued.add(id);
   }
-  add(categoryId: string, x: number, y: number, id: string) {
+  add(categoryId: string, x: number, y: number, id: string, options?: { presetId?: string; width?: number; depth?: number; height?: number; elevation?: number }) {
     this.editable();
     const size = catalog.categories[categoryId]?.sizes[0];
     if (!size) throw new Error("该家具类别暂不可添加");
     this.reserveId(id);
-    this.commit(id, { categoryId, presetId: `${categoryId}-1`, x, y, rotation: 0, width: size[0], depth: size[1], height: size[2], locked: false, origin: "user" });
+    const elevation = options?.elevation ?? defaultElevation(categoryId);
+    this.commit(id, {
+      categoryId,
+      presetId: options?.presetId ?? `${categoryId}-1`,
+      x, y, rotation: 0,
+      width: options?.width ?? size[0],
+      depth: options?.depth ?? size[1],
+      height: options?.height ?? size[2],
+      ...(elevation > 0 ? { elevation } : {}),
+      locked: false,
+      origin: "user",
+    });
     this.selected = id;
     return id;
   }
@@ -122,6 +134,29 @@ export class EditorStore {
     this.commit(copy, { ...item, x: item.x + 200, y: item.y + 200, origin: "user" });
     this.selected = copy;
     return copy;
+  }
+  replaceFurniture(
+    id: string,
+    next: { categoryId: string; presetId: string; width: number; depth: number; height: number; elevation?: number },
+  ) {
+    this.editable();
+    const item = this.document.furniture[id];
+    if (!item || item.locked) return;
+    if (!catalog.categories[next.categoryId]) throw new Error("该家具类别暂不可替换");
+    const elevation = next.elevation ?? defaultElevation(next.categoryId);
+    const { elevation: _oldElevation, ...base } = item;
+    void _oldElevation;
+    this.commit(id, {
+      ...base,
+      categoryId: next.categoryId,
+      presetId: next.presetId,
+      width: next.width,
+      depth: next.depth,
+      height: next.height,
+      ...(elevation > 0 ? { elevation } : {}),
+      origin: "user",
+    });
+    this.selected = id;
   }
   changePreset(id: string, presetId: string) {
     const item = this.document.furniture[id];

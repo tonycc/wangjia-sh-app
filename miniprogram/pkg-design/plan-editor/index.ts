@@ -1,8 +1,7 @@
 import { fitRoomView } from "../lib/plan-editor/view2d/room-view";
 import { shellData, shellControls } from "./editor-shell";
-import { controlData, editorControls, replaceablePresets } from "./editor-controls";
+import { controlData, editorControls } from "./editor-controls";
 import { hitHandle, dragHandle } from "../lib/plan-editor/core/handles";
-import { catalog } from "../lib/plan-editor/core/layout";
 import { snap, type Guide } from "../lib/plan-editor/core/snap";
 import { layoutDiagnostics, importNotes } from "../lib/plan-editor/core/layout-diagnostics";
 import { getSelectedPlan, readPlanLayoutSeed } from "../../services/api";
@@ -12,6 +11,7 @@ import { EditorStore } from "../lib/plan-editor/core/store";
 import { readOnly, type Document, type PlanLayoutSeed } from "../lib/plan-editor/core/model";
 import { applySeedStructure, inferStructureSync, matchesSeedStructure, needsStructureBase } from "../lib/plan-editor/core/seed-structure";
 import { fetchStructureBase } from "../lib/plan-editor/platform/structure-base";
+import { contains } from "../lib/plan-editor/core/geometry";
 import { regions } from "../lib/plan-editor/core/projection";
 import { render, fit, world, hit, type Viewport, type BackgroundLayer } from "../lib/plan-editor/view2d/render";
 import { drawItemMenu, menuHit, menuPosition, type ItemMenu } from "../lib/plan-editor/view2d/item-menu";
@@ -25,12 +25,12 @@ type Canvas = {
 Page({
   ...editorControls, ...shellControls,
   data: { ...controlData, ...shellData, transitioning:false, viewOpacity:0, loading: true, error: "", mode: "2d", selected: "", readonly: false,
-    itemLabel: "", itemLocked: false, angle: "", itemWidth: "", itemDepth: "" },
+    itemLocked: false },
   store: null as EditorStore | null, localPlan: null as LocalPlan | null, ctx: null as CanvasRenderingContext2D | null,
   canvas3d: null as { toDataURL(type?: string): string } | null,
   three: null as Plan3D | null, viewport: null as Viewport | null, preview: null as Document | null,
   background: undefined as BackgroundLayer|undefined,
-  guides: [] as Guide[], panelKey: "", menu: null as ItemMenu | null,
+  guides: [] as Guide[], menu: null as ItemMenu | null,
   transitionTimer: null as ReturnType<typeof setInterval>|null, viewProgress:0, viewTarget:0, transitionView:null as {x:number;y:number;scale:number}|null,
   problemIds: new Set<string>(),
   importIssues: [] as string[], layoutIssues: [] as string[],
@@ -48,6 +48,7 @@ Page({
     downY: number;
     moved: boolean;
     handle?: "rotate" | null;
+    planeY?: number;
   } | null,
   alive: false, planId: "", planName: "",
   // 尚未写入的同步记录；写盘失败时保留，随下次保存补写。
@@ -135,33 +136,44 @@ Page({
       // 布局检查结果不在小程序展示，仅保留供运营平台上报。
       this.layoutIssues = [...new Set([...importNotes(this.importIssues, rs), ...diagnostic.issues])].slice(0, 100);
     }
+    const selectedItem = this.store.selected ? d.furniture[this.store.selected] : undefined;
+    const selectedLocked = this.data.readonly || !!selectedItem?.locked;
+    const showMenu = !!selectedItem && options.menu !== false && !this.data.drawer && !this.data.transitioning && !this.drag?.moved;
+    const actions = [{ id: "rotate" as const, label: "旋转", disabled: selectedLocked }, { id: "replace" as const, label: "替换", disabled: selectedLocked }, { id: "delete" as const, label: "删除", disabled: selectedLocked }];
     if (this.ctx && this.viewport) {
       render(this.ctx, d, this.viewport, this.store.selected, this.roomRegions ?? undefined, new Set(), this.guides, this.background, { schematic: true, onlyRoom: this.data.selectedSpace });
       // 选中家具的操作浮窗画在画布最上层；拖动、平移、缩放过程中不画，松手后在新位置出现。
-      const item = this.store.selected ? d.furniture[this.store.selected] : undefined;
-      const locked = this.data.readonly || !!item?.locked;
-      this.menu = item && options.menu !== false && this.data.mode === "2d" && !this.data.drawer && !this.data.transitioning && !this.drag?.moved
-        ? { ...menuPosition(this.viewport, item, !locked), actions: [{ id: "rotate", label: "旋转", disabled: locked }, ...(replaceablePresets(item).length ? [{ id: "replace" as const, label: "替换", disabled: locked }] : []), { id: "delete", label: "删除", disabled: locked }] } : null;
-      if (this.menu) drawItemMenu(this.ctx, this.menu);
+      if (this.data.mode === "2d") {
+        this.menu = showMenu ? { ...menuPosition(this.viewport, selectedItem!, !selectedLocked), actions } : null;
+        if (this.menu) drawItemMenu(this.ctx, this.menu);
+      }
     }
     if (this.data.mode === "3d" && this.three) {
       // 面板打开时 3D 画布已隐藏，方案变化后重绘一帧并更新截图，用户才能看到效果。
       const refresh = !!this.data.drawer && !!this.canvas3d && this.drawerDocument !== this.store.document;
       if (refresh) this.three.setVisible(true);
+      if (!showMenu) this.three.setMenu?.(null);
       this.three.update(d, this.store.selected, this.roomRegions ?? undefined);
+      if (showMenu) {
+        const rs = this.roomRegions ?? regions(d);
+        const floor = rs.find(r => contains(r.polygon, selectedItem!))?.room.floorElevation ?? 0;
+        const pos = this.three.furnitureMenuPosition?.(selectedItem!, floor + (selectedItem!.elevation ?? 0));
+        this.menu = pos ? { ...pos, actions } : null;
+        this.three.setMenu?.(this.menu);
+      } else {
+        this.menu = null;
+      }
       if (refresh) {
         this.drawerDocument = this.store.document;
         try { this.setData({ drawerPreview: this.canvas3d!.toDataURL("image/png") }); } catch { /* 关闭面板后重绘。 */ }
         this.three.setVisible(false);
       }
+    } else if (this.data.mode !== "2d") {
+      this.menu = null;
     }
     const item = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
-    const key = JSON.stringify([this.store.selected, item]);
-    if (key !== this.panelKey) {
-      this.panelKey = key;
-      this.setData({ itemLabel: item ? catalog.categories[item.categoryId]?.label ?? "家具" : "", itemLocked: item?.locked ?? false,
-        angle: String(item?.rotation ?? 0), itemWidth: String(item?.width ?? 0), itemDepth: String(item?.depth ?? 0) });
-    }
+    const itemLocked = item?.locked ?? false;
+    if (itemLocked !== this.data.itemLocked) this.setData({ itemLocked });
     this.refreshControls();
     this.setData({ selected: this.store.selected ?? "" });
     if (this.data.drawer && this.data.mode === "2d" && this.ctx) {
@@ -205,8 +217,8 @@ Page({
       return;
     const p = e.touches[0], q = world(this.viewport, { x: p.x, y: p.y });
     if (this.data.mode === "2d" && this.data.tool !== "furniture") { this.toolTap(q); this.drag = null; return; }
-    // 点在操作浮窗上：执行对应操作，不开始拖动或改选。
-    const action = this.data.mode === "2d" && e.touches.length === 1 ? menuHit(this.menu, p) : null;
+    // 2D/3D 点在操作浮窗上：执行对应操作，不开始拖动或改选。
+    const action = e.touches.length === 1 ? menuHit(this.menu, p) : null;
     if (action) {
       this.drag = null;
       if (action !== "inside") {
@@ -218,18 +230,30 @@ Page({
     }
     const selected = this.store.selected ? this.store.document.furniture[this.store.selected] : undefined;
     const handle = this.data.mode === "2d" && selected && !this.data.readonly ? hitHandle(selected, q, this.viewport.scale) : null;
-    const id = handle ? this.store.selected : this.data.mode === "2d" ? hit(this.store.document, q, this.data.selectedSpace) : null;
-    if (this.data.mode === "2d")
+    let id: string | null = null;
+    let startX = q.x, startY = q.y, planeY: number | undefined;
+    if (this.data.mode === "2d") {
+      id = handle ? this.store.selected : hit(this.store.document, q, this.data.selectedSpace);
       this.store.selected = id;
-    this.drag = { id, handle, x: p.x, y: p.y, startX: q.x, startY: q.y, downX: p.x, downY: p.y, moved: e.touches.length > 1, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
-    this.redraw();
+    } else if (e.touches.length === 1 && selected && !this.data.readonly && !selected.locked && this.three?.pick(p.x, p.y) === this.store.selected) {
+      // 3D 按住已选中家具时沿水平面拖动，未按住选中家具则旋转视角。
+      const rs = this.roomRegions ?? regions(this.store.document);
+      planeY = (rs.find(r => contains(r.polygon, selected))?.room.floorElevation ?? 0) + (selected.elevation ?? 0);
+      const ground = this.three.groundPoint?.(p.x, p.y, planeY);
+      if (ground) { id = this.store.selected; startX = ground.x; startY = ground.y; }
+    }
+    this.drag = { id, handle, planeY, x: p.x, y: p.y, startX, startY, downX: p.x, downY: p.y, moved: e.touches.length > 1, distance: e.touches.length > 1 ? Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y) : 0 };
+    if (this.data.mode === "2d") this.redraw();
   },
   touchMove(e: WechatMiniprogram.TouchCanvas) {
     if (!this.drag || !this.viewport || !this.store || !e.touches.length)
       return;
     const p = e.touches[0], drag = this.drag;
     // 按总位移判断，慢慢拖动也不会误当成点击；双指操作一律不是点击。
-    if (e.touches.length > 1 || Math.hypot(p.x-drag.downX,p.y-drag.downY)>TAP_SLOP_PX) drag.moved=true;
+    if (e.touches.length > 1 || Math.hypot(p.x-drag.downX,p.y-drag.downY)>TAP_SLOP_PX) {
+      drag.moved = true;
+      if (this.data.mode === "3d" && this.menu) { this.menu = null; this.three?.setMenu?.(null); }
+    }
     if (e.touches.length > 1) {
       const distance = Math.hypot(p.x - e.touches[1].x, p.y - e.touches[1].y);
       if (drag.distance) {
@@ -244,8 +268,20 @@ Page({
       drag.id = null;
       this.preview = null; this.guides = [];
     }
-    else if (this.data.mode === "3d")
-      this.three?.orbit(p.x - drag.x, p.y - drag.y);
+    else if (this.data.mode === "3d") {
+      if (drag.id && !this.data.readonly && !this.store.document.furniture[drag.id]?.locked) {
+        const ground = this.three?.groundPoint?.(p.x, p.y, drag.planeY ?? 0);
+        if (ground) {
+          const f = this.store.document.furniture[drag.id];
+          this.preview = { ...this.store.document, furniture: { ...this.store.document.furniture } };
+          const snapped = snap({ ...f, x: f.x + ground.x - drag.startX, y: f.y + ground.y - drag.startY }, this.store.document, drag.id, this.three?.view2d?.scale ?? 0.1);
+          this.preview.furniture[drag.id] = snapped.furniture;
+          this.three?.update(this.preview, this.store.selected, this.roomRegions ?? undefined);
+        }
+      } else {
+        this.three?.orbit(p.x - drag.x, p.y - drag.y);
+      }
+    }
     else if (drag.id && !this.data.readonly && !this.store.document.furniture[drag.id].locked) {
       const q = world(this.viewport, { x: p.x, y: p.y }), f = this.store.document.furniture[drag.id];
       this.preview = { ...this.store.document, furniture: { ...this.store.document.furniture } };
@@ -265,46 +301,40 @@ Page({
   touchEnd() {
     const tapped = !!this.drag && !this.drag.moved;
     let wall: string | undefined;
-    if(this.data.mode==="3d"&&this.drag&&!this.drag.moved&&this.store){
-      wall=this.data.readonly?undefined:this.three?.pickWall(this.drag.x,this.drag.y)?.roomId;
+    if(this.data.mode==="3d"&&tapped&&this.store){
+      wall=this.data.readonly?undefined:this.three?.pickWall(this.drag!.x,this.drag!.y)?.roomId;
       if(wall)this.store.selected=null;
-      else this.store.selected=this.three?.pick(this.drag.x,this.drag.y)??null;
+      else this.store.selected=this.three?.pick(this.drag!.x,this.drag!.y)??null;
     }
     if (this.preview && this.drag?.id && this.store) {
-    const f = this.preview.furniture[this.drag.id];
-    this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
-  } this.preview = null; this.drag = null; this.guides = []; this.redraw();
-    // 2D 点选只在画布上显示操作浮窗，选中后可直接拖动；3D 不拖动家具，仍打开详情面板。
+      const f = this.preview.furniture[this.drag.id];
+      this.store.updateFurniture(this.drag.id, { x: f.x, y: f.y, rotation: f.rotation });
+    }
+    this.preview = null; this.drag = null; this.guides = []; this.redraw();
+    // 2D 与 3D 点选家具统一在画布旁显示操作浮窗，选中后可直接拖动、旋转、替换或删除。
     if (wall) this.openWall(wall);
-    else if (tapped && this.store?.selected && this.data.mode === "3d") this.openDrawer({ currentTarget: { dataset: { drawer: "furniture" } } } as unknown as WechatMiniprogram.BaseEvent);
   },
   touchCancel() { this.preview = null; this.drag = null; this.guides = []; this.redraw(); },
   clearSelection() { if (!this.store) return; this.store.selected = null; this.redraw(); },
-  // 浮窗画在画布上，替换款式用系统选项菜单选择。
+  // 点击替换后弹出商品抽屉，选择内置家具模型替换当前选中件。
   replaceFurniture() {
-    if (this.data.itemLocked || this.data.readonly || !this.data.presetChoices.length) return;
-    wx.showActionSheet({ itemList: this.data.presetChoices.map(p => p.label),
-      success: r => this.changePreset({ detail: { value: r.tapIndex } } as unknown as WechatMiniprogram.PickerChange) });
+    if (!this.store?.selected || this.data.itemLocked || this.data.readonly) return;
+    this.openReplaceGoods(this.store.selected);
   },
   deleteFurniture() {
     if (this.data.itemLocked) return;
     this.editFurniture((store, id) => { if (id) { store.remove(id); if (!store.document.furniture[id]) store.selected = null; } });
   },
   editFurniture(action: (store: EditorStore, id: string) => void) {
-    if (this.data.transitioning || !this.store || this.data.readonly || this.data.mode !== "2d") return;
+    if (this.data.transitioning || !this.store || this.data.readonly) return;
     this.preview = null; this.drag = null; this.guides = [];
     try { action(this.store, this.store.selected ?? ""); this.setData({ error: "" }); this.redraw(); }
     catch (e) { this.reportError(e); }
   },
-  inputDimension(e: WechatMiniprogram.Input) {
-    const key = String(e.currentTarget.dataset.field);
-    if (key === "angle") this.setData({ [key]: e.detail.value });
-  },
   rotateFurniture(e: WechatMiniprogram.TouchEvent) {
     if (this.data.itemLocked) return;
-    const delta = Number(e.currentTarget.dataset.delta ?? 0);
-    if (!delta && !this.data.angle.trim()) { this.reportError(new Error("请输入角度")); return; }
-    this.editFurniture((store, id) => { const f = store.document.furniture[id]; if (f) store.rotate(id, delta ? f.rotation + delta : Number(this.data.angle)); });
+    const delta = Number(e.currentTarget.dataset.delta ?? 90);
+    this.editFurniture((store, id) => { const f = store.document.furniture[id]; if (f) store.rotate(id, f.rotation + delta); });
   },
   reportError(e: unknown) { if (this.alive)
     this.setData({ error: e instanceof Error ? e.message : "方案保存失败，请重试" }); },

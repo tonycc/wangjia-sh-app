@@ -69,6 +69,7 @@ function visit(file) {
 const entries = {
   symbol: visit(resolve(root, "pkg-design/lib/plan-editor/view2d/symbol.ts")),
   catalog: visit(resolve(root, "pkg-design/lib/plan-editor/core/catalog.ts")),
+  presets: visit(resolve(root, "pkg-design/lib/plan-editor/core/presets.ts")),
 };
 const bundle = [...modules].map(([key, { js, deps }]) =>
   `${JSON.stringify(key)}:[function(module,exports,require){${js}\n},${JSON.stringify(deps)}]`).join(",\n");
@@ -79,11 +80,12 @@ const html = `<!doctype html><meta charset="utf-8"><title>二维家具符号预�
 <script>
 const M={${bundle}},C={};
 function load(key){if(!C[key]){const [fn,deps]=M[key],m={exports:{}};C[key]=m;fn(m,m.exports,id=>load(deps[id]));}return C[key].exports;}
-const {drawFurniture}=load(${JSON.stringify(entries.symbol)}),catalog=load(${JSON.stringify(entries.catalog)}).default;
+const {drawFurniture}=load(${JSON.stringify(entries.symbol)}),catalog=load(${JSON.stringify(entries.catalog)}).default,{furnitureStyles}=load(${JSON.stringify(entries.presets)});
 // 大图为放大查看比例（大件按格子缩小），小图为整屋视图比例，用于检查细线是否发虚。
 const BIG=0.08,SMALL=0.034,DPR=window.devicePixelRatio||2,CELL=230,LABEL=120,AREA=CELL-90;
-const rows=Object.entries(catalog.categories).map(([id,spec])=>[id,spec.label,spec.sizes.map(s=>({categoryId:id,width:s[0],depth:s[1],height:s[2]}))]);
+const rows=Object.entries(catalog.categories).map(([id,spec])=>[id,spec.label,spec.sizes.map(s=>({categoryId:id,presetId:id+"-1",width:s[0],depth:s[1],height:s[2]}))]);
 rows.splice(rows.findIndex(r=>r[0]==="shower")+1,0,["shower","开放式淋浴区",[{categoryId:"shower",presetId:"shower-open-1",width:900,depth:900,height:2100}]]);
+for(const s of furnitureStyles)rows.push(["style:"+s.key,s.label,[{categoryId:s.categoryId,presetId:"style:"+s.key,width:s.width,depth:s.depth,height:s.height}]]);
 const cols=Math.max(...rows.map(r=>r[2].length)),W=LABEL+CELL*cols,H=56+CELL*rows.length;
 const cv=document.getElementById("c");cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";
 const ctx=cv.getContext("2d");ctx.scale(DPR,DPR);ctx.fillStyle="#f5f5f4";ctx.fillRect(0,0,W,H);

@@ -1,11 +1,11 @@
 import type { EditorStore } from "../lib/plan-editor/core/store";
 import type { Point } from "../lib/plan-editor/core/model";
 import { roomTypes, floorMaterials } from "../lib/plan-editor/core/materials";
-import { presets } from "../lib/plan-editor/core/presets";
+import { furnitureStyle, presets } from "../lib/plan-editor/core/presets";
 import { regions, isConcealedRegion } from "../lib/plan-editor/core/projection";
 import { contains } from "../lib/plan-editor/core/geometry";
 import { matchesSeedStructure } from "../lib/plan-editor/core/seed-structure";
-import type { Document } from "../lib/plan-editor/core/model";
+import type { Document, Furniture } from "../lib/plan-editor/core/model";
 import { readPlanLayoutSeed } from "../../services/api";
 import type { LocalPlan } from "../../services/plan-document/local";
 type Regions = ReturnType<typeof regions>;
@@ -20,6 +20,8 @@ export function editorRegions(d: Document): Regions {
   regionCache = { source: { nodes: d.nodes, walls: d.walls, openings: d.openings, rooms: d.rooms, structuralElements: d.structuralElements }, value };
   return value;
 }
+/** 目录款式的外形与尺寸配套，换成品类默认款会留下不匹配的尺寸，因此不提供替换。 */
+export const replaceablePresets = (item: Furniture | undefined) => item && !furnitureStyle(item) ? presets(item.categoryId) : [];
 export const controlData = { tool: "furniture", roomId: "", roomName: "", roomTypeIndex: 0, floorIndex: 0,
   elevation: "0", ceiling: "2800", roomTypes, floorMaterials, roomChoices: [] as { id: string; label: string }[],
   presetChoices: [] as { id: string; label: string; color: number }[] };
@@ -40,9 +42,9 @@ export const editorControls = {
     const choices = editorRegions(d).filter(r => d.rooms[r.id] && !isConcealedRegion(r));
     const roomId=choices.find(r => r.id === this.data.roomId)?.id ?? choices[0]?.id ?? "",roomKey=JSON.stringify([roomId,d.rooms[roomId]]);
     if(roomKey!==this.roomFormKey){this.roomFormKey=roomKey;if(roomId)this.loadRoom(roomId);}
-    const key=JSON.stringify([d.rooms,this.store.selected,item?.categoryId]);if(key===this.controlsKey)return;this.controlsKey=key;
+    const key=JSON.stringify([d.rooms,this.store.selected,item?.categoryId,item?.presetId]);if(key===this.controlsKey)return;this.controlsKey=key;
     this.setData({ roomChoices: choices.map(r => ({ id: r.id, label: r.room.name })),
-      presetChoices: item ? presets(item.categoryId) : [] });
+      presetChoices: replaceablePresets(item) });
   },
   chooseTool(this: Host, e: WechatMiniprogram.TouchEvent) {
     if (this.data.mode !== "2d") return;

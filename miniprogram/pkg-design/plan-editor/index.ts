@@ -1,7 +1,7 @@
 import { fitRoomView } from "../lib/plan-editor/view2d/room-view";
 import { shellData, shellControls } from "./editor-shell";
 import { navigationData, navigationControls } from "./navigation-controls";
-import { controlData, editorControls } from "./editor-controls";
+import { controlData, editorControls, replaceablePresets } from "./editor-controls";
 import { hitHandle, dragHandle } from "../lib/plan-editor/core/handles";
 import { catalog } from "../lib/plan-editor/core/layout";
 import { snap, type Guide } from "../lib/plan-editor/core/snap";
@@ -143,7 +143,7 @@ Page({
       const item = this.store.selected ? d.furniture[this.store.selected] : undefined;
       const locked = this.data.readonly || !!item?.locked;
       this.menu = item && options.menu !== false && this.data.mode === "2d" && !this.data.drawer && !this.data.transitioning && !this.drag?.moved
-        ? { ...menuPosition(this.viewport, item, !locked), actions: [{ id: "rotate", label: "旋转", disabled: locked }, { id: "replace", label: "替换", disabled: locked }, { id: "delete", label: "删除", disabled: locked }] } : null;
+        ? { ...menuPosition(this.viewport, item, !locked), actions: [{ id: "rotate", label: "旋转", disabled: locked }, ...(replaceablePresets(item).length ? [{ id: "replace" as const, label: "替换", disabled: locked }] : []), { id: "delete", label: "删除", disabled: locked }] } : null;
       if (this.menu) drawItemMenu(this.ctx, this.menu);
     }
     if (this.data.mode === "3d" && this.three) {

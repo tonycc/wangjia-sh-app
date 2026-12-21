@@ -82,3 +82,18 @@ it("3D 漫游只查看：点到家具不选中、不弹面板，只尝试瞬移�
   tap(h,200,300);
   expect(store.selected).toBeNull();expect(h.openDrawer).not.toHaveBeenCalled();expect(teleport).toHaveBeenCalledWith(200,300);
 });
+it("目录款式的家具不提供替换：浮窗只有旋转和删除，面板没有可选款式", () => {
+  const {h,store}=host("2d");
+  store.updateFurniture("sofa",{presetId:"style:sofa-corner"});
+  tap(h,200,300);
+  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","delete"]);expect(h.data.presetChoices).toEqual([]);
+  const m=h.menu;
+  tap(h,m.x+MENU_WIDTH*.25,m.y+20);
+  expect(store.document.furniture.sofa).toMatchObject({rotation:90,presetId:"style:sofa-corner",width:2000,depth:900});
+  // 换回默认款后恢复替换入口；两次选中的品类相同，不能沿用上次的空列表。
+  store.updateFurniture("sofa",{presetId:"sofa-1"});h.redraw();
+  expect(h.menu.actions.map((a:{id:string})=>a.id)).toEqual(["rotate","replace","delete"]);expect(h.data.presetChoices).toHaveLength(2);
+  store.updateFurniture("sofa",{presetId:"style:sofa-corner"});h.redraw();
+  tap(h,h.menu.x+MENU_WIDTH*.75,h.menu.y+20);
+  expect(store.document.furniture.sofa).toBeUndefined();
+});

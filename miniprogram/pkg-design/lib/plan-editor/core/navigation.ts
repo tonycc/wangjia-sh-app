@@ -96,31 +96,38 @@ export function moveWalk(space: ReturnType<typeof walkSpace>, pose: WalkPose, dx
   return current;
 }
 export interface Ray { origin: {x:number;y:number;z:number}; direction: {x:number;y:number;z:number} }
-export function rayPick(d: Document, ray: Ray, rs: Region[] = regions(d)): string | null {
-  const hit=nearestFurniture(d.furniture,ray,rs);
+/** 家具局部坐标的盒子（毫米）：x 沿面宽，y 为离家具底面的高度，z 朝向正面。 */
+export interface LocalBox { min: [number, number, number]; max: [number, number, number] }
+/** 高出家具本体的部件，如电视柜上方的电视、橱柜上方的吊柜。 */
+export type FurnitureParts = ReadonlyMap<string, readonly LocalBox[]>;
+export function rayPick(d: Document, ray: Ray, rs: Region[] = regions(d), parts?: FurnitureParts): string | null {
+  const hit=nearestFurniture(d.furniture,ray,rs,parts);
   return hit&&hit.distance<obstructionDistance(d, ray, rs)?hit.id:null;
 }
-function nearestFurniture(furniture: Document["furniture"], ray: Ray, rs: Region[]): { id: string; distance: number } | null {
+function nearestFurniture(furniture: Document["furniture"], ray: Ray, rs: Region[], parts?: FurnitureParts): { id: string; distance: number } | null {
   let nearest=Infinity,selected:string|null=null;
   for(const [id,f] of Object.entries(furniture)){
     const angle=f.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),dx=ray.origin.x-f.x,dy=ray.origin.z-f.y;
     const z=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
     const origin=[dx*c+dy*s,ray.origin.y-z,-dx*s+dy*c], direction=[ray.direction.x*c+ray.direction.z*s,ray.direction.y,-ray.direction.x*s+ray.direction.z*c];
-    const lo=[-f.width/2,0,-f.depth/2],hi=[f.width/2,f.height,f.depth/2];let enter=0,exit=Infinity;
-    for(let axis=0;axis<3;axis++){
-      if(Math.abs(direction[axis])<1e-9){if(origin[axis]<lo[axis]||origin[axis]>hi[axis])exit=-1;continue;}
-      const a=(lo[axis]-origin[axis])/direction[axis],b=(hi[axis]-origin[axis])/direction[axis];enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+    const body:LocalBox={min:[-f.width/2,0,-f.depth/2],max:[f.width/2,f.height,f.depth/2]};
+    for(const {min:lo,max:hi} of [body,...parts?.get(id)??[]]){
+      let enter=0,exit=Infinity;
+      for(let axis=0;axis<3;axis++){
+        if(Math.abs(direction[axis])<1e-9){if(origin[axis]<lo[axis]||origin[axis]>hi[axis])exit=-1;continue;}
+        const a=(lo[axis]-origin[axis])/direction[axis],b=(hi[axis]-origin[axis])/direction[axis];enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+      }
+      if(exit>=enter&&enter<nearest){nearest=enter;selected=id;}
     }
-    if(exit>=enter&&enter<nearest){nearest=enter;selected=id;}
   }
   return selected===null?null:{id:selected,distance:nearest};
 }
 /** 点选墙面：饰面须是射线最先碰到的物体。drawn 为画面上实际显示的结构，关闭的门扇和玻璃都算遮挡。 */
-export function wallPick(d: Document, ray: Ray, rs: Region[], finishes: WallFinish[], drawn: Surface[]): WallFinish | null {
+export function wallPick(d: Document, ray: Ray, rs: Region[], finishes: WallFinish[], drawn: Surface[], parts?: FurnitureParts): WallFinish | null {
   const {origin:o,direction:v}=ray;
   // 开放淋浴区画面上只有贴地的湿区，不挡后面的墙。
   const solid=Object.fromEntries(Object.entries(d.furniture).filter(([,f])=>!isOpenShower(f)));
-  let nearest=nearestFurniture(solid,ray,rs)?.distance??Infinity,selected:WallFinish|null=null;
+  let nearest=nearestFurniture(solid,ray,rs,parts)?.distance??Infinity,selected:WallFinish|null=null;
   for(const f of finishes){
     const facing=v.x*f.inward.x+v.z*f.inward.y;
     if(facing>-1e-9)continue;

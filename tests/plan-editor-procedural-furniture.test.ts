@@ -113,6 +113,22 @@ describe("精细家具", () => {
     expect(top({ ...d, openings: { o: { wallId: "w0", offset: 3000, width: 1500, sill: 900, head: 2200, kind: "window" } } })).toBeLessThan(1500);
   });
 
+  it.each([0, 90, 180, 270])("朝向 %i°：点电视选中电视柜，电视旁和下方的墙面仍可换材质", rotation => {
+    const d = room(), at = { 0: [3000, 300], 90: [7700, 3000], 180: [3000, 5700], 270: [300, 3000] }[rotation]!;
+    d.furniture.tv = furniture("tv-cabinet", [1800, 400, 450], at[0], at[1], rotation);
+    const scene = new Plan3D({}, 400, 600, 1) as Any; scene.update(d);
+    // 从正面 2.5 米外水平看向墙面，along 为沿面宽的偏移。
+    const angle = rotation * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+    const look = (along: number, height: number) => {
+      scene.ray = () => ({ origin: { x: at[0] + along * cos - 2500 * sin, y: height, z: at[1] + along * sin + 2500 * cos }, direction: { x: sin, y: 0, z: -cos } });
+      return { wall: scene.pickWall(0, 0)?.roomId ?? null, item: scene.pick(0, 0) };
+    };
+    expect(look(0, 1300)).toEqual({ wall: null, item: "tv" });
+    expect(look(1500, 1300)).toEqual({ wall: "r", item: null });
+    expect(look(0, 2400)).toEqual({ wall: "r", item: null });
+    scene.dispose();
+  });
+
   it("真实户型的面数和网格数在上限内", () => {
     const rows = manifest.samples.map(({ id, file }) => {
       const raw = JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8"));

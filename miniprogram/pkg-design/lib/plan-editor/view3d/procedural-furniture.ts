@@ -5,7 +5,7 @@ import { createFurniture3DBuilder, needsWallClear, type Furniture3DBuilder, type
 import type { ThreeBufferAttribute, ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import { contains } from "../core/geometry";
 import type { Document, Furniture } from "../core/model";
-import { WALL_FINISH_OFFSET_MM } from "../core/navigation";
+import { WALL_FINISH_OFFSET_MM, type LocalBox } from "../core/navigation";
 import type { Region } from "../core/projection";
 import { isOpenShower } from "../core/shower";
 
@@ -131,7 +131,20 @@ function merge(t: ThreeNamespace, source: ThreeObject): ThreeObject {
   return merged;
 }
 
-export interface FurnitureModel { template: ThreeObject; key: string }
+/** 高出家具本体的部件逐个记录范围，供点选；部件之间露出的墙面仍可点选。 */
+function partsAbove(t: ThreeNamespace, source: ThreeObject, height: number): LocalBox[] {
+  const boxes: LocalBox[] = [];
+  source.updateMatrixWorld(true);
+  source.traverse(o => {
+    if (!o.isMesh) return;
+    const { min, max } = new t.Box3().setFromObject(o);
+    // 场景中正面为 -z，点选坐标中正面为正。
+    if (max.y > height + 0.02) boxes.push({ min: [min.x / MM_TO_M, min.y / MM_TO_M, -max.z / MM_TO_M], max: [max.x / MM_TO_M, max.y / MM_TO_M, -min.z / MM_TO_M] });
+  });
+  return boxes;
+}
+
+export interface FurnitureModel { template: ThreeObject; key: string; parts: LocalBox[] }
 interface Entry extends Omit<FurnitureModel, "template"> { template: ThreeObject | null }
 
 /** 按家具缓存合并后的模型；移动、旋转不重建，建模失败的家具不返回。 */
@@ -151,23 +164,22 @@ export class ProceduralFurniture {
       let entry = this.entries.get(item.id);
       if (entry?.key !== key) {
         if (entry) this.release(entry);
-        entry = { key, template: this.create(item, keepWallClear) };
+        entry = { key, ...this.create(item, keepWallClear) };
         this.entries.set(item.id, entry);
       }
-      if (entry.template) result.set(item.id, { key, template: entry.template });
+      if (entry.template) result.set(item.id, { key, template: entry.template, parts: entry.parts });
     }
     return result;
   }
   dispose() { for (const entry of this.entries.values()) this.release(entry); this.entries.clear(); }
 
-  private create(item: Furniture3DItem, keepWallClear: boolean): ThreeObject | null {
-    let source: ThreeObject | null = null;
+  private create(item: Furniture3DItem, keepWallClear: boolean): Omit<Entry, "key"> {
     try {
-      source = this.build(item, { keepWallClear }) as unknown as ThreeObject;
-      return merge(this.t, source);
+      const source = this.build(item, { keepWallClear }) as unknown as ThreeObject;
+      return { template: merge(this.t, source), parts: partsAbove(this.t, source, item.height) };
     } catch (error) {
       console.warn(`[家具模型] ${item.categoryId} 建模失败，改用方块：`, error instanceof Error ? error.message : error);
-      return null;
+      return { template: null, parts: [] };
     }
   }
   private release(entry: Entry) {

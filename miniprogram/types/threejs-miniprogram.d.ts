@@ -195,6 +195,7 @@ declare module "threejs-miniprogram" {
     roughness?: number;
     side?: number;
     transparent?: boolean;
+    vertexColors?: number;
   };
 
   export type ThreeNamespace = {

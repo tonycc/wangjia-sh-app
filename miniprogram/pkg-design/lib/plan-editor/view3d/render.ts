@@ -1,7 +1,7 @@
 import { wallFinishes, type WallFinish } from "@tonycc/plan-editor";
 import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera, ThreeLambertMaterial } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
-import { startWalk, moveWalk, walkSpace, rayPick, wallPick, teleportPoint, roomViewpoint, type WalkPose, type Ray } from "../core/navigation";
+import { startWalk, moveWalk, walkSpace, rayPick, wallPick, teleportPoint, roomViewpoint, type WalkPose, type Ray, type LocalBox } from "../core/navigation";
 import { birdviewDistance, distanceForScale, scaleForDistance, ease } from "./camera";
 import type { Document } from "../core/model";
 import { structuralSurfaces, furnitureSurfaces, regions, type Region, type Surface } from "../core/projection";
@@ -10,6 +10,7 @@ import { FurnitureInstances } from "./instances";
 import { surfaceMeshes } from "./mesh";
 import { wallFinishMeshes } from "./wall-finish";
 import { styledOpeningSurfaces } from "./openings";
+import { ProceduralFurniture, placeFurniture } from "./procedural-furniture";
 import { FurnitureModels, placeModel, type FetchModels } from "./furniture-models";
 import { ModelTemplates, wxTextureLoader } from "./model-loader";
 import { parseGlb } from "./glb";
@@ -40,6 +41,8 @@ export class Plan3D {
   private entities = new Map<string,{key:string;group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[]}>();
   // 真实家具模型不放进 z 镜像的参数化家具组，避免模型被镜像；坐标在摆放时转换。
   private modelGroup: ThreeObject;
+  private procedural: ProceduralFurniture;
+  private parts = new Map<string, LocalBox[]>();
   private models: FurnitureModels | null = null;
   private lastSelected: string | null = null;
   private lastDerived: Region[] | undefined;
@@ -79,6 +82,7 @@ export class Plan3D {
     this.scene.add(this.furniture);
     this.modelGroup = new t.Group();
     this.scene.add(this.modelGroup);
+    this.procedural = new ProceduralFurniture(t);
     this.renderer = new t.WebGLRenderer({ canvas, antialias: true });
     const instancing=!!(this.renderer.capabilities?.isWebGL2||this.renderer.extensions?.get("ANGLE_instanced_arrays"));
     this.instances=new FurnitureInstances(t,this.furniture,g=>this.release(g),instancing);
@@ -134,17 +138,21 @@ export class Plan3D {
     }
     const rs=derived??regions(d);
     const ready=this.models?.ready(d,rs)??new Map();
-    const instanced=this.instances.update(d,rs,selected,this.structureVersion,new Set(ready.keys()));
+    // 优先用真实模型，其次是共享的精细模型；两者都没有的家具才画成方块。
+    this.finishes??=wallFinishes(d,rs);
+    const detailed=this.procedural.update(d,rs,this.finishes,new Set(ready.keys()));
+    this.parts=new Map([...detailed].map(([id,m])=>[id,m.parts]));
+    const instanced=this.instances.update(d,rs,selected,this.structureVersion,new Set([...ready.keys(),...detailed.keys()]));
     for(const [id,entry] of this.entities)if(!d.furniture[id]||instanced.has(id)){this.releaseEntity(entry);this.entities.delete(id);}
     for(const [id,f] of Object.entries(d.furniture)){
       if(instanced.has(id))continue;
-      const model=ready.get(id);
-      const entityKey=JSON.stringify([f,id===selected,this.structureVersion,model?.contentHash??null]),previous=this.entities.get(id);
+      const model=ready.get(id),detail=detailed.get(id);
+      const entityKey=JSON.stringify([f,id===selected,this.structureVersion,model?.contentHash??detail?.key??null]),previous=this.entities.get(id);
       if(previous?.key===entityKey)continue;
       if(previous)this.releaseEntity(previous);
-      if(model){
+      if(model||detail){
         const elevation=(rs.find(r=>contains(r.polygon,f))?.room.floorElevation??0)+(f.elevation??0);
-        const group=placeModel(this.three,model,f,elevation),owned:ThreeLambertMaterial[]=[];
+        const group=model?placeModel(this.three,model,f,elevation):placeFurniture(detail!,f,elevation),owned:ThreeLambertMaterial[]=[];
         // 选中件复制材质后加绿色自发光，不影响共享模板。
         if(id===selected)group.traverse(o=>{if(!o.material||Array.isArray(o.material))return;const m=(o.material as ThreeLambertMaterial).clone();m.emissive?.setHex(0x2f6040);owned.push(m);o.material=m;});
         this.modelGroup.add(group);this.entities.set(id,{key:entityKey,group,shared:true,owned});continue;
@@ -207,12 +215,12 @@ export class Plan3D {
     // 拾取、碰撞和漫游内核继续使用文档坐标，射线离开展示层时转换回来。
     return {origin:{...origin,z:-origin.z},direction:{x:forward.x+right.x*nx+up.x*ny,y:forward.y+up.y*ny,z:-(forward.z+right.z*nx+up.z*ny)}};
   }
-  pick(x:number,y:number){return this.document?rayPick(this.document,this.ray(x,y)):null;}
+  pick(x:number,y:number){return this.document?rayPick(this.document,this.ray(x,y),undefined,this.parts):null;}
   pickWall(x:number,y:number):WallFinish|null{
     if(!this.document||this.flying)return null;
     const rs=this.lastDerived??regions(this.document);
     this.finishes??=wallFinishes(this.document,rs);
-    return wallPick(this.document,this.ray(x,y),rs,this.finishes,this.drawn);
+    return wallPick(this.document,this.ray(x,y),rs,this.finishes,this.drawn,this.parts);
   }
   teleport(x:number,y:number){
     if(this.flying||!this.walk||!this.space||!this.document)return false;
@@ -248,5 +256,5 @@ export class Plan3D {
         materials.add(m);
         m.map?.dispose();m.dispose();
       } }); group.parent?.remove(group); }
-  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
+  dispose() { this.disposed = true; this.stopFlight(); this.instances.dispose(); for (const entry of this.entities.values()) this.releaseEntity(entry); this.entities.clear(); this.models?.dispose(); this.models = null; this.procedural.dispose(); this.release(this.group); this.release(this.furniture); this.renderer.dispose(); }
 }

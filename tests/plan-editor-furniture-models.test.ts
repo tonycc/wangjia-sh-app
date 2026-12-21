@@ -157,7 +157,7 @@ it("解析最小 GLB：节点变换、索引三角与基础色按显示色换算
   await expect(parseGlb(t, new ArrayBuffer(24), () => Promise.reject(new Error()))).rejects.toThrow("不是 GLB");
 });
 
-it("Plan3D 拿到模型后替换参数化家具，选中件单独着色，其余实例化不受影响", async () => {
+it("Plan3D 拿到真实模型后替换精细模型，选中件单独着色，没有资产的家具不受影响", async () => {
   vi.useFakeTimers();
   const d = emptyDocument("models", "00000000-0000-4000-8000-000000000002", "模型替换");
   [[0, 0], [6000, 0], [6000, 5000], [0, 5000]].forEach(([x, y], i) => { d.nodes[`n${i}`] = { x, y }; d.walls[`w${i}`] = { a: `n${i}`, b: `n${(i + 1) % 4}`, thickness: 200, bottom: 0, top: 2800, structure: "partition" }; });
@@ -177,7 +177,7 @@ it("Plan3D 拿到模型后替换参数化家具，选中件单独着色，其余
   const scene = new Plan3D({}, 400, 600, 1), internal = scene as unknown as { entities: Map<string, { group: Any; shared?: boolean; owned?: Any[] }>; modelGroup: Any };
   scene.enableModels(fetch, templates);
   scene.update(d, "a");
-  expect(internal.entities.get("a")!.shared).toBeFalsy();
+  expect(internal.entities.get("a")!.group.userData.modelHash).toBeUndefined();
   let settled = false;
   void scene.modelsSettled(5000, 50).then(() => { settled = true; });
   await vi.advanceTimersByTimeAsync(300); await settle();
@@ -188,10 +188,10 @@ it("Plan3D 拿到模型后替换参数化家具，选中件单独着色，其余
   expect(fetch.mock.calls[0][0].map((i: { key: string }) => i.key)).toEqual(["sofa|2400|950|850|living", "bed|1500|2000|900|living"]);
   expect(requests).toEqual(["https://x/sofa.glb"]);
   const sofa = internal.entities.get("a")!;
-  expect(sofa.shared).toBe(true);
+  expect(sofa.group.userData.modelHash).toBe("sofa-hash");
   expect(internal.modelGroup.children).toContain(sofa.group);
   expect(sofa.owned!.length).toBeGreaterThan(0);
-  expect(internal.entities.get("b")!.shared).toBeFalsy();
+  expect(internal.entities.get("b")!.group.userData.modelHash).toBeUndefined();
   // 取消选中：换回共享材质，复制的材质随旧实体释放。
   const owned = sofa.owned![0], dispose = vi.spyOn(owned, "dispose");
   scene.update(d, null);

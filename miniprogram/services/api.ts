@@ -59,8 +59,6 @@ type ListUserRenderJobsResponse =
   paths["/api/v1/users/me/render-jobs"]["get"]["responses"][200]["content"]["application/json"];
 type RetryRenderSceneResponse =
   paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/retry"]["post"]["responses"][200]["content"]["application/json"];
-type ReverseRenderJobQuotaResponse =
-  paths["/api/v1/render-jobs/{job_id}/quota-reversal"]["post"]["responses"][200]["content"]["application/json"];
 type GetStructureSnapshotResponse =
   paths["/api/v1/structure-snapshots/{snapshot_id}"]["get"]["responses"][200]["content"]["application/json"];
 type CreatePlanRenderJobResponse =
@@ -770,16 +768,6 @@ export function retryRenderScene(
     auth: true,
     method: "POST",
     path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}/retry`,
-  });
-}
-
-export function reverseRenderJobQuota(
-  jobId: string,
-): Promise<ReverseRenderJobQuotaResponse> {
-  return request<ReverseRenderJobQuotaResponse>({
-    auth: true,
-    method: "POST",
-    path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/quota-reversal`,
   });
 }
 

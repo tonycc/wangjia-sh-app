@@ -160,16 +160,166 @@ export function planTasksFromJobs(
   return tasks;
 }
 
-type CameraLike = { eye: { x: number; y: number }; target: { x: number; y: number } };
+type CameraLike = {
+  eye: { x: number; y: number };
+  target: { x: number; y: number };
+  eye_height_mm?: number;
+  target_height_mm?: number;
+  fov_horizontal_deg?: number;
+};
 
-/** 任务冻结的机位参数（camera_params v3：eye/target 为 [x, y]）是否对应某个候选机位。 */
-export function cameraMatches(params: unknown, camera: CameraLike, toleranceMm = 1): boolean {
-  if (!params || typeof params !== "object") return false;
-  const { eye, target } = params as { eye?: unknown; target?: unknown };
-  if (!Array.isArray(eye) || !Array.isArray(target)) return false;
-  const near = (a: unknown, b: number) => typeof a === "number" && Math.abs(a - b) <= toleranceMm;
-  return near(eye[0], camera.eye.x) && near(eye[1], camera.eye.y)
-    && near(target[0], camera.target.x) && near(target[1], camera.target.y);
+export interface AdjustableCamera {
+  eye: { x: number; y: number };
+  target: { x: number; y: number };
+  eye_height_mm: number;
+  target_height_mm: number;
+  fov_horizontal_deg: number;
 }
 
-export const angleLabel = (index: number) => (index === 0 ? "推荐" : `视角 ${index + 1}`);
+// 与后端 PlanRenderCamera OpenAPI 约束保持一致，避免自定义机位触发 input_camera_invalid。
+export const CAMERA_TARGET_HEIGHT_MIN = 300;
+export const CAMERA_TARGET_HEIGHT_MAX = 1800;
+export const CAMERA_FOV_MIN = 50;
+export const CAMERA_FOV_MAX = 74;
+const CAMERA_MIN_DIST_MM = 500;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * 在保持安全机位 eye 不动的前提下，旋转朝向（偏航角）、调节视线目标高度与水平视野角。
+ * 锚定后端校验通过的 eye 坐标，确保用户自由调视角也不会穿墙或撞家具。
+ */
+export function adjustCameraView<T extends AdjustableCamera>(
+  camera: T,
+  deltaYawRad: number,
+  deltaTargetHeightMm: number,
+  deltaFovDeg = 0,
+): T {
+  let dx = camera.target.x - camera.eye.x;
+  let dy = camera.target.y - camera.eye.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < CAMERA_MIN_DIST_MM) {
+    dx = 2000;
+    dy = 0;
+  }
+  const cos = Math.cos(deltaYawRad);
+  const sin = Math.sin(deltaYawRad);
+  const nx = dx * cos - dy * sin;
+  const ny = dx * sin + dy * cos;
+  return {
+    ...camera,
+    eye: { x: camera.eye.x, y: camera.eye.y },
+    target: {
+      x: Math.round(camera.eye.x + nx),
+      y: Math.round(camera.eye.y + ny),
+    },
+    target_height_mm: Math.round(clamp(camera.target_height_mm + deltaTargetHeightMm, CAMERA_TARGET_HEIGHT_MIN, CAMERA_TARGET_HEIGHT_MAX)),
+    fov_horizontal_deg: Math.round(clamp(camera.fov_horizontal_deg + deltaFovDeg, CAMERA_FOV_MIN, CAMERA_FOV_MAX) * 10) / 10,
+  };
+}
+
+export type PointSafeCheck = (point: { x: number; y: number }) => boolean;
+
+/**
+ * 按当前相机朝向在水平面内移动机位（forwardMm 沿视线前后，rightMm 沿视线左右），
+ * 同步平移 target 保持朝向不变；提供 isSafe 校验器时阻止穿墙，斜向贴墙时尝试沿单轴滑动。
+ */
+export function moveCameraPosition<T extends AdjustableCamera>(
+  camera: T,
+  forwardMm: number,
+  rightMm: number,
+  isSafe?: PointSafeCheck,
+): T {
+  let fx = camera.target.x - camera.eye.x;
+  let fy = camera.target.y - camera.eye.y;
+  const dist = Math.hypot(fx, fy);
+  if (dist < 1) {
+    fx = 1;
+    fy = 0;
+  } else {
+    fx /= dist;
+    fy /= dist;
+  }
+  // Plan3D 中 Three.js 坐标为 (x, y_h, -y)，水平右向向量对应平面坐标 (fy, -fx)。
+  const rx = fy;
+  const ry = -fx;
+  const rawDx = Math.round(fx * forwardMm + rx * rightMm);
+  const rawDy = Math.round(fy * forwardMm + ry * rightMm);
+  if (rawDx === 0 && rawDy === 0) return camera;
+
+  const candidates = [
+    { dx: rawDx, dy: rawDy },
+    { dx: rawDx, dy: 0 },
+    { dx: 0, dy: rawDy },
+  ];
+  for (const step of candidates) {
+    if (step.dx === 0 && step.dy === 0) continue;
+    const nextEye = { x: camera.eye.x + step.dx, y: camera.eye.y + step.dy };
+    if (!isSafe || isSafe(nextEye)) {
+      return {
+        ...camera,
+        eye: nextEye,
+        target: { x: camera.target.x + step.dx, y: camera.target.y + step.dy },
+      };
+    }
+  }
+  return camera;
+}
+
+/** 判断两个机位参数在容差范围内是否一致。 */
+export function camerasEqual(a: AdjustableCamera, b: AdjustableCamera, toleranceMm = 2): boolean {
+  const near = (x: number, y: number, tol = toleranceMm) => Math.abs(x - y) <= tol;
+  return near(a.eye.x, b.eye.x)
+    && near(a.eye.y, b.eye.y)
+    && near(a.target.x, b.target.x)
+    && near(a.target.y, b.target.y)
+    && near(a.eye_height_mm, b.eye_height_mm)
+    && near(a.target_height_mm, b.target_height_mm)
+    && near(a.fov_horizontal_deg, b.fov_horizontal_deg, 0.2);
+}
+
+/** 任务冻结的机位参数（camera_params v3：eye/target 为 [x, y]）是否对应指定机位。 */
+export function cameraMatches(params: unknown, camera: CameraLike, toleranceMm = 1): boolean {
+  if (!params || typeof params !== "object") return false;
+  const {
+    eye, target, target_height_mm, fov_horizontal_deg,
+  } = params as {
+    eye?: unknown;
+    target?: unknown;
+    target_height_mm?: unknown;
+    fov_horizontal_deg?: unknown;
+  };
+  if (!Array.isArray(eye) || !Array.isArray(target)) return false;
+  const near = (a: unknown, b: number, tol = toleranceMm) => typeof a === "number" && Math.abs(a - b) <= tol;
+  if (!near(eye[0], camera.eye.x) || !near(eye[1], camera.eye.y)
+    || !near(target[0], camera.target.x) || !near(target[1], camera.target.y)) {
+    return false;
+  }
+  if (typeof target_height_mm === "number" && typeof camera.target_height_mm === "number"
+    && !near(target_height_mm, camera.target_height_mm)) {
+    return false;
+  }
+  if (typeof fov_horizontal_deg === "number" && typeof camera.fov_horizontal_deg === "number"
+    && !near(fov_horizontal_deg, camera.fov_horizontal_deg, 0.5)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 规范化提交给渲染建单接口的户型文档副本：
+ * 后端 SceneSpec 校验要求墙体底标高 bottom_mm >= 0，酷家乐原始结构偶发负底标高（如 -120mm 降板）会触发 500。
+ * 仅在提交副本上将负 bottom 钳位为 0，不修改本机保存的原始方案。
+ */
+export function sanitizeDocumentForRender(document: Document): Document {
+  if (!document.walls) return document;
+  const entries = Object.entries(document.walls);
+  if (!entries.some(([, wall]) => wall.bottom < 0 && wall.top > 0)) {
+    return document;
+  }
+  const walls: Document["walls"] = {};
+  for (const [id, wall] of entries) {
+    walls[id] = wall.bottom < 0 && wall.top > 0 ? { ...wall, bottom: 0 } : wall;
+  }
+  return { ...document, walls };
+}

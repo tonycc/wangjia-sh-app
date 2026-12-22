@@ -1,11 +1,11 @@
 // 效果图结果页的房间视角缩略图与户型平面图：在页面隐藏的画布上按服务端出图机位逐个截图，
 // 平面图沿用编辑器的示意图样式并高亮当前房间。
-// 传入 fetchModels 时，缩略图里的家具换成所选风格对应的真实模型（与出图绑定一致），
-// 截图前等待模型加载，超时或失败的家具保持参数化外形。
+// 预览缩略图直接使用参数化 3D 立即出图，不阻塞等待远程 GLB 模型下载。
 // 结果页在主包，经 require.async 按需加载本模块，three.js 仍只留在设计分包。
 import type { Document } from "../core/model";
+import { contains } from "../core/geometry";
+import { regions } from "../core/projection";
 import { Plan3D, type ShotCamera } from "./render";
-import type { FetchModels } from "./furniture-models";
 import { fit, render as drawPlan } from "../view2d/render";
 
 export type ThumbnailCamera = ShotCamera;
@@ -13,8 +13,6 @@ export type ThumbnailCamera = ShotCamera;
 // 同时用于底部空间栏和大图区，按大图区清晰度导出。
 const EXPORT_WIDTH = 720;
 const EXPORT_HEIGHT = 960;
-// 首次截图最多等这么久让家具模型就位；之后同一方案的截图直接复用已加载的模型。
-const MODEL_WAIT_MS = 8000;
 let fileSequence = 0;
 
 type ThumbnailCanvas = WechatMiniprogram.Canvas;
@@ -25,9 +23,8 @@ export class RoomThumbnailRenderer {
   private queue: Promise<unknown> = Promise.resolve();
   private disposed = false;
 
-  constructor(private canvas: ThumbnailCanvas, private width: number, private height: number, dpr: number, fetchModels?: FetchModels) {
+  constructor(private canvas: ThumbnailCanvas, private width: number, private height: number, dpr: number) {
     this.view = new Plan3D(canvas, width, height, dpr);
-    if (fetchModels) this.view.enableModels(fetchModels);
   }
 
   /** 串行截图，返回本地图片路径；房间地面标高叠加到机位高度上。 */
@@ -49,7 +46,7 @@ export class RoomThumbnailRenderer {
       this.view.update(document);
       this.loaded = document;
     }
-    return this.view.modelsSettled(MODEL_WAIT_MS).then(() => new Promise<string>((resolve, reject) => {
+    return new Promise<string>((resolve, reject) => {
       const shoot = () => {
         if (this.disposed) { reject(new Error("缩略图画布已释放")); return; }
         const draw = () => this.view.shoot(camera, elevation);
@@ -63,7 +60,7 @@ export class RoomThumbnailRenderer {
       } else {
         setTimeout(shoot, 34);
       }
-    }));
+    });
   }
 
   private export(redraw: () => void): Promise<string> {
@@ -100,6 +97,60 @@ export class RoomThumbnailRenderer {
     wx.getFileSystemManager().writeFileSync(path, dataUrl.slice(marker + 8), "base64");
     return path;
   }
+}
+
+/** 交互式视角调整预览器：绑定到可见 WebGL 画布，随手势实时按机位重绘 3D 房间。 */
+export class RoomCameraPreviewer {
+  private view: Plan3D;
+  private loaded: Document | null = null;
+  private disposed = false;
+
+  constructor(canvas: ThumbnailCanvas, width: number, height: number, dpr: number) {
+    this.view = new Plan3D(canvas, width, height, dpr);
+  }
+
+  render(document: Document, camera: ThumbnailCamera, elevation = 0): void {
+    if (this.disposed) return;
+    if (this.loaded !== document) {
+      this.view.update(document);
+      this.loaded = document;
+    }
+    this.view.shoot(camera, elevation);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.view.dispose();
+  }
+}
+
+const MARGIN_DIRECTIONS: [number, number][] = [
+  [1, 0], [-1, 0], [0, 1], [0, -1],
+  [0.7071, 0.7071], [0.7071, -0.7071], [-0.7071, 0.7071], [-0.7071, -0.7071],
+];
+
+/**
+ * 为指定房间生成机位水平坐标安全校验器：限制在房间轮廓多边形内并距墙保留安全边距，
+ * 若默认机位本身紧贴墙体（如狭小卫生间）则自动降级边距，避免卡死无法移动。
+ */
+export function createRoomSafePointChecker(
+  document: Document,
+  roomId: string,
+  referenceEye?: { x: number; y: number },
+): (point: { x: number; y: number }) => boolean {
+  const region = regions(document).find(item => item.id === roomId);
+  if (!region) return () => true;
+  const insideWithMargin = (p: { x: number; y: number }, marginMm: number): boolean => {
+    if (!contains(region.polygon, p)) return false;
+    if (marginMm <= 0) return true;
+    return MARGIN_DIRECTIONS.every(([dx, dy]) => contains(region.polygon, { x: p.x + dx * marginMm, y: p.y + dy * marginMm }));
+  };
+  let margin = 280;
+  if (referenceEye && !insideWithMargin(referenceEye, margin)) {
+    margin = insideWithMargin(referenceEye, 140) ? 140 : 0;
+  }
+  return point => insideWithMargin(point, margin);
 }
 
 /** 在 2D 画布上绘制整户方案平面图（高亮当前房间）并导出为本地图片，供结果页「我的户型图」展示。 */

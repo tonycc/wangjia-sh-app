@@ -102,17 +102,6 @@ const requiredPageSnippets = {
     "我的户型图",
     "room-strip",
   ],
-  "miniprogram/pages/render-wait/index.wxml": [
-    "正在为您生成理想的家",
-    "正在解析户型",
-    "正在生成效果图",
-    "当前空间",
-    "网络波动",
-    "生成失败",
-    "任务已过期",
-    "任务中心查看",
-    "继续等待",
-  ],
   "miniprogram/pages/style-select/index.wxml": [
     "选择您喜欢的装修风格",
     "下一步：查看户型布局",
@@ -129,7 +118,7 @@ const requiredPageSnippets = {
     "场景进度",
     "返回任务中心",
     "查看结果",
-    "继续等待",
+    "刷新进度",
   ],
   "miniprogram/pages/user-agreement/index.wxml": [
     "用户协议",
@@ -164,7 +153,6 @@ const coreScriptFiles = [
   "miniprogram/pages/phone-bind/index.ts",
   "miniprogram/pages/plan-search/index.ts",
   "miniprogram/pages/style-select/index.ts",
-  "miniprogram/pages/render-wait/index.ts",
   "miniprogram/pages/render-result/index.ts",
   "miniprogram/pages/lead-submit/index.ts",
   "miniprogram/pages/lead-success/index.ts",
@@ -280,7 +268,6 @@ if (existsSync(join(root, renderResultWxmlPath))) {
 
 const renderModelScript = readText("miniprogram/models/render.ts");
 const renderResultD4Script = readText("miniprogram/pages/render-result/index.ts");
-const renderWaitD4Script = readText("miniprogram/pages/render-wait/index.ts");
 const taskDetailD4Script = readText("miniprogram/pages/task-detail/index.ts");
 for (const snippet of [
   "getSelectedSceneAsset",
@@ -312,8 +299,8 @@ for (const forbidden of [
     failures.push(`渲染结果页不得回退旧资产、直接发起任务或展示自由失败文本: ${forbidden}`);
   }
 }
-if (renderWaitD4Script.includes("failure_summary") || taskDetailD4Script.includes("failure_reason")) {
-  failures.push("等待页和任务详情不得直接展示后端自由失败文本");
+if (taskDetailD4Script.includes("failure_reason")) {
+  failures.push("任务详情不得直接展示后端自由失败文本");
 }
 
 for (const file of visiblePageFiles) {
@@ -394,7 +381,6 @@ for (const file of [
 for (const file of [
   "miniprogram/pages/plan-search/index.wxml",
   "miniprogram/pages/style-select/index.wxml",
-  "miniprogram/pages/render-wait/index.wxml",
   "miniprogram/pages/lead-submit/index.wxml",
   "miniprogram/pages/lead-success/index.wxml",
   "miniprogram/pages/task-list/index.wxml",
@@ -412,7 +398,6 @@ for (const file of [
 for (const page of [
   "miniprogram/pages/plan-search",
   "miniprogram/pages/style-select",
-  "miniprogram/pages/render-wait",
   "miniprogram/pages/render-result",
   "miniprogram/pages/task-list",
   "miniprogram/pages/task-detail",
@@ -492,10 +477,6 @@ for (const snippet of ["navigationPending", "navigating: true", "fail: () =>"]) 
 if (!styleSelectMarkup.includes('disabled="{{!selectedStyleId || loading || navigating}}"')) {
   failures.push("风格选择页跳转期间必须禁用下一步按钮");
 }
-const miniappApiScript = readText("miniprogram/services/api.ts");
-const renderWaitMarkup = readText("miniprogram/pages/render-wait/index.wxml");
-const renderWaitScript = readText("miniprogram/pages/render-wait/index.ts");
-const renderWaitStyle = readText("miniprogram/pages/render-wait/index.wxss");
 for (const snippet of ["saveSelectedStyleTemplate",]) {
   if (!styleSelectScript.includes(snippet)) {
     failures.push(`风格选择页必须保存风格并进入布局确认页: ${snippet}`);
@@ -503,141 +484,6 @@ for (const snippet of ["saveSelectedStyleTemplate",]) {
 }
 if (styleSelectScript.includes("createRenderJob")) {
   failures.push("风格选择页不应直接创建渲染任务，应先进入户型布局确认页");
-}
-for (const snippet of [
-  "getWaitStatusTitle",
-  "getWaitStatusDetail",
-  "getStageProgressStyle",
-  "progressStatusText",
-  "stageProgressStyle",
-  "renderedSceneCountText",
-]) {
-  if (!renderWaitScript.includes(snippet)) {
-    failures.push(`生成中页必须用状态和阶段进度替代百分比: ${snippet}`);
-  }
-}
-for (const snippet of [
-  "hero-title-row",
-  "title-spark",
-  "status-orbit",
-  "orbit-point",
-  "status-orb",
-  "status-icon",
-  "status-title",
-  "orb-divider",
-  "status-subtitle",
-  "stage-flow",
-  "stage-progress-track",
-  "stage-progress-fill",
-  "stage-steps",
-  "stage-step",
-  "stage-node",
-  "stage-check",
-  "status-card",
-  "status-card-icon",
-  "stage-summary",
-  "wait-refresh-button",
-]) {
-  if (!renderWaitMarkup.includes(snippet) && !renderWaitStyle.includes(snippet)) {
-    failures.push(`生成中页缺少无百分比进度 UI: ${snippet}`);
-  }
-}
-const renderWaitStyleBlocks = [
-  {
-    selector: ".wait-page",
-    snippets: [
-      "padding: 70rpx 0 calc(66rpx + env(safe-area-inset-bottom));",
-      "background: radial-gradient(circle at 50% 18%, rgba(245, 232, 206, 0.82) 0%, rgba(251, 250, 247, 0) 43%), linear-gradient(180deg, #fbfaf7 0%, #f1f0e8 100%);",
-    ],
-  },
-  {
-    selector: ".wait-title",
-    snippets: [
-      "font-family: \"Songti SC\", \"STSong\", serif;",
-      "font-size: 46rpx;",
-      "color: #403C38;",
-    ],
-  },
-  {
-    selector: ".status-orbit",
-    snippets: [
-      "width: 460rpx;",
-      "height: 460rpx;",
-      "margin: 48rpx auto 0;",
-    ],
-  },
-  {
-    selector: ".status-orb",
-    snippets: [
-      "width: 356rpx;",
-      "height: 356rpx;",
-      "border-radius: 50%;",
-    ],
-  },
-  {
-    selector: ".stage-flow",
-    snippets: [
-      "width: 616rpx;",
-      "margin: 48rpx auto 0;",
-    ],
-  },
-  {
-    selector: ".status-card",
-    snippets: [
-      "width: calc(100vw - 112rpx);",
-      "min-height: 168rpx;",
-      "margin: 56rpx auto 0;",
-    ],
-  },
-  {
-    selector: ".wait-refresh-button",
-    snippets: [
-      "width: 510rpx;",
-      "height: 72rpx;",
-      "margin: 46rpx auto 0;",
-    ],
-  },
-];
-for (const { selector, snippets } of renderWaitStyleBlocks) {
-  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const styleMatch = renderWaitStyle.match(new RegExp(`${escapedSelector}\\s*\\{[\\s\\S]*?\\n\\}`));
-  if (!styleMatch) {
-    failures.push(`生成中页缺少目标效果图样式块: ${selector}`);
-    continue;
-  }
-
-  for (const snippet of snippets) {
-    if (!styleMatch[0].includes(snippet)) {
-      failures.push(`生成中页 ${selector} 与效果图比例不一致: ${snippet}`);
-    }
-  }
-}
-for (const snippet of [
-  "progressPercent",
-  "progressPercentVisible",
-  "progressPrimaryText",
-  "progress-number",
-  "progress-ring",
-  "{{progressPercent}}",
-  "getProgressPrimaryText",
-  "isProgressPercentVisible",
-  "getRenderJobStatusText",
-  "stage-item",
-  "stage-status",
-  "排队中",
-]) {
-  if (
-    renderWaitMarkup.includes(snippet) ||
-    renderWaitScript.includes(snippet) ||
-    renderWaitStyle.includes(snippet)
-  ) {
-    failures.push(`生成中页不应显示百分比或排队状态旧 UI: ${snippet}`);
-  }
-}
-for (const snippet of ['return "客厅";', 'currentSpace: "客厅"']) {
-  if (renderWaitScript.includes(snippet)) {
-    failures.push(`生成中页不应把未知渲染空间默认成客厅: ${snippet}`);
-  }
 }
 const apiServiceScript = readText("miniprogram/services/api.ts");
 for (const snippet of [

@@ -98,17 +98,6 @@ Page({
     });
   },
 
-  handleContinueWait() {
-    if (!this.data.jobId) {
-      this.setData({ errorMessage: "缺少渲染任务" });
-      return;
-    }
-
-    wx.redirectTo({
-      url: `/pages/render-wait/index?jobId=${encodeURIComponent(this.data.jobId)}`,
-    });
-  },
-
   handleBackToTasks() {
     wx.navigateBack({
       fail: () => wx.reLaunch({ url: "/pages/task-list/index" }),

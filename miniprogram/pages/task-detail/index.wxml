@@ -32,6 +32,6 @@
   <button class="forest-button" bindtap="handleViewResult" disabled="{{!canViewResult}}">
     查看结果
   </button>
-  <button class="secondary-button" bindtap="handleContinueWait">继续等待</button>
+  <button class="secondary-button" bindtap="handleRefresh" disabled="{{loading}}">刷新进度</button>
   <button class="secondary-button" bindtap="handleBackToTasks">返回任务中心</button>
   </view>

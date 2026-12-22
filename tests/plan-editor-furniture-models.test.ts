@@ -202,13 +202,13 @@ it("Plan3D 拿到真实模型后替换精细模型，选中件单独着色，没
   expect(internal.modelGroup.children).toHaveLength(0);
 });
 
-it("户型编辑器的 3D 视图不加载真实家具模型，只有结果页缩略图按所选风格加载", async () => {
+it("户型编辑器与结果页缩略图均不阻塞加载远程真实家具模型", async () => {
   // @ts-expect-error 验收工具在 Node 运行，生产小程序不注入 Node 类型。
   const { readFileSync } = await import("node:fs");
   const editor = readFileSync("miniprogram/pkg-design/plan-editor/index.ts", "utf8") as string;
   expect(editor).not.toMatch(/enableModels|resolvePlanFurnitureModels/);
   const result = readFileSync("miniprogram/pages/render-result/index.ts", "utf8") as string;
-  expect(result).toMatch(/resolvePlanFurnitureModels\(\{ style_template_id: style\.id, items \}\)/);
+  expect(result).not.toMatch(/resolvePlanFurnitureModels/);
 });
 
 it("未开启模型时 modelsSettled 立即返回", async () => {

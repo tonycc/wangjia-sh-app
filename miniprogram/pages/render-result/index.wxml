@@ -1,19 +1,65 @@
 <view class="result-page">
-  <!-- Immersive Hero -->
-  <view class="hero-wrap" style="padding-top: {{statusBarHeight}}px;">
-    <!-- Generated render image -->
-    <image
-      wx:if="{{heroMode === 'image'}}"
-      class="hero-img"
-      src="{{activeRoom.imageUrl}}"
-      mode="widthFix"
-      bindlongpress="handleSaveImage"
+  <!-- 顶部栏：位于主视图上方，与 WebGL 画布不重叠，避免原生层级遮挡 -->
+  <view class="top-bar" style="padding-top: {{statusBarHeight}}px;">
+    <view class="top-row" style="padding-right: {{navPaddingRight}}px;">
+      <view class="top-left">
+        <view class="nav-circle" bindtap="handleBack">
+          <view class="nav-arrow"></view>
+        </view>
+        <text class="top-room-title">{{activeRoom.roomName || '效果图'}}</text>
+        <text wx:if="{{activeRoom.sourceLabel}}" class="result-source {{activeRoom.resultKind === 'recent_result' ? 'result-source-recent' : ''}}">
+          {{activeRoom.sourceLabel}}
+        </text>
+      </view>
+      <view class="nav-circle nav-fav-btn" bindtap="handleToggleFavorite">
+        <text class="nav-fav {{isFavorited ? 'nav-fav-active' : ''}}">{{isFavorited ? '♥' : '♡'}}</text>
+      </view>
+    </view>
+    <view class="top-sub-row tag-row">
+      <text class="top-meta">{{live3dActive ? (cameraMode === 'move' ? '上下拖动前后走动 · 左右拖动平移机位' : '拖动画面旋转视角 · 双指缩放视野') : (mode === 'plan' && styleName ? styleName + ' · ' : '') + areaText + (counterText ? ' · ' + counterText : '')}}</text>
+      <view class="top-sub-actions">
+        <view wx:if="{{live3dActive && canToggleLive3d}}" class="tag-toggle" bindtap="handleToggleLive3d">
+          <text>看效果图</text>
+        </view>
+        <view class="tag-toggle {{showFloorplan ? 'tag-toggle-on' : ''}}" bindtap="handleToggleFloorplan">
+          <view class="ico-grid-sm"></view>
+          <text>我的户型图</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 中间主视图：未出图直接展示可拖拽实时 3D 画布，已出图展示效果图，生成中展示进度 -->
+  <view class="hero-wrap">
+    <canvas
+      wx:if="{{live3dActive}}"
+      id="view3d"
+      type="webgl"
+      class="live-canvas"
+      catchtouchstart="handleViewTouchStart"
+      catchtouchmove="handleViewTouchMove"
+      catchtouchend="handleViewTouchEnd"
     />
+    <!-- Generated render image -->
+    <view wx:elif="{{heroMode === 'image'}}" class="hero-img-wrap">
+      <image
+        class="hero-img"
+        src="{{activeRoom.imageUrl}}"
+        mode="aspectFit"
+        bindlongpress="handleSaveImage"
+      />
+      <view wx:if="{{rooms.length > 1}}" class="carousel-arrow arrow-prev" bindtap="handlePrev">
+        <view class="chev chev-left"></view>
+      </view>
+      <view wx:if="{{rooms.length > 1}}" class="carousel-arrow arrow-next" bindtap="handleNext">
+        <view class="chev chev-right"></view>
+      </view>
+    </view>
     <!-- 我的户型图：本机方案平面，高亮当前房间 -->
     <view wx:elif="{{heroMode === 'floorplan'}}" class="hero-plan-wrap">
       <image class="hero-plan" src="{{floorplanUrl}}" mode="aspectFit" />
     </view>
-    <!-- 未出图：以出图视角缩略图为底，生成中叠加进度 -->
+    <!-- 占位或生成中进度 -->
     <view wx:else class="hero-ph {{heroThumb ? 'hero-ph-view' : ''}}">
       <image wx:if="{{heroThumb}}" class="hero-view {{rendering ? 'hero-view-busy' : ''}}" src="{{heroThumb}}" mode="aspectFill" />
       <view wx:if="{{rendering}}" class="render-scan"></view>
@@ -26,7 +72,7 @@
         <view class="render-bar"><view class="render-bar-fill" style="width: {{renderPercent}}%;"></view></view>
         <text class="render-note">预计 1～2 分钟，可先查看其他房间</text>
       </view>
-      <!-- 视角缩略图绘制中：流光骨架 + 加载提示，代替静态占位 -->
+      <!-- 视角缩略图绘制中：流光骨架 + 加载提示 -->
       <view wx:elif="{{heroLoading}}" class="view-loading">
         <view class="view-shimmer"></view>
         <view class="view-loading-card">
@@ -35,76 +81,41 @@
           <text class="view-loading-sub">按出图机位绘制{{activeRoom.roomName || '房间'}}画面…</text>
         </view>
       </view>
-      <!-- 没有视角图时（机位未取到或任务模式）保留文字占位；有视角图时画面不加遮挡，操作在底部 -->
+      <!-- 没有视角图时保留文字占位 -->
       <view wx:elif="{{!heroThumb}}" class="ph-plain">
         <view class="ph-icon"></view>
         <text class="ph-title">{{placeholderTitle}}</text>
         <text class="ph-sub">{{placeholderSub}}</text>
-        <button wx:if="{{mode === 'plan' && renderAction && !showFloorplan && !showAngles}}" class="ph-generate" disabled="{{generating}}" bindtap="handleGenerateRoom">{{renderAction}}</button>
       </view>
-    </view>
-
-    <!-- Nav overlay -->
-    <view class="nav-overlay" style="top: {{statusBarHeight}}px; padding-right: {{navPaddingRight}}px;">
-      <view class="nav-circle" bindtap="handleBack">
-        <view class="nav-arrow"></view>
-      </view>
-      <view class="nav-circle nav-fav-btn" bindtap="handleToggleFavorite">
-        <text class="nav-fav {{isFavorited ? 'nav-fav-active' : ''}}">{{isFavorited ? '♥' : '♡'}}</text>
-      </view>
-    </view>
-
-    <!-- Tag row -->
-    <view class="tag-row" style="top: {{statusBarHeight + 56}}px;">
-      <view class="tag-toggle {{showFloorplan ? 'tag-toggle-on' : ''}}" bindtap="handleToggleFloorplan">
-        <view class="ico-grid-sm"></view>
-        <text>我的户型图</text>
-      </view>
-    </view>
-
-    <!-- Carousel arrows -->
-    <view wx:if="{{rooms.length > 1}}" class="carousel-arrow arrow-prev" bindtap="handlePrev">
-      <view class="chev chev-left"></view>
-    </view>
-    <view wx:if="{{rooms.length > 1}}" class="carousel-arrow arrow-next" bindtap="handleNext">
-      <view class="chev chev-right"></view>
-    </view>
-
-    <!-- Bottom info on hero -->
-    <view class="hero-info {{heroMode === 'floorplan' ? 'hero-info-dark' : ''}}" wx:if="{{rooms.length > 0}}">
-      <view class="info-left">
-        <text class="result-source {{activeRoom.resultKind === 'recent_result' ? 'result-source-recent' : ''}}">
-          {{activeRoom.sourceLabel}}
-        </text>
-        <text class="room-title">{{activeRoom.roomName}}</text>
-        <!-- 方案模式：左下角选择出图视角 -->
-        <block wx:if="{{showAngles}}">
-          <text wx:if="{{activeRoom.planState === 'failed'}}" class="room-note">{{activeRoom.statusText}}</text>
-          <scroll-view class="angle-row {{activeRoom.planState === 'running' ? 'angle-row-busy' : ''}}" scroll-x enhanced show-scrollbar="{{false}}">
-            <view class="angle-track">
-              <view wx:for="{{angleOptions}}" wx:key="index" class="angle-item" data-index="{{item.index}}" bindtap="handleSelectAngle">
-                <view class="angle-thumb {{item.on ? 'angle-thumb-on' : ''}}">
-                  <image wx:if="{{item.url}}" class="angle-img" src="{{item.url}}" mode="aspectFill" />
-                  <view wx:else class="angle-loading"><view class="angle-spinner"></view></view>
-                  <text wx:if="{{item.done}}" class="angle-done">已生成</text>
-                </view>
-                <text class="angle-label {{item.on ? 'angle-label-on' : ''}}">{{item.label}}</text>
-              </view>
-            </view>
-          </scroll-view>
-        </block>
-        <block wx:else>
-          <text class="room-sub">我的设计 · {{areaText}} · {{counterText}}</text>
-          <text class="quality-sub">{{mode === 'plan' && styleName ? '风格：' + styleName : activeRoom.qualityText}}</text>
-        </block>
-      </view>
-      <!-- 方案模式：右下角渲染 -->
-      <button wx:if="{{showAngles && renderAction}}" class="render-btn" disabled="{{generating}}" bindtap="handleGenerateRoom">{{renderAction}}</button>
     </view>
   </view>
 
   <!-- Error toast (inline) -->
   <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
+
+  <!-- 方案模式操作栏：位于画布下方，视角调节与渲染按钮始终可见 -->
+  <view wx:if="{{mode === 'plan' && !showFloorplan && rooms.length > 0}}" class="action-bar">
+    <view class="action-left">
+      <block wx:if="{{live3dActive}}">
+        <view class="mode-switch">
+          <view class="mode-tab {{cameraMode === 'rotate' ? 'mode-tab-on' : ''}}" data-mode="rotate" bindtap="handleCameraMode">旋转</view>
+          <view class="mode-tab {{cameraMode === 'move' ? 'mode-tab-on' : ''}}" data-mode="move" bindtap="handleCameraMode">移动</view>
+        </view>
+        <view class="fov-group">
+          <view class="fov-chip" data-delta="4" bindtap="handleViewFovStep">广角</view>
+          <text class="fov-val">{{liveFovText}}</text>
+          <view class="fov-chip" data-delta="-4" bindtap="handleViewFovStep">拉近</view>
+        </view>
+        <view wx:if="{{hasCustomCamera}}" class="action-ghost" bindtap="handleResetCamera">重置</view>
+      </block>
+      <block wx:elif="{{canToggleLive3d}}">
+        <view class="action-ghost action-ghost-accent" bindtap="handleToggleLive3d">换个视角</view>
+      </block>
+      <text wx:elif="{{activeRoom.planState === 'failed'}}" class="action-fail-note">{{activeRoom.statusText}}</text>
+      <text wx:else class="action-meta">{{styleName ? '风格：' + styleName : areaText}}</text>
+    </view>
+    <button wx:if="{{renderAction}}" class="render-btn" disabled="{{generating}}" bindtap="handleGenerateRoom">{{renderAction}}</button>
+  </view>
 
   <!-- 方案模式：移出可视区的画布，分别截取各房间视角缩略图与户型平面图，不参与布局 -->
   <canvas wx:if="{{mode === 'plan'}}" id="thumb3d" type="webgl" class="thumb-canvas" />

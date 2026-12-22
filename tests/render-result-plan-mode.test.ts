@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cameraMatches, estimateProgress, planRoomView, planTaskState, planTasksFromJobs } from "../miniprogram/pages/render-result/plan-rooms";
+import { adjustCameraView, cameraMatches, camerasEqual, estimateProgress, moveCameraPosition, planRoomView, planTaskState, planTasksFromJobs, sanitizeDocumentForRender } from "../miniprogram/pages/render-result/plan-rooms";
 
 const api=vi.hoisted(()=>({ApiError:class ApiError extends Error { constructor(message:string, public statusCode:number, public detail?:unknown){ super(message); } },getErrorMessage:vi.fn((e:unknown,f:string)=>e instanceof Error&&e.message?e.message:f),getLatestRenderJob:vi.fn(()=>null),getRenderJob:vi.fn(),listUserRenderJobs:vi.fn(),saveLatestRenderJob:vi.fn(),
   getSelectedPlan:vi.fn(()=>({plan_id:"plan-1",name:"保利·天汇",area_square_meters:110})),getSelectedStyleTemplate:vi.fn(()=>({id:"s",name:"温暖原木"})),getSession:vi.fn(()=>({user_id:"u1"})),
@@ -119,7 +119,8 @@ it("底部空间栏按服务端出图机位绘制视角缩略图，已出图房�
   expect(capture).toHaveBeenCalledTimes(2);
   const rooms=h.data.rooms as {id:string;thumbUrl:string;isReady:boolean;imageUrl:string}[];
   expect(rooms.find(r=>r.id==="a")?.thumbUrl).toMatch(/^wxfile:\/\/thumb-/);
-  expect(rooms.find(r=>r.id==="d")?.thumbUrl).toBe("");
+  // 无安全机位且无历史任务的小空间自动从空间栏隐藏。
+  expect(rooms.find(r=>r.id==="d")).toBeUndefined();
   const bedroom=rooms.find(r=>r.id==="b")!;
   expect([bedroom.isReady,bedroom.imageUrl]).toEqual([true,"https://img/a.png"]);
   h.onUnload();
@@ -161,44 +162,93 @@ it("未出图房间以出图视角为底；提交后显示进度；我的户型�
   h.onUnload();
 });
 
-it("左下角出图视角：进入房间即绘制全部候选，选中非推荐视角后按该机位渲染；推荐视角不传机位", async () => {
+it("相机调节纯函数：保持安全机位 eye 不动，旋转朝向并限制高度与视野在后端合法范围内", () => {
+  const base={eye:{x:1000,y:2000},target:{x:3000,y:2000},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68};
+  const rotated=adjustCameraView(base,Math.PI/2,5000,-100);
+  expect(rotated.eye).toEqual({x:1000,y:2000});
+  expect(rotated.target).toEqual({x:1000,y:4000});
+  expect(rotated.target_height_mm).toBe(1800);
+  expect(rotated.fov_horizontal_deg).toBe(50);
+  expect(camerasEqual(base,rotated)).toBe(false);
+  const low=adjustCameraView(base,0,-5000,100);
+  expect([low.target_height_mm,low.fov_horizontal_deg]).toEqual([300,74]);
+  expect(camerasEqual(base,adjustCameraView(base,0,0,0))).toBe(true);
+
+  // 水平移动机位：同步平移 eye 和 target，撞墙时阻止穿墙并尝试单轴滑动。
+  const moved=moveCameraPosition(base,500,200);
+  expect(moved.eye).toEqual({x:1500,y:1800});
+  expect(moved.target).toEqual({x:3500,y:1800});
+  const slid=moveCameraPosition(base,500,200,p=>p.x<=1200);
+  expect(slid.eye).toEqual({x:1000,y:1800});
+  expect(slid.target).toEqual({x:3000,y:1800});
+  const blocked=moveCameraPosition(base,500,200,()=>false);
+  expect(blocked.eye).toEqual(base.eye);
+});
+
+it("默认单视角直接可调：未出图空间在主视图直接拖动旋转与调节视野，渲染时传入自定义机位，并支持恢复默认与已出图切换", async () => {
   const {h,wx}=await page();
-  const cam=(x:number)=>({eye:{x,y:0},target:{x:x+2000,y:0},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68});
-  api.previewPlanRenderCameras.mockResolvedValue({cameras:[{room_id:"a",camera:cam(0),candidates:[cam(0),cam(1600),cam(3200)]}]});
+  const baseCam={eye:{x:1000,y:2000},target:{x:3000,y:2000},eye_height_mm:1350,target_height_mm:750,fov_horizontal_deg:68};
+  api.previewPlanRenderCameras.mockResolvedValue({cameras:[{room_id:"a",camera:baseCam}]});
   api.getRenderSpaceTaskSummary.mockResolvedValue({jobs:[]});
-  const capture=vi.fn((_d:unknown,c:{eye:{x:number}})=>Promise.resolve(`wxfile://a-${c.eye.x}`));
+  const capture=vi.fn((_d:unknown,c:{target:{x:number;y:number};fov_horizontal_deg:number})=>Promise.resolve(`wxfile://a-${c.target.x}-${c.target.y}-${c.fov_horizontal_deg}`));
+  const previewRender=vi.fn();
+  const previewDispose=vi.fn();
   const Renderer=class{capture=capture;dispose=vi.fn();};
-  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer,exportFloorplan:vi.fn()} as never);
+  const Previewer=class{render=previewRender;dispose=previewDispose;};
+  loader.loadThumbnailModule.mockResolvedValue({RoomThumbnailRenderer:Renderer,RoomCameraPreviewer:Previewer,exportFloorplan:vi.fn()} as never);
   Object.assign(wx,{getWindowInfo:()=>({statusBarHeight:44,windowWidth:375,pixelRatio:2}),createSelectorQuery:()=>({select:()=>({fields:()=>({exec:(cb:(r:unknown[])=>void)=>cb([{node:{},width:360,height:480}])})})})});
   h.onLoad({mode:"plan"});
+  // 机位和缩略图尚未返回时，右下角「渲染」按钮已立即可用。
+  expect(h.data.renderAction).toBe("渲染");
   for(let i=0;i<12;i++)await flush();
-  expect(api.previewPlanRenderCameras).toHaveBeenCalledWith(expect.objectContaining({candidate_count:4}));
-  expect(capture).toHaveBeenCalledTimes(3);
-  expect([h.data.showAngles,h.data.renderAction,h.data.heroThumb]).toEqual([true,"渲染","wxfile://a-0"]);
-  expect(h.data.angleOptions.map((o:{label:string;url:string;on:boolean})=>[o.label,o.url,o.on])).toEqual([
-    ["推荐","wxfile://a-0",true],["视角 2","wxfile://a-1600",false],["视角 3","wxfile://a-3200",false]]);
+  expect(api.previewPlanRenderCameras).toHaveBeenCalledWith(expect.objectContaining({candidate_count:1}));
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect([h.data.heroMode,h.data.live3dActive,h.data.hasCustomCamera,h.data.liveFovText]).toEqual(["live3d",true,false,"68°"]);
+  expect(previewRender).toHaveBeenCalledTimes(1);
 
-  h.handleSelectAngle({currentTarget:{dataset:{index:2}}});
-  expect(h.data.heroThumb).toBe("wxfile://a-3200");
-  expect(h.data.rooms.find((r:{id:string})=>r.id==="a").thumbUrl).toBe("wxfile://a-3200");
-  api.createPlanRenderJob.mockResolvedValue(job({},{plan_room_id:"a",camera_params:{eye:[3200,0],target:[5200,0],selection_mode:"user"}}));
+  // 直接在默认页主视图拖动旋转 + 点击拉近视野，松手后自动更新缩略图并在渲染时传入自定义机位。
+  h.handleViewTouchStart({touches:[{clientX:100,clientY:200}]});
+  h.handleViewTouchMove({touches:[{clientX:200,clientY:220}]});
+  h.handleViewTouchEnd({touches:[]});
+  for(let i=0;i<4;i++)await flush();
+  h.handleViewFovStep({currentTarget:{dataset:{delta:-4}}});
+  for(let i=0;i<4;i++)await flush();
+  expect([h.data.liveFovText,h.data.hasCustomCamera]).toEqual(["64°",true]);
+  expect(previewRender.mock.calls.length).toBeGreaterThanOrEqual(3);
+  const customCam=h.chosenCamera("a");
+  expect(customCam.eye).toEqual(baseCam.eye);
+  expect(customCam.fov_horizontal_deg).toBe(64);
+  expect(customCam.target).not.toEqual(baseCam.target);
+
+  // 切到「移动」模式，单指拖动可平移水平机位（受房间边界保护）。
+  h.handleCameraMode({currentTarget:{dataset:{mode:"move"}}});
+  expect(h.data.cameraMode).toBe("move");
+  h.handleViewTouchStart({touches:[{clientX:100,clientY:200}]});
+  h.handleViewTouchMove({touches:[{clientX:100,clientY:170}]});
+  h.handleViewTouchEnd({touches:[]});
+  for(let i=0;i<4;i++)await flush();
+  const movedCam=h.chosenCamera("a");
+  expect(movedCam.eye).not.toEqual(baseCam.eye);
+
+  api.createPlanRenderJob.mockResolvedValue(job({},{plan_room_id:"a",camera_params:{eye:[movedCam.eye.x,movedCam.eye.y],target:[movedCam.target.x,movedCam.target.y],target_height_mm:movedCam.target_height_mm,fov_horizontal_deg:movedCam.fov_horizontal_deg,selection_mode:"user"}}));
   await h.handleGenerateRoom();
-  expect(api.createPlanRenderJob).toHaveBeenCalledWith(expect.objectContaining({room_id:"a",camera:cam(3200)}),"plan-render-a-key");
-  expect([h.data.rendering,h.data.renderAction]).toEqual([true,""]);
-  // 生成中不能切换视角。
-  h.handleSelectAngle({currentTarget:{dataset:{index:0}}});
-  expect(h.data.heroThumb).toBe("wxfile://a-3200");
+  expect(api.createPlanRenderJob).toHaveBeenCalledWith(expect.objectContaining({room_id:"a",camera:movedCam}),"plan-render-a-key");
+  expect([h.data.rendering,h.data.live3dActive,h.data.renderAction]).toEqual([true,false,""]);
+  expect(previewDispose).toHaveBeenCalledTimes(1);
 
-  // 出图后显示效果图并标记出图视角；点其他视角预览该视角，按钮变为重新渲染。
-  api.getRenderJob.mockResolvedValue(job({status:"SUCCEEDED"},{plan_room_id:"a",status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1",camera_params:{eye:[3200,0],target:[5200,0],selection_mode:"user"}}));
+  // 出图后显示效果图；点「换个视角」可切回实时 3D 并支持恢复默认（不传自定义 camera）。
+  api.getRenderJob.mockResolvedValue(job({status:"SUCCEEDED"},{plan_room_id:"a",status:"SUCCEEDED",assets:[readyAsset],selected_asset_id:"as1",camera_params:{eye:[customCam.eye.x,customCam.eye.y],target:[customCam.target.x,customCam.target.y],target_height_mm:customCam.target_height_mm,fov_horizontal_deg:customCam.fov_horizontal_deg,selection_mode:"user"}}));
   await h.pollPlanTasks();
-  expect([h.data.heroMode,h.data.renderAction]).toEqual(["image","重新渲染"]);
-  expect(h.data.angleOptions.map((o:{done:boolean})=>o.done)).toEqual([false,false,true]);
-  h.handleSelectAngle({currentTarget:{dataset:{index:0}}});
-  expect([h.data.heroMode,h.data.heroThumb]).toEqual(["placeholder","wxfile://a-0"]);
-  h.handleSelectAngle({currentTarget:{dataset:{index:2}}});
-  expect(h.data.heroMode).toBe("image");
-  expect(cameraMatches({eye:[0,0],target:[2000,0]},cam(3200))).toBe(false);
+  expect([h.data.heroMode,h.data.canToggleLive3d,h.data.renderAction]).toEqual(["image",true,"重新渲染"]);
+
+  h.handleToggleLive3d();
+  for(let i=0;i<4;i++)await flush();
+  expect([h.data.heroMode,h.data.live3dActive]).toEqual(["live3d",true]);
+  h.handleResetCamera();
+  for(let i=0;i<4;i++)await flush();
+  expect(h.data.hasCustomCamera).toBe(false);
+  expect(h.chosenCamera("a")).toBeUndefined();
+  expect(cameraMatches({eye:[0,0],target:[2000,0]},baseCam)).toBe(false);
   h.onUnload();
 });
 
@@ -223,9 +273,9 @@ it("视角缩略图到达前显示加载效果，取不到机位或截图失败�
   for(let i=0;i<8;i++)await flush();
   expect([h.data.activeRoom.id,h.data.heroThumb,h.data.heroLoading]).toEqual(["a","wxfile://view-a",false]);
   const loading=Object.fromEntries((h.data.rooms as {id:string;thumbLoading:boolean}[]).map(r=>[r.id,r.thumbLoading]));
-  expect(loading).toEqual({a:false,b:false,d:false});
-  h.handleSelectIndex({currentTarget:{dataset:{index:2}}});
-  expect([h.data.activeRoom.id,h.data.heroLoading]).toEqual(["d",false]);
+  expect(loading).toEqual({a:false,b:false});
+  h.handleSelectIndex({currentTarget:{dataset:{index:1}}});
+  expect([h.data.activeRoom.id,h.data.heroLoading]).toEqual(["b",false]);
   h.onUnload();
 });
 
@@ -238,4 +288,20 @@ it("机位预览请求失败时结束加载效果", async () => {
   for(let i=0;i<4;i++)await flush();
   expect(h.data.heroLoading).toBe(false);
   h.onUnload();
+});
+
+it("提交渲染文档规范化：将负墙底标高钳位为 0，且不修改原文档", () => {
+  const cleanDoc = { walls: { w1: { a: "n1", b: "n2", thickness: 240, bottom: 0, top: 2800, structure: "partition" } } } as never;
+  expect(sanitizeDocumentForRender(cleanDoc)).toBe(cleanDoc);
+
+  const negDoc = {
+    walls: {
+      w1: { a: "n1", b: "n2", thickness: 240, bottom: -120, top: 2800, structure: "partition" },
+      w2: { a: "n2", b: "n3", thickness: 240, bottom: 100, top: 2800, structure: "partition" },
+    },
+  } as never;
+  const sanitized = sanitizeDocumentForRender(negDoc) as { walls: Record<string, { bottom: number; top: number }> };
+  expect(sanitized.walls.w1.bottom).toBe(0);
+  expect(sanitized.walls.w2.bottom).toBe(100);
+  expect((negDoc as { walls: Record<string, { bottom: number }> }).walls.w1.bottom).toBe(-120);
 });

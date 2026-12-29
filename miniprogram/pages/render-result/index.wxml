@@ -185,17 +185,33 @@
 
         <view class="result-card">
           <view class="compare-frame">
-            <image class="compare-img" src="{{activeResult.imageUrl}}" mode="aspectFill" bindlongpress="handleSaveImage" />
+            <image
+              wx:if="{{resultImageStatus !== 'retrying'}}"
+              class="compare-img"
+              src="{{activeResult.imageUrl}}"
+              mode="aspectFill"
+              bindload="handleResultImageLoad"
+              binderror="handleResultImageError"
+              bindlongpress="handleSaveImage"
+            />
+
+            <view wx:if="{{resultImageStatus === 'loading' || resultImageStatus === 'retrying'}}" class="compare-status">
+              <text class="compare-status-text">效果图加载中…</text>
+            </view>
+            <view wx:elif="{{resultImageStatus === 'error'}}" class="compare-status" bindtap="handleRetryResultImage">
+              <text class="compare-status-text">图片加载失败</text>
+              <text class="compare-status-retry">点击重试</text>
+            </view>
 
             <view
-              wx:if="{{compareOn && activeResult.baseImageUrl}}"
+              wx:if="{{compareOn && activeResult.baseImageUrl && resultImageStatus === 'loaded'}}"
               class="compare-before"
               style="clip-path: inset(0 {{100 - compareSliderPos}}% 0 0);"
             >
               <image class="compare-img" src="{{activeResult.baseImageUrl}}" mode="aspectFill" />
             </view>
 
-            <view wx:if="{{compareOn && activeResult.baseImageUrl}}" class="compare-overlay">
+            <view wx:if="{{compareOn && activeResult.baseImageUrl && resultImageStatus === 'loaded'}}" class="compare-overlay">
               <text class="compare-tag compare-tag-left">3D 原视角</text>
               <text class="compare-tag compare-tag-right">AI 效果图</text>
               <view class="compare-divider" style="left: {{compareSliderPos}}%;">

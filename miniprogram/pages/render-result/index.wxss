@@ -345,26 +345,65 @@
 .compare-frame {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  background: #1f1b18;
+  height: 0;
+  padding-top: 75%;
+  background: #eae3d8;
   overflow: hidden;
 }
 
 .compare-img {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  display: block;
+}
+
+.compare-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  background: #eae3d8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+}
+
+.compare-status-text {
+  color: #6b6257;
+  font-size: 24rpx;
+}
+
+.compare-status-retry {
+  padding: 10rpx 28rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #dfd6c9;
+  color: #b5542c;
+  font-size: 23rpx;
+  font-weight: 600;
 }
 
 .compare-before {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
 }
 
 .compare-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   pointer-events: none;
   z-index: 3;
 }
@@ -528,13 +567,19 @@
 .album-thumb-box {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  background: #1f1b18;
+  height: 0;
+  padding-top: 75%;
+  background: #eae3d8;
+  overflow: hidden;
 }
 
 .album-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  display: block;
 }
 
 .album-ver {

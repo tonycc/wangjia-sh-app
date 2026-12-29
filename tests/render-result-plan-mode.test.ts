@@ -237,6 +237,19 @@ it("极简双页签全链路：3D 取景选偏好并生成 → 成片页签对�
   await h.pollPlanTasks();
   expect(h.data.galleryCount).toBe(1);
   expect(h.data.activeResult.imageUrl).toBe("https://img/v1.jpg");
+  expect(h.data.resultImageStatus).toBe("loading");
+
+  h.handleResultImageError();
+  expect(h.data.resultImageStatus).toBe("error");
+  api.getRenderJob.mockResolvedValueOnce(
+    directJob({ id: "j1", status: "SUCCEEDED", version: 1, result_image_url: "https://img/v1-refreshed.jpg", base_image_url: "https://img/base.jpg" }),
+  );
+  await h.handleRetryResultImage();
+  expect(h.data.activeResult.imageUrl).toBe("https://img/v1-refreshed.jpg");
+  expect(h.data.resultImageStatus).toBe("loading");
+
+  h.handleResultImageLoad();
+  expect(h.data.resultImageStatus).toBe("loaded");
 
   h.handleToggleCompare();
   expect(h.data.compareOn).toBe(true);

@@ -322,8 +322,15 @@
   background: #f4efe8;
 }
 
+.result-stage-full {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+}
+
 .inline-rendering-pill {
-  margin-bottom: 16rpx;
+  align-self: center;
+  margin: 12rpx 0;
   padding: 8rpx 24rpx;
   border-radius: 999rpx;
   background: #fdf3ec;
@@ -334,20 +341,20 @@
 }
 
 .result-card {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  max-width: 520rpx;
-  border-radius: 24rpx;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border: 1rpx solid #e4ddd2;
-  background: #ffffff;
-  box-shadow: 0 10rpx 32rpx rgba(44, 38, 32, 0.08);
+  background: #eae3d8;
 }
 
 .compare-frame {
   position: relative;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 0;
-  padding-top: 133.3333%;
   background: #eae3d8;
   overflow: hidden;
 }
@@ -482,9 +489,12 @@
 }
 
 .result-caption {
-  margin-top: 18rpx;
+  flex-shrink: 0;
+  padding: 12rpx 24rpx;
+  text-align: center;
   color: #7c7368;
   font-size: 22rpx;
+  background: #f4efe8;
 }
 
 .result-dock {

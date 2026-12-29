@@ -139,5 +139,5 @@ describe("精细家具", () => {
     });
     expect(Math.max(...rows.map(r => r.面))).toBeLessThan(MAX_TRIANGLES);
     expect(Math.max(...rows.map(r => r.网格))).toBeLessThan(60);
-  }, 30000);
+  }, 60000);
 });

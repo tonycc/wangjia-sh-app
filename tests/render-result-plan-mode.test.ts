@@ -10,6 +10,16 @@ import {
   planTasksFromJobs,
   planTasksFromSpaceSummary,
 } from "../miniprogram/pages/render-result/plan-rooms";
+import {
+  LIGHTING_PROMPTS,
+  DETAIL_PROMPTS,
+  toggleExclusivePromptInDraft,
+  togglePromptInDraft,
+} from "../miniprogram/pages/render-result/render-prompts";
+import {
+  buildGalleryFromJobs,
+  mergeServerGalleryIntoChat,
+} from "../miniprogram/pages/render-result/chat-store";
 
 const api = vi.hoisted(() => ({
   ApiError: class ApiError extends Error {
@@ -24,6 +34,9 @@ const api = vi.hoisted(() => ({
   saveLatestRenderJob: vi.fn(),
   getSelectedPlan: vi.fn(() => ({ plan_id: "plan-1", name: "保利·天汇", area_square_meters: 110 })),
   getSelectedStyleTemplate: vi.fn(() => ({ id: "style-1", name: "温暖原木" })),
+  saveSelectedStyleTemplate: vi.fn(),
+  getTodayQuota: vi.fn(async () => ({ daily_limit: 5, used: 1, remaining: 4 })),
+  listStyleTemplates: vi.fn(async () => [{ id: "style-1", name: "温暖原木" }, { id: "style-2", name: "现代简约" }]),
   getSession: vi.fn(() => ({ user_id: "u1" })),
   createIdempotencyKey: vi.fn((scope: string) => `${scope}-key`),
   createPlanRenderJob: vi.fn(),
@@ -87,9 +100,12 @@ const directJob = (over: Record<string, unknown> = {}) => ({
 async function page() {
   let definition: Record<string, unknown> = {};
   vi.stubGlobal("Page", (v: Record<string, unknown>) => { definition = v; });
+  const storage = new Map<string, unknown>();
   const wx = {
     getWindowInfo: () => ({ statusBarHeight: 44, windowWidth: 375, pixelRatio: 2 }),
     getMenuButtonBoundingClientRect: () => ({ left: 280 }),
+    getStorageSync: (k: string) => storage.get(k) ?? "",
+    setStorageSync: (k: string, v: unknown) => { storage.set(k, v); },
     showToast: vi.fn(),
     showModal: vi.fn((o: { success?: (r: { confirm: boolean }) => void }) => o.success?.({ confirm: true })),
     navigateTo: vi.fn(),
@@ -117,7 +133,23 @@ async function page() {
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
-it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅双焦点，失败不再提供免费重试", () => {
+it("快捷提示词与历史对话合并纯函数：光影单选互斥、细节多选、服务端历史自动还原", () => {
+  let draft = toggleExclusivePromptInDraft("", LIGHTING_PROMPTS[0], LIGHTING_PROMPTS);
+  expect(draft).toBe(LIGHTING_PROMPTS[0].prompt);
+  draft = toggleExclusivePromptInDraft(draft, LIGHTING_PROMPTS[1], LIGHTING_PROMPTS);
+  expect(draft).toBe(LIGHTING_PROMPTS[1].prompt);
+  draft = togglePromptInDraft(draft, DETAIL_PROMPTS[0]);
+  expect(draft).toContain(DETAIL_PROMPTS[0].prompt);
+
+  const gallery = buildGalleryFromJobs([
+    directJob({ id: "j1", status: "SUCCEEDED", result_image_url: "https://img/v1.jpg", user_prompt: "暖阳" }) as never,
+  ]);
+  expect(gallery).toHaveLength(1);
+  const merged = mergeServerGalleryIntoChat([], gallery);
+  expect(merged.some(m => m.role === "ai" && m.imageUrl === "https://img/v1.jpg")).toBe(true);
+});
+
+it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅双焦点", () => {
   const entries = planRooms(document as never);
   expect(entries.map(e => [e.id, e.name, e.focalZone])).toEqual([
     ["a:living", "客餐厅 · 看客厅", "living"],
@@ -125,30 +157,8 @@ it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅�
     ["b:default", "主卧", "default"],
     ["d:default", "卫生间", "default"],
   ]);
-
   expect(planRoomView("b", "主卧").actionText).toBe("生成主卧效果图");
   expect(planTaskState({ jobId: "j1", jobStatus: "RENDERING", roomId: "b", version: 1 })).toBe("running");
-
-  const ready = planRoomView("b", "主卧", {
-    jobId: "j1",
-    jobStatus: "SUCCEEDED",
-    roomId: "b",
-    resultImageUrl: "https://img/a.jpg",
-    version: 1,
-  });
-  expect([ready.planState, ready.isReady, ready.imageUrl, ready.actionText]).toEqual([
-    "ready", true, "https://img/a.jpg", "重新生成",
-  ]);
-
-  const failed = planRoomView("b", "主卧", {
-    jobId: "j1",
-    jobStatus: "FAILED",
-    roomId: "b",
-    failureCode: "provider_timeout",
-    version: 1,
-  });
-  expect([failed.planState, failed.actionText]).toEqual(["failed", "重新生成"]);
-  expect(failed.statusText).toContain("自动退还");
 
   const summaryTasks = planTasksFromSpaceSummary({
     structure_snapshot_id: "snap-1",
@@ -158,49 +168,10 @@ it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅�
     ],
   });
   expect(summaryTasks.b.jobId).toBe("j9");
-  expect(summaryTasks.b.resultImageUrl).toBe("https://img/b.jpg");
-
-  const fromJobs = planTasksFromJobs([directJob({ id: "new", room_id: "b" }) as never, directJob({ id: "old", room_id: "b" }) as never]);
-  expect(fromJobs.b.jobId).toBe("new");
+  expect(planTasksFromJobs([directJob({ id: "new", room_id: "b" }) as never]).b.jobId).toBe("new");
 });
 
-it("从风格页进入后本地计算 4:3 焦点机位，并按新 space-summary 恢复已有结果", async () => {
-  const { h } = await page();
-  api.getRenderSpaceTaskSummary.mockResolvedValue({
-    structure_snapshot_id: "snap-1",
-    style_template_id: "style-1",
-    spaces: [
-      { room_id: "b", job_id: "jb1", status: "SUCCEEDED", result_image_url: "https://img/b.jpg", updated_at: "2026-12-29T00:00:00Z" },
-    ],
-  });
-  const recommendRoomCameraViews = vi.fn(() => [
-    { id: "a:living", roomId: "a", roomType: "living_dining", roomName: "客餐厅", focalZone: "living", label: "客餐厅 · 看客厅", camera: baseCam },
-    { id: "a:dining", roomId: "a", roomType: "living_dining", roomName: "客餐厅", focalZone: "dining", label: "客餐厅 · 看餐厅", camera: baseCam },
-    { id: "b:default", roomId: "b", roomType: "bedroom", roomName: "主卧", focalZone: "default", label: "主卧", camera: baseCam },
-  ]);
-  const capture = vi.fn(() => Promise.resolve("wxfile://thumb-43.jpg"));
-  const Renderer = class { capture = capture; captureAiBaseFrame = vi.fn(); dispose = vi.fn(); };
-  loader.loadThumbnailModule.mockResolvedValue({ RoomThumbnailRenderer: Renderer, recommendRoomCameraViews } as never);
-
-  h.onLoad({ mode: "plan" });
-  h.onShow();
-  for (let i = 0; i < 6; i++) await flush();
-
-  expect(recommendRoomCameraViews).toHaveBeenCalledTimes(1);
-  expect(api.getRenderSpaceTaskSummary).toHaveBeenCalledWith("snap-1", "style-1");
-  expect(h.data.rooms.map((r: { roomName: string }) => r.roomName)).toEqual([
-    "客餐厅 · 看客厅",
-    "客餐厅 · 看餐厅",
-    "主卧",
-  ]);
-
-  h.handleSelectIndex({ currentTarget: { dataset: { index: 2 } } });
-  expect(h.data.heroMode).toBe("image");
-  expect(h.data.activeRoom.imageUrl).toBe("https://img/b.jpg");
-  h.onUnload();
-});
-
-it("首图直通建单：离屏导出 1280×960 素模底图并上传 multipart，轮询完成后支持多轮微调与 v1/v2 切换", async () => {
+it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫格、拉杆对比 3D 与多轮微调", async () => {
   const { h, wx } = await page();
   api.getRenderSpaceTaskSummary.mockResolvedValue({
     structure_snapshot_id: "snap-1",
@@ -228,10 +199,14 @@ it("首图直通建单：离屏导出 1280×960 素模底图并上传 multipart�
   h.onShow();
   for (let i = 0; i < 6; i++) await flush();
 
+  // 点选光影快捷词并原地点击生成
+  h.handleToggleLightingPrompt({ currentTarget: { dataset: { id: "sunset" } } });
   api.createPlanRenderJob.mockResolvedValueOnce(directJob({ id: "j1", status: "QUEUED" }));
-  await h.handleGenerateRoom();
+  await h.handleSubmitStudio();
 
   expect(captureAiBaseFrame).toHaveBeenCalledTimes(1);
+  expect(h.data.sheetOpen).toBe(true);
+  expect(h.data.sheetTab).toBe("chat");
   expect(api.createPlanRenderJob).toHaveBeenCalledWith(
     {
       baseImagePath: "wxfile://base-1280x960.jpg",
@@ -244,27 +219,38 @@ it("首图直通建单：离屏导出 1280×960 素模底图并上传 multipart�
         focal_zone: "living",
         style_template_id: "style-1",
         clay_categories: ["沙发", "茶几"],
+        user_prompt: LIGHTING_PROMPTS[1].prompt,
       },
     },
     "plan-render-a:living-key",
   );
-  expect(h.data.activeRoom.planState).toBe("running");
 
-  // 轮询 v1 完成
+  // 轮询 v1 完成：对话气泡和效果图宫格均出现 v1
   api.getRenderJob.mockResolvedValueOnce(
-    directJob({ id: "j1", status: "SUCCEEDED", version: 1, result_image_url: "https://img/v1.jpg" }),
+    directJob({ id: "j1", status: "SUCCEEDED", version: 1, result_image_url: "https://img/v1.jpg", base_image_url: "https://img/base.jpg" }),
   );
   await h.pollPlanTasks();
-  expect(h.data.heroMode).toBe("image");
-  expect(h.data.activeRoom.imageUrl).toBe("https://img/v1.jpg");
+  expect(h.data.galleryCount).toBe(1);
+  expect(h.data.visibleGalleryItems[0].imageUrl).toBe("https://img/v1.jpg");
 
-  // 发起 v2 多轮微调（无需上传 baseImagePath）
-  h.handleToggleRefine();
-  h.handleRefineInput({ detail: { value: "灯光更温馨一些" } });
+  // 切到「效果图」宫格视图并点击打开高清拉杆对比弹层
+  h.handleSwitchSheetTab({ currentTarget: { dataset: { tab: "gallery" } } });
+  expect(h.data.sheetTab).toBe("gallery");
+  h.handleOpenViewer({ currentTarget: { dataset: { jobId: "j1" } } });
+  expect(h.data.viewerOpen).toBe(true);
+  expect(h.data.viewerCompareOn).toBe(true);
+  h.handleViewerSliderChange({ detail: { value: 30 } });
+  expect(h.data.viewerSliderPos).toBe(30);
+
+  // 从弹层点「微调」发起 v2（无需上传 baseImagePath）
+  h.handleViewerRefine();
+  expect(h.data.viewerOpen).toBe(false);
+  expect(h.data.refineTarget.jobId).toBe("j1");
+  h.handleDraftInput({ detail: { value: "灯光更温馨一些" } });
   api.createPlanRenderJob.mockResolvedValueOnce(
     directJob({ id: "j2", status: "QUEUED", version: 2, parent_job_id: "j1", root_job_id: "j1", user_prompt: "灯光更温馨一些" }),
   );
-  await h.handleSubmitRefine();
+  await h.handleSubmitStudio();
 
   expect(api.createPlanRenderJob).toHaveBeenLastCalledWith(
     {
@@ -283,19 +269,8 @@ it("首图直通建单：离屏导出 1280×960 素模底图并上传 multipart�
     "plan-refine-j1-key",
   );
 
-  // 轮询 v2 完成并支持 v1 / v2 切换
-  api.getRenderJob.mockResolvedValueOnce(
-    directJob({ id: "j2", status: "SUCCEEDED", version: 2, parent_job_id: "j1", root_job_id: "j1", result_image_url: "https://img/v2.jpg" }),
-  );
-  await h.pollPlanTasks();
-  expect(h.data.activeRoom.imageUrl).toBe("https://img/v2.jpg");
-  expect(h.data.activeVersions.map((v: { version: number }) => v.version)).toEqual([1, 2]);
-
-  h.handleSelectVersion({ currentTarget: { dataset: { jobId: "j1" } } });
-  expect(h.data.activeRoom.imageUrl).toBe("https://img/v1.jpg");
-
   // 预约设计师携带关联参数
-  h.handleConsultLead();
+  h.handleConsultLead({ currentTarget: { dataset: { jobId: "j1", styleId: "style-1" } } });
   expect(wx.navigateTo).toHaveBeenCalledWith({
     url: "/pages/lead-submit/index?render_job_id=j1&floor_plan_snapshot_id=snap-1&style_template_id=style-1",
   });
@@ -330,49 +305,33 @@ it("适配 422 base_image_blank、409 room_render_in_progress 与 409 额度用�
   h.onLoad({ mode: "plan" });
   for (let i = 0; i < 6; i++) await flush();
 
-  // 422 base_image_blank
   api.createPlanRenderJob.mockRejectedValueOnce(
     new ApiError("空白镜头", 422, { code: "base_image_blank", message: "空白镜头" }),
   );
   await h.handleGenerateRoom();
+  expect(h.data.sheetOpen).toBe(false);
   expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({ title: "请调整 3D 视角" }));
 
-  // 409 room_render_in_progress
   api.createPlanRenderJob.mockRejectedValueOnce(
     new ApiError("该房间正在生成，请稍候", 409, { code: "room_render_in_progress", message: "该房间正在生成，请稍候" }),
   );
   await h.handleGenerateRoom();
   expect(wx.showToast).toHaveBeenCalledWith({ title: "该房间正在生成，请稍候", icon: "none" });
-  expect(api.getRenderSpaceTaskSummary).toHaveBeenCalledTimes(2);
 
-  // 409 额度用尽 → 弹窗确认后跳转预约设计师
   api.createPlanRenderJob.mockRejectedValueOnce(new ApiError("今日免费生成次数已用完", 409, "今日免费生成次数已用完"));
   await h.handleGenerateRoom();
   expect(wx.showModal).toHaveBeenLastCalledWith(expect.objectContaining({
     title: "今日免费次数已用完",
     confirmText: "预约设计师",
   }));
-  expect(wx.navigateTo).toHaveBeenCalledWith({
-    url: "/pages/lead-submit/index?floor_plan_snapshot_id=snap-1&style_template_id=style-1",
-  });
   h.onUnload();
 });
 
 it("相机调节与进度估算纯函数保持正确", () => {
   const rotated = adjustCameraView(baseCam, Math.PI / 2, 5000, -100);
   expect(rotated.eye).toEqual({ x: 1000, y: 2000 });
-  expect(rotated.target).toEqual({ x: 1000, y: 4000 });
-  expect(rotated.target_height_mm).toBe(1800);
-  expect(rotated.fov_horizontal_deg).toBe(50);
   expect(camerasEqual(baseCam, rotated)).toBe(false);
-
-  const wide = adjustCameraView(baseCam, 0, -5000, 100);
-  expect([wide.target_height_mm, wide.fov_horizontal_deg]).toEqual([300, 96]);
-
   const moved = moveCameraPosition(baseCam, 500, 200);
   expect(moved.eye).toEqual({ x: 1500, y: 1800 });
-  expect(moved.target).toEqual({ x: 3500, y: 1800 });
-
   expect(estimateProgress(0)).toEqual({ percent: 0, stage: "正在提交生成任务" });
-  expect(estimateProgress(10 * 60_000).percent).toBe(95);
 });

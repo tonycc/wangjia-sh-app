@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { recommendRoomCameraViews } from "../miniprogram/pkg-design/lib/plan-editor/view3d/thumbnails";
+import {
+  AI_BASE_FRAME_HEIGHT,
+  AI_BASE_FRAME_WIDTH,
+  recommendRoomCameraViews,
+} from "../miniprogram/pkg-design/lib/plan-editor/view3d/thumbnails";
 import { Plan3D } from "../miniprogram/pkg-design/lib/plan-editor/view3d/render";
 import type { Document } from "../miniprogram/pkg-design/lib/plan-editor/core/model";
 
@@ -71,11 +75,13 @@ function makeSampleDocument(): Document {
   } as unknown as Document;
 }
 
-describe("0.65.0 本地 4:3 焦点机位与素模底图能力", () => {
-  it("recommendRoomCameraViews 本地为 living_dining 生成看客厅与看餐厅双焦点 4:3 机位", () => {
+describe("3:4 竖幅本地焦点机位与素模底图能力", () => {
+  it("recommendRoomCameraViews 本地为 living_dining 生成看客厅与看餐厅双焦点 3:4 竖幅机位", () => {
     const doc = makeSampleDocument();
     const presets = recommendRoomCameraViews(doc);
 
+    expect(AI_BASE_FRAME_WIDTH).toBe(960);
+    expect(AI_BASE_FRAME_HEIGHT).toBe(1280);
     expect(presets).toHaveLength(2);
     expect(presets.map(p => [p.id, p.focalZone, p.label])).toEqual([
       ["r1:living", "living", "客餐厅 · 看客厅"],
@@ -84,8 +90,8 @@ describe("0.65.0 本地 4:3 焦点机位与素模底图能力", () => {
     for (const preset of presets) {
       expect(preset.camera.eye_height_mm).toBe(1350);
       expect(preset.camera.target_height_mm).toBe(880);
-      expect(preset.camera.fov_horizontal_deg).toBeGreaterThanOrEqual(80);
-      expect(preset.camera.fov_horizontal_deg).toBeLessThanOrEqual(92);
+      expect(preset.camera.fov_horizontal_deg).toBeGreaterThanOrEqual(56);
+      expect(preset.camera.fov_horizontal_deg).toBeLessThanOrEqual(72);
     }
   });
 
@@ -104,7 +110,7 @@ describe("0.65.0 本地 4:3 焦点机位与素模底图能力", () => {
       ["f3", { isRealGlb: true }],
     ]);
 
-    const categories = fakePlan3D.extractVisibleClayCategories(camera, 0, 4 / 3, 20);
+    const categories = fakePlan3D.extractVisibleClayCategories(camera, 0, 3 / 4, 20);
     expect(categories.length).toBeGreaterThan(0);
     expect(new Set(categories).size).toBe(categories.length);
     // f3 被标记为真实 .glb 模型，不应进入素模品类数组

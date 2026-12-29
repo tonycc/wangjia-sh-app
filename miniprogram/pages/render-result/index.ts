@@ -714,7 +714,7 @@ Page({
       generating: true,
       rendering: true,
       renderPercent: 2,
-      renderStage: "正在导出 4:3 3D 底图…",
+      renderStage: "正在导出 3:4 3D 底图…",
       showFloorplan: false,
       activeTab: "result",
       resultFilter: room.roomName,

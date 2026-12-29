@@ -178,7 +178,7 @@
         <view class="save-chip" bindtap="handleSaveImage">保存相册</view>
       </view>
 
-      <view class="hero-wrap result-stage">
+      <view class="hero-wrap result-stage result-stage-full">
         <view wx:if="{{rendering}}" class="inline-rendering-pill">
           正在生成新版本 · {{renderPercent}}%
         </view>

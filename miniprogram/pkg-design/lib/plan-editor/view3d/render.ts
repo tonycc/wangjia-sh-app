@@ -127,7 +127,13 @@ export class Plan3D {
     this.pitch=Math.PI/2+(this.transitionBird.pitch-Math.PI/2)*t;
     this.group.scale.y=this.furniture.scale.y=this.modelGroup.scale.y=Math.max(.001,t);this.draw();
   }
-  constructor(canvas: unknown, width: number, height: number, dpr: number) {
+  constructor(
+    canvas: unknown,
+    width: number,
+    height: number,
+    dpr: number,
+    options?: { preserveDrawingBuffer?: boolean },
+  ) {
     this.width=width; this.height=height; this.dpr=Math.max(1,Math.min(3,dpr||1));
     this.aspect = width / Math.max(1, height);
     this.three = createScopedThreejs(canvas);
@@ -143,7 +149,11 @@ export class Plan3D {
     this.modelGroup = new t.Group();
     this.scene.add(this.modelGroup);
     this.procedural = new ProceduralFurniture(t);
-    this.renderer = new t.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new t.WebGLRenderer({
+      canvas,
+      antialias: true,
+      preserveDrawingBuffer: Boolean(options?.preserveDrawingBuffer),
+    });
     const instancing=!!(this.renderer.capabilities?.isWebGL2||this.renderer.extensions?.get("ANGLE_instanced_arrays"));
     this.instances=new FurnitureInstances(t,this.furniture,g=>this.release(g),instancing);
     this.renderer.setPixelRatio(dpr);
@@ -410,10 +420,12 @@ export class Plan3D {
     const targetAspect = width / Math.max(1, height);
     this.aspect = targetAspect;
     this.camera.aspect = targetAspect;
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(width, height);
 
-    const redraw = () => this.shoot(c, elevation);
+    const redraw = () => {
+      this.shoot(c, elevation);
+      // 真机 WebGL 命令异步提交，导出前强制刷帧，避免 canvasToTempFilePath 读到未提交的空白帧。
+      this.renderer.getContext?.()?.finish?.();
+    };
     redraw();
     const clayCategories = this.extractVisibleClayCategories(c, elevation, targetAspect, MAX_CLAY_CATEGORIES);
 
@@ -429,8 +441,6 @@ export class Plan3D {
       this.aspect = prevAspect;
       this.camera.aspect = prevCameraAspect;
       this.camera.updateProjectionMatrix();
-      this.renderer.setPixelRatio(this.dpr);
-      this.renderer.setSize(this.width, this.height);
       if (!this.disposed) this.draw();
     };
     return { clayCategories, redraw, restore };

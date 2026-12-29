@@ -153,6 +153,7 @@ declare module "threejs-miniprogram" {
     extensions?: { get(name:string): unknown };
     clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
     dispose(): void;
+    getContext?: () => { finish?: () => void; flush?: () => void } | null;
     outputEncoding: number;
     render(scene: ThreeObject, camera: ThreeCamera): void;
     setClearColor(color: number, alpha?: number): void;

@@ -27,12 +27,13 @@ export interface AiBaseFrameCaptureResult {
   clayCategories: string[];
 }
 
-// 4:3 横幅缩略图尺寸。
-const EXPORT_WIDTH = 640;
-const EXPORT_HEIGHT = 480;
-// 0.65.0+ 直通出图离屏底图规范：固定 1280×960 JPEG，初始 quality=0.88，硬限 ≤ 1 MB。
-export const AI_BASE_FRAME_WIDTH = 1280;
-export const AI_BASE_FRAME_HEIGHT = 960;
+// 3:4 竖幅缩略图尺寸。
+const EXPORT_WIDTH = 480;
+const EXPORT_HEIGHT = 640;
+// 移动端直通出图离屏底图规范：固定 960×1280（3:4 竖幅）JPEG，初始 quality=0.88，硬限 ≤ 1 MB。
+export const AI_BASE_FRAME_WIDTH = 960;
+export const AI_BASE_FRAME_HEIGHT = 1280;
+export const AI_BASE_FRAME_ASPECT = AI_BASE_FRAME_WIDTH / AI_BASE_FRAME_HEIGHT;
 export const AI_BASE_FRAME_MAX_BYTES = 1_048_576;
 const AI_BASE_FRAME_QUALITIES = [0.88, 0.82, 0.74, 0.65];
 
@@ -40,9 +41,11 @@ let fileSequence = 0;
 let baseFrameSequence = 0;
 
 function presetToShotCamera(preset: RoomCameraPreset): ShotCamera {
-  const aspect = preset.aspect > 0.2 ? preset.aspect : 4 / 3;
-  const halfVRad = ((preset.fovV / 2) * Math.PI) / 180;
-  const hDeg = (2 * Math.atan(Math.tan(halfVRad) * aspect) * 180) / Math.PI;
+  // 3:4 竖幅室内摄影构图：将 4:3 推荐垂直视场映射到 72°~82°（约 20~22mm 等效广角），
+  // 再按 3:4 宽高比换算为水平视场角，避免竖屏出现过度鱼眼拉伸。
+  const targetFovV = Math.min(82, Math.max(72, preset.fovV + 10));
+  const halfVRad = ((targetFovV / 2) * Math.PI) / 180;
+  const hDeg = (2 * Math.atan(Math.tan(halfVRad) * AI_BASE_FRAME_ASPECT) * 180) / Math.PI;
   return {
     eye: { x: Math.round(preset.eye.x * 1000), y: Math.round(-preset.eye.z * 1000) },
     target: { x: Math.round(preset.target.x * 1000), y: Math.round(-preset.target.z * 1000) },
@@ -52,7 +55,7 @@ function presetToShotCamera(preset: RoomCameraPreset): ShotCamera {
   };
 }
 
-/** 本地计算 4:3 室内焦点机位（零网络请求；living_dining 自动输出「看客厅 / 看餐厅」双焦点）。 */
+/** 本地计算 3:4 竖幅室内焦点机位（零网络请求；living_dining 自动输出「看客厅 / 看餐厅」双焦点）。 */
 export function recommendRoomCameraViews(document: Document): RecommendedRoomCamera[] {
   return recommendRoomCameras(document, undefined, 4 / 3).map(preset => ({
     id: preset.id,

@@ -139,7 +139,7 @@
       </view>
     </view>
 
-    <!-- 全部宫格视图（2 列 4:3） -->
+    <!-- 全部宫格视图（2 列 3:4 竖幅） -->
     <scroll-view wx:elif="{{resultFilter === 'all' && galleryCount > 0}}" class="hero-wrap album-scroll" scroll-y>
       <view class="album-grid">
         <view
@@ -317,7 +317,7 @@
     </view>
   </view>
 
-  <!-- 隐藏 4:3 离屏画布：用于 1280×960 AI 底图导出与户型平面图导出 -->
+  <!-- 隐藏 3:4 离屏画布：用于 960×1280 AI 底图导出与户型平面图导出 -->
   <canvas wx:if="{{mode === 'plan'}}" id="thumb3d" type="webgl" class="thumb-canvas" />
   <canvas wx:if="{{mode === 'plan'}}" id="plan2d" type="2d" class="thumb-canvas plan-canvas" />
 </view>

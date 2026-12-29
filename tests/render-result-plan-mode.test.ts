@@ -306,8 +306,8 @@ it("适配 422 base_image_blank、409 room_render_in_progress 与 409 额度用�
     capture = vi.fn(async () => "wxfile://thumb.jpg");
     captureAiBaseFrame = vi.fn(async () => ({
       filePath: "wxfile://base.jpg",
-      width: 1280,
-      height: 960,
+      width: 960,
+      height: 1280,
       byteLength: 100_000,
       clayCategories: [],
     }));

@@ -335,6 +335,7 @@
 
 .result-card {
   width: 100%;
+  max-width: 520rpx;
   border-radius: 24rpx;
   overflow: hidden;
   border: 1rpx solid #e4ddd2;
@@ -346,7 +347,7 @@
   position: relative;
   width: 100%;
   height: 0;
-  padding-top: 75%;
+  padding-top: 133.3333%;
   background: #eae3d8;
   overflow: hidden;
 }
@@ -568,7 +569,7 @@
   position: relative;
   width: 100%;
   height: 0;
-  padding-top: 75%;
+  padding-top: 133.3333%;
   background: #eae3d8;
   overflow: hidden;
 }
@@ -745,13 +746,13 @@
   width: 100%;
 }
 
-/* 隐藏 4:3 离屏画布 */
+/* 隐藏 3:4 离屏画布（960×1280 竖幅底图） */
 .thumb-canvas {
   position: fixed;
   left: -1600px;
   top: 0;
-  width: 480px;
-  height: 360px;
+  width: 360px;
+  height: 480px;
   pointer-events: none;
 }
 

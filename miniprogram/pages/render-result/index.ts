@@ -105,6 +105,7 @@ Page({
     renderStage: "",
     rendering: false,
     resultFilter: "all",
+    resultImageStatus: "idle" as "idle" | "loading" | "loaded" | "error" | "retrying",
     resultRoomFilters: [] as string[],
     rooms: [] as RoomView[],
     selectedStyleId: "",
@@ -358,14 +359,55 @@ Page({
       this.selectedResultJobId = activeResult.jobId;
     }
 
+    const prevImageUrl = this.data.activeResult?.imageUrl ?? "";
+    const nextImageUrl = activeResult?.imageUrl ?? "";
+    let resultImageStatus = this.data.resultImageStatus;
+    if (!nextImageUrl) {
+      resultImageStatus = "idle";
+    } else if (nextImageUrl !== prevImageUrl || resultImageStatus === "idle" || resultImageStatus === "retrying") {
+      resultImageStatus = "loading";
+    }
+
     this.setData({
       activeResult,
       activeVersions: sameRoom,
       galleryCount: this.allGallery.length,
       galleryItems: this.allGallery,
       resultFilter: filter,
+      resultImageStatus,
       resultRoomFilters: roomFilters,
     });
+  },
+
+  handleResultImageLoad() {
+    if (this.data.resultImageStatus !== "loaded") {
+      this.setData({ resultImageStatus: "loaded" });
+    }
+  },
+
+  handleResultImageError() {
+    if (this.data.resultImageStatus !== "error") {
+      this.setData({ resultImageStatus: "error" });
+    }
+  },
+
+  async handleRetryResultImage() {
+    const active = this.data.activeResult;
+    if (!active?.jobId) return;
+    this.setData({ resultImageStatus: "retrying" });
+    try {
+      const fresh = await getRenderJob(active.jobId);
+      if (this.unloaded) return;
+      this.syncJobToGallery(fresh);
+      if (this.data.resultImageStatus === "retrying") {
+        this.setData({ resultImageStatus: "loading" });
+      }
+    } catch {
+      if (!this.unloaded) {
+        this.setData({ resultImageStatus: "error" });
+        wx.showToast({ title: "刷新图片失败，请稍后重试", icon: "none" });
+      }
+    }
   },
 
   upsertGalleryItem(item: StudioGalleryItem) {

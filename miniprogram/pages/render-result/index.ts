@@ -325,16 +325,22 @@ Page({
   // ── 底部抽屉（对话 / 效果图宫格 + 空间筛选） ──
 
   handleToggleSheet() {
-    this.setData({ sheetOpen: !this.data.sheetOpen });
+    const nextOpen = !this.data.sheetOpen;
+    if (nextOpen) this.disposeLivePreviewer();
+    this.setData({ sheetOpen: nextOpen });
+    if (!nextOpen) this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
   },
 
   handleCloseSheet() {
-    if (this.data.sheetOpen) this.setData({ sheetOpen: false });
+    if (!this.data.sheetOpen) return;
+    this.setData({ sheetOpen: false });
+    this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
   },
 
   handleSwitchSheetTab(event: WechatMiniprogram.TouchEvent) {
     const tab = event.currentTarget.dataset.tab;
     if (tab !== "chat" && tab !== "gallery") return;
+    this.disposeLivePreviewer();
     this.setData({ sheetOpen: true, sheetTab: tab });
   },
 
@@ -490,6 +496,7 @@ Page({
       version: fromGallery?.version || fromChat?.version || active?.version || 1,
       styleTemplateId: fromGallery?.styleTemplateId || fromChat?.styleTemplateId || this.data.selectedStyleId || "",
     };
+    this.disposeLivePreviewer();
     this.setData({
       refineTarget: target,
       draftPrompt: "",
@@ -529,6 +536,7 @@ Page({
       return;
     }
     const canCompare = Boolean(item.baseImageUrl);
+    this.disposeLivePreviewer();
     this.setData({
       viewerOpen: true,
       viewerItem: item,
@@ -540,6 +548,9 @@ Page({
 
   handleCloseViewer() {
     this.setData({ viewerOpen: false });
+    if (!this.data.sheetOpen) {
+      this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
+    }
   },
 
   handleViewerPrev() {
@@ -830,6 +841,7 @@ Page({
     });
 
     this.progressStart[room.id] = Date.now();
+    this.disposeLivePreviewer();
     this.setData({
       generating: true,
       draftPrompt: "",
@@ -991,6 +1003,7 @@ Page({
     const code = getApiErrorCode(error);
     if (code === "base_image_blank") {
       this.setData({ sheetOpen: false });
+      this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
       wx.showModal({
         title: "请调整 3D 视角",
         content: "当前镜头画面为空白，未消耗生成次数。请将 3D 视角对准房间内部后重拍。",
@@ -1096,7 +1109,7 @@ Page({
 
   async mountLivePreviewer() {
     try {
-      if (!this.data.live3dActive || this.unloaded) return;
+      if (!this.data.live3dActive || this.data.sheetOpen || this.data.viewerOpen || this.unloaded) return;
       const module = await this.loadThumbModule();
       this.loadedThumbModule = module;
       if (!module?.RoomCameraPreviewer) {
@@ -1477,11 +1490,16 @@ Page({
       return;
     }
 
-    // 方案模式：主视图常驻满屏 3D 实时取景（不再被效果图覆盖，效果图在底部对话/效果图抽屉中展示）。
+    // 方案模式：未展开抽屉/弹层时展示大视野 3D 实时取景；展开时卸载 canvas 避免原生层级遮挡。
     const liveCamera = this.data.mode === "plan" && activeRoom && !this.live3dUnsupported
       ? this.activeCameraFor(activeRoom.id)
       : undefined;
     if (activeRoom && liveCamera) {
+      if (this.data.sheetOpen || this.data.viewerOpen) {
+        this.disposeLivePreviewer();
+        this.setData({ activeRoom, heroMode: "live3d", live3dActive: true, heroLoading: false });
+        return;
+      }
       this.setData({
         activeRoom,
         heroMode: "live3d",

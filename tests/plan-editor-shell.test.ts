@@ -9,9 +9,9 @@ function host(){
  setData(patch:object,callback?:()=>void){Object.assign(this.data,patch);callback?.();} };
 }
 const next=(h:ReturnType<typeof host>)=>shellControls.nextStep.call(h as unknown as ThisParameterType<typeof shellControls.nextStep>);
-it("下一步本地保存后进入风格页，不等待上传且阻止重复点击",async()=>{
+it("下一步本地保存后直接进入 AI 效果图页，不等待上传且阻止重复点击",async()=>{
  const h=host();let done=()=>{};const navigateTo=vi.fn(o=>{done=o.success;});vi.stubGlobal("wx",{navigateTo});
- const pending=next(h);expect(h.persistPlan).toHaveBeenCalledTimes(1);expect(navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/style-select/index?fromEditor=1"}));
+ const pending=next(h);expect(h.persistPlan).toHaveBeenCalledTimes(1);expect(navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/render-result/index?mode=plan"}));
  await next(h);expect(h.persistPlan).toHaveBeenCalledTimes(1);done();await pending;expect(h.data.advancing).toBe(false);
 });
 it("本地保存失败时保留页面，不跳转并恢复按钮",async()=>{

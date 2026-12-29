@@ -168,8 +168,8 @@ export const shellControls = {
     try {
       this.persistPlan();
       if (!this.alive) return;
-      await new Promise<void>((resolve, reject) => wx.navigateTo({ url: "/pages/style-select/index?fromEditor=1",
-        success: () => resolve(), fail: () => reject(Error("风格页面打开失败，请重试")) }));
+      await new Promise<void>((resolve, reject) => wx.navigateTo({ url: "/pages/render-result/index?mode=plan",
+        success: () => resolve(), fail: () => reject(Error("效果图页面打开失败，请重试")) }));
     } catch (error) { this.reportError(error); }
     finally { if (this.alive) this.setData({ advancing: false }); }
   },

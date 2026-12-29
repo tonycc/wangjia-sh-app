@@ -1,4 +1,4 @@
-import { wallFinishes, type WallFinish } from "@tonycc/plan-editor";
+import { catalogData, wallFinishes, type WallFinish } from "@tonycc/plan-editor";
 import type { ThreeNamespace, ThreeObject, ThreeRenderer, ThreeCamera, ThreeLambertMaterial, ThreeMaterial, ThreeTexture } from "threejs-miniprogram";
 import { createScopedThreejs } from "../../../vendor/threejs";
 import { rayPick, wallPick, type Ray, type LocalBox } from "../core/navigation";
@@ -16,6 +16,69 @@ import { FurnitureModels, placeModel, type FetchModels } from "./furniture-model
 import { ModelTemplates, wxTextureLoader } from "./model-loader";
 import { parseGlb } from "./glb";
 export interface ShotCamera { eye:{x:number;y:number}; target:{x:number;y:number}; eye_height_mm:number; target_height_mm:number; fov_horizontal_deg:number }
+const CLAY_COLOR_HEX = 0xd8d5ce;
+const CLAY_ROUGHNESS = 0.85;
+const MAX_CLAY_CATEGORIES = 20;
+const MIN_CLAY_SCREEN_AREA = 0.0025;
+const CATALOG_CATEGORIES = catalogData.categories as Record<string, { label?: string } | undefined>;
+
+function resolveClayCategoryLabel(categoryId: string): string | null {
+  const key = categoryId.trim();
+  if (!key) return null;
+  return CATALOG_CATEGORIES[key]?.label ?? key;
+}
+
+/** 估算家具包围盒在指定 4:3 相机视锥中的可见投影面积占比（0..1）。 */
+function furnitureProjectedArea(
+  f: Furniture,
+  elevation: number,
+  c: ShotCamera,
+  aspect: number,
+): number {
+  const origin = { x: c.eye.x, y: elevation + c.eye_height_mm, z: -c.eye.y };
+  const target = { x: c.target.x, y: elevation + c.target_height_mm, z: -c.target.y };
+  const fx = target.x - origin.x, fy = target.y - origin.y, fz = target.z - origin.z;
+  const fLen = Math.hypot(fx, fy, fz);
+  if (fLen < 1) return 0;
+  const fwd = { x: fx / fLen, y: fy / fLen, z: fz / fLen };
+  const h = Math.hypot(fwd.x, fwd.z) || 1;
+  const right = { x: -fwd.z / h, y: 0, z: fwd.x / h };
+  const up = {
+    x: -right.z * fwd.y,
+    y: right.z * fwd.x - right.x * fwd.z,
+    z: right.x * fwd.y,
+  };
+  const tanHalfH = Math.tan((c.fov_horizontal_deg * Math.PI) / 360);
+  const tanHalfV = tanHalfH / Math.max(0.1, aspect);
+
+  const rad = (f.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const baseElev = elevation + (f.elevation ?? 0);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let anyInFront = false;
+
+  for (const zH of [baseElev, baseElev + f.height]) {
+    for (const [sx, sy] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+      const wx = f.x + cos * sx * f.width - sin * sy * f.depth;
+      const wy = f.y + sin * sx * f.width + cos * sy * f.depth;
+      const vx = wx - origin.x, vy = zH - origin.y, vz = -wy - origin.z;
+      const depth = vx * fwd.x + vy * fwd.y + vz * fwd.z;
+      if (depth <= 50) continue;
+      anyInFront = true;
+      const nx = (vx * right.x + vy * right.y + vz * right.z) / (depth * tanHalfH);
+      const ny = (vx * up.x + vy * up.y + vz * up.z) / (depth * tanHalfV);
+      if (nx < minX) minX = nx;
+      if (nx > maxX) maxX = nx;
+      if (ny < minY) minY = ny;
+      if (ny > maxY) maxY = ny;
+    }
+  }
+  if (!anyInFront) return 0;
+  const cMinX = Math.max(-1, minX), cMaxX = Math.min(1, maxX);
+  const cMinY = Math.max(-1, minY), cMaxY = Math.min(1, maxY);
+  if (cMaxX <= cMinX || cMaxY <= cMinY) return 0;
+  return ((cMaxX - cMinX) * (cMaxY - cMinY)) / 4;
+}
 export class Plan3D {
   private three: ThreeNamespace;
   private scene: ThreeObject;
@@ -40,7 +103,7 @@ export class Plan3D {
   private transitionBird={yaw:0,pitch:55*Math.PI/180};
   prepareTransition(from3d:boolean){this.transitionBird=from3d?{yaw:this.yaw,pitch:this.pitch}:{yaw:0,pitch:55*Math.PI/180};}
   private instances: FurnitureInstances;
-  private entities = new Map<string,{key:string;group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[]}>();
+  private entities = new Map<string,{key:string;group:ThreeObject;shared?:boolean;owned?:ThreeLambertMaterial[];isRealGlb?:boolean}>();
   // 真实家具模型不放进 z 镜像的参数化家具组，避免模型被镜像；坐标在摆放时转换。
   private modelGroup: ThreeObject;
   private procedural: ProceduralFurniture;
@@ -152,7 +215,7 @@ export class Plan3D {
         const group=model?placeModel(this.three,model,f,elevation):placeFurniture(detail!,f,elevation),owned:ThreeLambertMaterial[]=[];
         // 选中件复制材质后加绿色自发光，不影响共享模板。
         if(id===selected)group.traverse(o=>{if(!o.material||Array.isArray(o.material))return;const m=(o.material as ThreeLambertMaterial).clone();m.emissive?.setHex(0x2f6040);owned.push(m);o.material=m;});
-        this.modelGroup.add(group);this.entities.set(id,{key:entityKey,group,shared:true,owned});continue;
+        this.modelGroup.add(group);this.entities.set(id,{key:entityKey,group,shared:true,owned,isRealGlb:Boolean(model)});continue;
       }
       const group=new this.three.Group();this.furniture.add(group);
       const surfaces=furnitureSurfaces({...d,furniture:{[id]:f}},rs);
@@ -276,7 +339,7 @@ export class Plan3D {
       return tex;
     } catch { return null; }
   }
-  // 按服务端出图机位（文档毫米，水平视场）取景并立即绘制一帧，供视角缩略图导出。
+  // 按出图机位（文档毫米，水平视场）取景并立即绘制一帧，供视角缩略图导出。
   shoot(c:ShotCamera,elevation=0){
     if(this.hudMesh)this.hudMesh.visible=false;
     this.group.scale.y=this.furniture.scale.y=this.modelGroup.scale.y=1;
@@ -285,6 +348,92 @@ export class Plan3D {
     this.camera.position.set(c.eye.x,elevation+c.eye_height_mm,-c.eye.y);
     this.camera.lookAt(c.target.x,elevation+c.target_height_mm,-c.target.y);
     this.renderer.render(this.scene,this.camera);
+  }
+
+  /** 提取当前相机视锥内可见的程序化素模家具中文品类（排除真实 .glb 家具，去重最多 20 项）。 */
+  extractVisibleClayCategories(c: ShotCamera, elevation = 0, aspect = 4 / 3, maxCount = MAX_CLAY_CATEGORIES): string[] {
+    const doc = this.document;
+    if (!doc) return [];
+    const rs = this.lastDerived ?? regions(doc);
+    const scored: { label: string; area: number }[] = [];
+    for (const [id, f] of Object.entries(doc.furniture)) {
+      if (this.entities.get(id)?.isRealGlb) continue;
+      const label = resolveClayCategoryLabel(f.categoryId);
+      if (!label) continue;
+      const roomElev = rs.find(r => contains(r.polygon, f))?.room.floorElevation ?? elevation;
+      const area = furnitureProjectedArea(f, roomElev, c, aspect);
+      if (area < MIN_CLAY_SCREEN_AREA) continue;
+      scored.push({ label, area });
+    }
+    scored.sort((a, b) => b.area - a.area);
+    const result: string[] = [];
+    const seen = new Set<string>();
+    for (const item of scored) {
+      if (seen.has(item.label)) continue;
+      seen.add(item.label);
+      result.push(item.label);
+      if (result.length >= maxCount) break;
+    }
+    return result;
+  }
+
+  /**
+   * L1 差异化素模离屏渲染：
+   * - 临时隐藏 HUD / 辅助交互元素；
+   * - 程序化占位家具（含实例化方块与精细程序化模型）临时切换为暖灰石膏素模（#d8d5ce, roughness: 0.85）；
+   * - 真实 .glb 家具与建筑墙地面材质保留原材质贴图直出；
+   * - 切换为目标 4:3 分辨率（默认 1280×960）渲染一帧，并返回 clayCategories 与无痕恢复回调。
+   */
+  shootClay(c: ShotCamera, elevation = 0, width = 1280, height = 960): { clayCategories: string[]; redraw: () => void; restore: () => void } {
+    const t = this.three;
+    const prevHudVisible = this.hudMesh?.visible ?? false;
+    const prevAspect = this.aspect;
+    const prevCameraAspect = this.camera.aspect ?? this.aspect;
+    const savedMaterials: { obj: ThreeObject; material: ThreeMaterial | ThreeMaterial[] }[] = [];
+    const clayMaterial = typeof t.MeshStandardMaterial === "function"
+      ? new t.MeshStandardMaterial({ color: CLAY_COLOR_HEX, roughness: CLAY_ROUGHNESS, metalness: 0.0, side: t.DoubleSide })
+      : new t.MeshLambertMaterial({ color: CLAY_COLOR_HEX, side: t.DoubleSide });
+
+    if (this.hudMesh) this.hudMesh.visible = false;
+    const swapGroup = (root: ThreeObject) => {
+      root.traverse(obj => {
+        if (!obj.material) return;
+        savedMaterials.push({ obj, material: obj.material });
+        obj.material = clayMaterial;
+      });
+    };
+    swapGroup(this.furniture);
+    for (const entry of this.entities.values()) {
+      if (!entry.isRealGlb) swapGroup(entry.group);
+    }
+
+    const targetAspect = width / Math.max(1, height);
+    this.aspect = targetAspect;
+    this.camera.aspect = targetAspect;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height);
+
+    const redraw = () => this.shoot(c, elevation);
+    redraw();
+    const clayCategories = this.extractVisibleClayCategories(c, elevation, targetAspect, MAX_CLAY_CATEGORIES);
+
+    let restored = false;
+    const restore = () => {
+      if (restored) return;
+      restored = true;
+      for (const item of savedMaterials) {
+        item.obj.material = item.material;
+      }
+      clayMaterial.dispose();
+      if (this.hudMesh) this.hudMesh.visible = prevHudVisible;
+      this.aspect = prevAspect;
+      this.camera.aspect = prevCameraAspect;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(this.dpr);
+      this.renderer.setSize(this.width, this.height);
+      if (!this.disposed) this.draw();
+    };
+    return { clayCategories, redraw, restore };
   }
   draw() {
     if(!this.visible)return;

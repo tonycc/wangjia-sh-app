@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.11.1",
-    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.58.0.tgz",
+    "@tonycc/api-client": "file:vendor/tonycc-api-client-0.68.0.tgz",
     "miniprogram-api-typings": "^4.0.8",
     "miniprogram-automator": "0.12.1",
     "polygon-clipping": "0.15.7",
@@ -29,6 +29,6 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
-    "@tonycc/plan-editor": "file:vendor/tonycc-plan-editor-0.9.0.tgz"
+    "@tonycc/plan-editor": "file:vendor/tonycc-plan-editor-0.12.0.tgz"
   }
 }

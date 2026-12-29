@@ -9,15 +9,27 @@ Page({
     city: "",
     contactName: "",
     errorMessage: "",
+    floorPlanSnapshotId: "",
     note: "",
     phone: "",
+    renderJobId: "",
+    styleTemplateId: "",
     submitting: false,
   },
 
-  onLoad() {
+  onLoad(options: Record<string, string | undefined>) {
     const phone = getSession()?.phone;
-    if (phone) {
-      this.setData({ phone });
+    const patch: Record<string, string> = {};
+    if (phone) patch.phone = phone;
+    if (options.render_job_id) patch.renderJobId = decodeURIComponent(options.render_job_id);
+    if (options.floor_plan_snapshot_id) {
+      patch.floorPlanSnapshotId = decodeURIComponent(options.floor_plan_snapshot_id);
+    }
+    if (options.style_template_id) {
+      patch.styleTemplateId = decodeURIComponent(options.style_template_id);
+    }
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
     }
   },
 
@@ -67,8 +79,11 @@ Page({
       await submitConsultLead({
         city,
         contact_name: contactName,
+        floor_plan_snapshot_id: this.data.floorPlanSnapshotId || undefined,
         note: note || undefined,
         phone,
+        render_job_id: this.data.renderJobId || undefined,
+        style_template_id: this.data.styleTemplateId || undefined,
       });
 
       wx.redirectTo({

@@ -86,7 +86,9 @@ export class RoomThumbnailRenderer {
   private disposed = false;
 
   constructor(private canvas: ThumbnailCanvas, private width: number, private height: number, dpr: number) {
-    this.view = new Plan3D(canvas, width, height, dpr);
+    // 离屏截图必须开启 preserveDrawingBuffer，否则微信真机异步 canvasToTempFilePath 会读到已清空的空白缓冲。
+    const effectiveDpr = Math.max(2, Math.min(3, dpr || 2));
+    this.view = new Plan3D(canvas, width, height, effectiveDpr, { preserveDrawingBuffer: true });
   }
 
   /** 串行截图，返回本地 4:3 缩略图路径；房间地面标高叠加到机位高度上。 */
@@ -146,8 +148,8 @@ export class RoomThumbnailRenderer {
         redraw();
         lastPath = await this.exportFrame(
           redraw,
-          AI_BASE_FRAME_WIDTH,
-          AI_BASE_FRAME_HEIGHT,
+          this.width,
+          this.height,
           AI_BASE_FRAME_WIDTH,
           AI_BASE_FRAME_HEIGHT,
           quality,

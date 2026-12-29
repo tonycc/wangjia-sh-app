@@ -1089,7 +1089,8 @@ Page({
               const item = result[0];
               if (!item?.node || this.unloaded) { resolve(null); return; }
               try {
-                this.thumbRenderer = new Renderer(item.node, item.width, item.height, Math.min(2, wx.getWindowInfo().pixelRatio));
+                const dpr = Math.max(2, Math.min(3, wx.getWindowInfo().pixelRatio || 2));
+                this.thumbRenderer = new Renderer(item.node, item.width, item.height, dpr);
                 resolve(this.thumbRenderer);
               } catch {
                 resolve(null);

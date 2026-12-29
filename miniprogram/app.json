@@ -5,7 +5,6 @@
     "pages/privacy-policy/index",
     "pages/phone-bind/index",
     "pages/plan-search/index",
-    "pages/style-select/index",
     "pages/render-result/index",
     "pages/case-detail/index",
     "pages/task-list/index",
@@ -29,12 +28,6 @@
   ],
   "preloadRule": {
     "pages/plan-search/index": {
-      "network": "all",
-      "packages": [
-        "design"
-      ]
-    },
-    "pages/style-select/index": {
       "network": "all",
       "packages": [
         "design"

@@ -25,7 +25,6 @@ const expectedPages = [
   "pages/privacy-policy/index",
   "pages/phone-bind/index",
   "pages/plan-search/index",
-  "pages/style-select/index",
   "pages/render-result/index",
   "pages/case-detail/index",
   "pages/task-list/index",
@@ -51,7 +50,6 @@ const publicPages = [
 const protectedPages = [
   "pages/home/index",
   "pages/plan-search/index",
-  "pages/style-select/index",
   "pkg-design/plan-confirm/index",
   "pkg-design/plan-editor/index",
   "pages/render-result/index",
@@ -82,7 +80,6 @@ const noBottomTabPages = [
   "pages/plan-search/index",
   "pkg-design/plan-confirm/index",
   "pkg-design/plan-editor/index",
-  "pages/style-select/index",
   "pages/lead-submit/index",
   "pages/lead-success/index",
   "pages/task-list/index",

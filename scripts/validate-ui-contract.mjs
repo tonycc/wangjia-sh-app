@@ -102,10 +102,6 @@ const requiredPageSnippets = {
     "我的户型图",
     "room-strip",
   ],
-  "miniprogram/pages/style-select/index.wxml": [
-    "选择您喜欢的装修风格",
-    "下一步：查看户型布局",
-  ],
   "miniprogram/pages/task-list/index.wxml": [
     "任务中心",
     "全部",
@@ -152,7 +148,6 @@ const coreScriptFiles = [
   "miniprogram/components/login-sheet/index.ts",
   "miniprogram/pages/phone-bind/index.ts",
   "miniprogram/pages/plan-search/index.ts",
-  "miniprogram/pages/style-select/index.ts",
   "miniprogram/pages/render-result/index.ts",
   "miniprogram/pages/lead-submit/index.ts",
   "miniprogram/pages/lead-success/index.ts",
@@ -379,7 +374,6 @@ for (const file of [
 // 流程页与任务页不再展示底部 tab，避免跳出设计漏斗；此处防止回归
 for (const file of [
   "miniprogram/pages/plan-search/index.wxml",
-  "miniprogram/pages/style-select/index.wxml",
   "miniprogram/pages/lead-submit/index.wxml",
   "miniprogram/pages/lead-success/index.wxml",
   "miniprogram/pages/task-list/index.wxml",
@@ -396,7 +390,6 @@ for (const file of [
 
 for (const page of [
   "miniprogram/pages/plan-search",
-  "miniprogram/pages/style-select",
   "miniprogram/pages/render-result",
   "miniprogram/pages/task-list",
   "miniprogram/pages/task-detail",
@@ -456,34 +449,6 @@ for (const snippet of ["getLatestRenderJob", "getSelectedPlan", "jobId", "暂时
   }
 }
 
-const styleSelectScript = readText("miniprogram/pages/style-select/index.ts");
-const styleSelectMarkup = readText("miniprogram/pages/style-select/index.wxml");
-for (const snippet of ["displayName", "displayDescription"]) {
-  if (styleSelectScript.includes(snippet) || styleSelectMarkup.includes(snippet)) {
-    failures.push(`风格选择页不得用本地展示字段覆盖管理端模板字段: ${snippet}`);
-  }
-}
-for (const snippet of ["{{item.name}}", "{{item.description}}"]) {
-  if (!styleSelectMarkup.includes(snippet)) {
-    failures.push(`风格选择页必须直接展示管理端模板字段: ${snippet}`);
-  }
-}
-for (const snippet of ["navigationPending", "navigating: true", "fail: () =>"]) {
-  if (!styleSelectScript.includes(snippet)) {
-    failures.push(`风格选择页缺少防重复路由契约: ${snippet}`);
-  }
-}
-if (!styleSelectMarkup.includes('disabled="{{!selectedStyleId || loading || navigating}}"')) {
-  failures.push("风格选择页跳转期间必须禁用下一步按钮");
-}
-for (const snippet of ["saveSelectedStyleTemplate",]) {
-  if (!styleSelectScript.includes(snippet)) {
-    failures.push(`风格选择页必须保存风格并进入布局确认页: ${snippet}`);
-  }
-}
-if (styleSelectScript.includes("createRenderJob")) {
-  failures.push("风格选择页不应直接创建渲染任务，应先进入户型布局确认页");
-}
 const apiServiceScript = readText("miniprogram/services/api.ts");
 for (const snippet of [
   "今日免费生成次数已用完，请明天再试。",

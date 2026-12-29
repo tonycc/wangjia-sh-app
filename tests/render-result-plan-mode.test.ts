@@ -16,10 +16,7 @@ import {
   toggleExclusivePromptInDraft,
   togglePromptInDraft,
 } from "../miniprogram/pages/render-result/render-prompts";
-import {
-  buildGalleryFromJobs,
-  mergeServerGalleryIntoChat,
-} from "../miniprogram/pages/render-result/chat-store";
+import { buildGalleryFromJobs } from "../miniprogram/pages/render-result/chat-store";
 
 const api = vi.hoisted(() => ({
   ApiError: class ApiError extends Error {
@@ -100,12 +97,9 @@ const directJob = (over: Record<string, unknown> = {}) => ({
 async function page() {
   let definition: Record<string, unknown> = {};
   vi.stubGlobal("Page", (v: Record<string, unknown>) => { definition = v; });
-  const storage = new Map<string, unknown>();
   const wx = {
     getWindowInfo: () => ({ statusBarHeight: 44, windowWidth: 375, pixelRatio: 2 }),
     getMenuButtonBoundingClientRect: () => ({ left: 280 }),
-    getStorageSync: (k: string) => storage.get(k) ?? "",
-    setStorageSync: (k: string, v: unknown) => { storage.set(k, v); },
     showToast: vi.fn(),
     showModal: vi.fn((o: { success?: (r: { confirm: boolean }) => void }) => o.success?.({ confirm: true })),
     navigateTo: vi.fn(),
@@ -133,7 +127,7 @@ async function page() {
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
-it("快捷提示词与历史对话合并纯函数：光影单选互斥、细节多选、服务端历史自动还原", () => {
+it("快捷提示词与成片列表构建纯函数：光影互斥、细节多选、过滤成功任务", () => {
   let draft = toggleExclusivePromptInDraft("", LIGHTING_PROMPTS[0], LIGHTING_PROMPTS);
   expect(draft).toBe(LIGHTING_PROMPTS[0].prompt);
   draft = toggleExclusivePromptInDraft(draft, LIGHTING_PROMPTS[1], LIGHTING_PROMPTS);
@@ -142,11 +136,11 @@ it("快捷提示词与历史对话合并纯函数：光影单选互斥、细节�
   expect(draft).toContain(DETAIL_PROMPTS[0].prompt);
 
   const gallery = buildGalleryFromJobs([
-    directJob({ id: "j1", status: "SUCCEEDED", result_image_url: "https://img/v1.jpg", user_prompt: "暖阳" }) as never,
+    directJob({ id: "j1", status: "SUCCEEDED", result_image_url: "https://img/v1.jpg" }) as never,
+    directJob({ id: "j2", status: "FAILED" }) as never,
   ]);
   expect(gallery).toHaveLength(1);
-  const merged = mergeServerGalleryIntoChat([], gallery);
-  expect(merged.some(m => m.role === "ai" && m.imageUrl === "https://img/v1.jpg")).toBe(true);
+  expect(gallery[0].imageUrl).toBe("https://img/v1.jpg");
 });
 
 it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅双焦点", () => {
@@ -171,7 +165,7 @@ it("房间拆分与状态映射：living_dining 自动拆出看客厅/看餐厅�
   expect(planTasksFromJobs([directJob({ id: "new", room_id: "b" }) as never]).b.jobId).toBe("new");
 });
 
-it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫格、拉杆对比 3D 与多轮微调", async () => {
+it("极简双页签全链路：3D 取景选偏好并生成 → 成片页签对比 3D → 改一改出 v2 → 全部宫格切换", async () => {
   const { h, wx } = await page();
   api.getRenderSpaceTaskSummary.mockResolvedValue({
     structure_snapshot_id: "snap-1",
@@ -190,24 +184,34 @@ it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫�
     captureAiBaseFrame = captureAiBaseFrame;
     dispose = vi.fn();
   };
+  const Previewer = class { render = vi.fn(); dispose = vi.fn(); };
   const recommendRoomCameraViews = vi.fn(() => [
     { id: "a:living", roomId: "a", roomType: "living_dining", roomName: "客餐厅", focalZone: "living", label: "客餐厅 · 看客厅", camera: baseCam },
   ]);
-  const Previewer = class { render = vi.fn(); dispose = vi.fn(); };
-  loader.loadThumbnailModule.mockResolvedValue({ RoomThumbnailRenderer: Renderer, RoomCameraPreviewer: Previewer, recommendRoomCameraViews } as never);
+  loader.loadThumbnailModule.mockResolvedValue({
+    RoomThumbnailRenderer: Renderer,
+    RoomCameraPreviewer: Previewer,
+    recommendRoomCameraViews,
+  } as never);
 
   h.onLoad({ mode: "plan" });
   h.onShow();
   for (let i = 0; i < 6; i++) await flush();
+  expect(h.data.activeTab).toBe("3d");
 
-  // 点选光影快捷词并原地点击生成
+  // 按需打开偏好浮层选择暖阳午后
+  h.handleOpenPrefSheet();
+  expect(h.data.sheetMode).toBe("pref");
   h.handleToggleLightingPrompt({ currentTarget: { dataset: { id: "sunset" } } });
-  api.createPlanRenderJob.mockResolvedValueOnce(directJob({ id: "j1", status: "QUEUED" }));
-  await h.handleSubmitStudio();
+  await h.handleConfirmSheet();
+  expect(h.data.hasPrefPrompt).toBe(true);
+  expect(h.data.sheetMode).toBe("");
 
+  // 点击生成效果图：自动切到成片页签并提交 multipart
+  api.createPlanRenderJob.mockResolvedValueOnce(directJob({ id: "j1", status: "QUEUED" }));
+  await h.handleGenerateRoom();
   expect(captureAiBaseFrame).toHaveBeenCalledTimes(1);
-  expect(h.data.sheetOpen).toBe(true);
-  expect(h.data.sheetTab).toBe("chat");
+  expect(h.data.activeTab).toBe("result");
   expect(api.createPlanRenderJob).toHaveBeenCalledWith(
     {
       baseImagePath: "wxfile://base-1280x960.jpg",
@@ -226,38 +230,33 @@ it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫�
     "plan-render-a:living-key",
   );
 
-  // 轮询 v1 完成：对话气泡和效果图宫格均出现 v1
+  // 轮询 v1 完成 → 成片页签展示大图并支持对比 3D 滑块
   api.getRenderJob.mockResolvedValueOnce(
     directJob({ id: "j1", status: "SUCCEEDED", version: 1, result_image_url: "https://img/v1.jpg", base_image_url: "https://img/base.jpg" }),
   );
   await h.pollPlanTasks();
   expect(h.data.galleryCount).toBe(1);
-  expect(h.data.visibleGalleryItems[0].imageUrl).toBe("https://img/v1.jpg");
+  expect(h.data.activeResult.imageUrl).toBe("https://img/v1.jpg");
 
-  // 切到「效果图」宫格视图并点击打开高清拉杆对比弹层
-  h.handleSwitchSheetTab({ currentTarget: { dataset: { tab: "gallery" } } });
-  expect(h.data.sheetTab).toBe("gallery");
-  // 点击上方空间胶囊自动收缩对话抽屉并回到 3D 取景区域
-  h.handleSelectIndex({ currentTarget: { dataset: { index: 0 } } });
-  expect(h.data.sheetOpen).toBe(false);
-  expect(h.data.heroMode).toBe("live3d");
-  h.handleSwitchSheetTab({ currentTarget: { dataset: { tab: "gallery" } } });
-  h.handleOpenViewer({ currentTarget: { dataset: { jobId: "j1" } } });
-  expect(h.data.viewerOpen).toBe(true);
-  expect(h.data.viewerCompareOn).toBe(true);
-  h.handleViewerSliderChange({ detail: { value: 30 } });
-  expect(h.data.viewerSliderPos).toBe(30);
+  h.handleToggleCompare();
+  expect(h.data.compareOn).toBe(true);
+  h.handleCompareSliderChange({ detail: { value: 35 } });
+  expect(h.data.compareSliderPos).toBe(35);
 
-  // 从弹层点「微调」发起 v2（无需上传 baseImagePath）
-  h.handleViewerRefine();
-  expect(h.data.viewerOpen).toBe(false);
-  expect(h.data.refineTarget.jobId).toBe("j1");
-  h.handleDraftInput({ detail: { value: "灯光更温馨一些" } });
+  // 切到全部宫格再点卡片回单张成片
+  h.handleSelectResultFilter({ currentTarget: { dataset: { filter: "all" } } });
+  expect(h.data.resultFilter).toBe("all");
+  h.handleSelectGalleryCard({ currentTarget: { dataset: { jobId: "j1" } } });
+  expect(h.data.resultFilter).toBe("客餐厅 · 看客厅");
+
+  // 点击「改一改」发起 v2 多轮微调（不传 baseImagePath）
+  h.handleOpenRefineSheet();
+  expect(h.data.sheetMode).toBe("refine");
+  h.handleSheetInput({ detail: { value: "灯光更温馨一些" } });
   api.createPlanRenderJob.mockResolvedValueOnce(
     directJob({ id: "j2", status: "QUEUED", version: 2, parent_job_id: "j1", root_job_id: "j1", user_prompt: "灯光更温馨一些" }),
   );
-  await h.handleSubmitStudio();
-
+  await h.handleConfirmSheet();
   expect(api.createPlanRenderJob).toHaveBeenLastCalledWith(
     {
       payload: {
@@ -276,7 +275,7 @@ it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫�
   );
 
   // 预约设计师携带关联参数
-  h.handleConsultLead({ currentTarget: { dataset: { jobId: "j1", styleId: "style-1" } } });
+  h.handleConsultLead();
   expect(wx.navigateTo).toHaveBeenCalledWith({
     url: "/pages/lead-submit/index?render_job_id=j1&floor_plan_snapshot_id=snap-1&style_template_id=style-1",
   });
@@ -315,7 +314,7 @@ it("适配 422 base_image_blank、409 room_render_in_progress 与 409 额度用�
     new ApiError("空白镜头", 422, { code: "base_image_blank", message: "空白镜头" }),
   );
   await h.handleGenerateRoom();
-  expect(h.data.sheetOpen).toBe(false);
+  expect(h.data.activeTab).toBe("3d");
   expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({ title: "请调整 3D 视角" }));
 
   api.createPlanRenderJob.mockRejectedValueOnce(

@@ -23,28 +23,18 @@ import {
 } from "../../services/api";
 import { planStorage } from "../../services/plan-document/local";
 import type { Document } from "../../services/plan-document/model";
-import {
-  buildGalleryFromJobs,
-  loadStudioChat,
-  mergeServerGalleryIntoChat,
-  saveStudioChat,
-  type StudioChatMessage,
-  type StudioGalleryItem,
-} from "./chat-store";
+import { buildGalleryFromJobs, type StudioGalleryItem } from "./chat-store";
 import { formatArea, toJobRooms } from "./job-rooms";
 import type {
   AdjustableCamera,
   PlanRoomEntry,
   PlanRoomTask,
-  PointSafeCheck,
-  RoomVersionItem,
   RoomView,
 } from "./plan-rooms";
 import {
   adjustCameraView,
   camerasEqual,
   estimateProgress,
-  moveCameraPosition,
   planRoomView,
   planRooms,
   planTaskState,
@@ -63,16 +53,6 @@ import {
 import type { RoomCameraPreviewer, RoomThumbnailRenderer } from "../../pkg-design/lib/plan-editor/view3d/thumbnails";
 import { loadThumbnailModule, type ThumbnailModule } from "./thumbnail-loader";
 
-interface RefineTarget {
-  jobId: string;
-  roomId: string;
-  roomLabel: string;
-  roomType: string;
-  focalZone: string;
-  version: number;
-  styleTemplateId: string;
-}
-
 const cloneCamera = (camera: AdjustableCamera): AdjustableCamera => ({
   eye: { x: camera.eye.x, y: camera.eye.y },
   target: { x: camera.target.x, y: camera.target.y },
@@ -87,78 +67,63 @@ const touchDistance = (touches: { clientX: number; clientY: number }[]): number 
 const isHttpUrl = (url?: string | null): boolean =>
   Boolean(url && (url.startsWith("http://") || url.startsWith("https://")));
 
-const nextMessageId = (prefix: string): string =>
-  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
 Page({
   data: {
     activePromptMap: {} as Record<string, boolean>,
+    activeResult: null as StudioGalleryItem | null,
     activeRoom: null as RoomView | null,
-    activeVersions: [] as RoomVersionItem[],
-    activeVersionJobId: "",
+    activeTab: "3d" as "3d" | "result",
+    activeVersions: [] as StudioGalleryItem[],
     areaText: "--",
-    cameraMode: "rotate" as "rotate" | "move",
-    chatScrollIntoView: "",
-    counterText: "",
+    compareOn: false,
+    compareSliderPos: 50,
     currentIndex: 0,
     detailPrompts: DETAIL_PROMPTS,
-    draftPrompt: "",
     errorMessage: "",
     floorplanUrl: "",
     galleryCount: 0,
+    galleryItems: [] as StudioGalleryItem[],
     generating: false,
     hasCustomCamera: false,
+    hasPrefPrompt: false,
     heroLoading: false,
     heroMode: "placeholder" as "image" | "floorplan" | "live3d" | "placeholder",
-    heroThumb: "",
     job: null as RenderJob | null,
     jobId: "",
     lightingPrompts: LIGHTING_PROMPTS,
     live3dActive: false,
-    liveFovText: "",
     loading: false,
     mode: "job" as "job" | "plan",
     navPaddingRight: 16,
-    onlyCurrentRoom: false,
-    placeholderSub: "调好 3D 视角后点击下方「生成」即可开始",
-    placeholderTitle: "准备 3D 视角中",
+    placeholderSub: "拖动旋转视角 · 选风格直接生成",
+    placeholderTitle: "正在准备 3D 视角…",
     planName: "",
+    prefPrompt: "",
     quota: null as QuotaSummary | null,
     refinePrompts: REFINE_PROMPTS,
-    refineTarget: null as RefineTarget | null,
     renderPercent: 0,
     renderStage: "",
     rendering: false,
+    resultFilter: "all",
+    resultRoomFilters: [] as string[],
     rooms: [] as RoomView[],
     selectedStyleId: "",
-    sheetOpen: false,
-    sheetStatusText: "点击展开对话与效果图",
-    sheetTab: "chat" as "chat" | "gallery",
+    sheetDraft: "",
+    sheetMode: "" as "" | "pref" | "refine",
     showFloorplan: false,
     statusBarHeight: 44,
     styleName: "",
     styles: [] as StyleTemplate[],
-    viewerCompareOn: true,
-    viewerCounterText: "",
-    viewerItem: null as StudioGalleryItem | null,
-    viewerOpen: false,
-    viewerSliderPos: 50,
-    visibleChatMessages: [] as StudioChatMessage[],
-    visibleGalleryItems: [] as StudioGalleryItem[],
   },
 
   planDocument: null as Document | null,
   planEntries: [] as PlanRoomEntry[],
   planTasks: {} as Record<string, PlanRoomTask>,
-  roomVersions: {} as Record<string, RoomVersionItem[]>,
-  chatMessages: [] as StudioChatMessage[],
-  galleryItems: [] as StudioGalleryItem[],
-  viewerItems: [] as StudioGalleryItem[],
-  viewerIndex: 0,
+  allGallery: [] as StudioGalleryItem[],
+  selectedResultJobId: "",
   planTimer: null as number | null,
   planPollInFlight: false,
   pageVisible: false,
-  planThumbs: {} as Record<string, string>,
   thumbRenderer: null as RoomThumbnailRenderer | null,
   thumbRun: 0,
   unloaded: false,
@@ -169,19 +134,15 @@ Page({
   progressTimer: null as number | null,
   defaultCameras: {} as Record<string, AdjustableCamera>,
   customCameras: {} as Record<string, AdjustableCamera>,
-  thumbCapturing: {} as Record<string, boolean>,
   camerasLoaded: false,
-  thumbFailed: {} as Record<string, boolean>,
   livePreviewer: null as RoomCameraPreviewer | null,
   liveMounting: false,
   live3dUnsupported: false,
   liveDrag: null as { x: number; y: number; pinchDist: number } | null,
-  dirtyThumbViewId: "",
-  safePointCheckers: {} as Record<string, PointSafeCheck>,
   loadedThumbModule: null as ThumbnailModule | null,
 
   noop() {
-    // 阻止抽屉与弹层滚动/触摸穿透至底层 WebGL 画布。
+    // 阻止浮层手势穿透。
   },
 
   onShow() {
@@ -210,25 +171,17 @@ Page({
   onLoad(options: Record<string, string | undefined>) {
     this.planEntries = [];
     this.planTasks = {};
-    this.roomVersions = {};
-    this.chatMessages = [];
-    this.galleryItems = [];
-    this.viewerItems = [];
-    this.viewerIndex = 0;
-    this.planThumbs = {};
+    this.allGallery = [];
+    this.selectedResultJobId = "";
     this.floorplans = {};
     this.progressStart = {};
     this.defaultCameras = {};
     this.customCameras = {};
-    this.thumbCapturing = {};
     this.camerasLoaded = false;
-    this.thumbFailed = {};
     this.livePreviewer = null;
     this.liveMounting = false;
     this.live3dUnsupported = false;
     this.liveDrag = null;
-    this.dirtyThumbViewId = "";
-    this.safePointCheckers = {};
     this.loadedThumbModule = null;
 
     const { statusBarHeight, windowWidth } = wx.getWindowInfo();
@@ -241,25 +194,22 @@ Page({
     void this.loadQuotaAndStyles();
 
     if (options.mode === "plan") {
-      this.setData({ mode: "plan" });
+      this.setData({ mode: "plan", activeTab: "3d" });
       this.loadPlanRooms();
       return;
     }
 
     const latestJob = getLatestRenderJob();
     const jobId = options.jobId ? decodeURIComponent(options.jobId) : latestJob?.id ?? "";
-
     if (!jobId) {
       this.setData({ errorMessage: "暂时无法找到渲染任务" });
       return;
     }
 
-    this.setData({ jobId, sheetOpen: true, sheetTab: "chat" });
-
+    this.setData({ jobId, mode: "job", activeTab: "result" });
     if (latestJob?.id === jobId) {
       this.renderJob(latestJob);
     }
-
     void this.loadJob();
   },
 
@@ -310,136 +260,124 @@ Page({
     }
   },
 
+  // ── 顶栏双页签切换：「3D 取景」|「成片 (N)」 ──
+
+  handleSwitchTab(event: WechatMiniprogram.TouchEvent) {
+    const tab = event.currentTarget.dataset.tab;
+    if (tab !== "3d" && tab !== "result") return;
+    if (tab === "3d" && this.data.mode !== "plan") return;
+    if (tab === this.data.activeTab) return;
+
+    if (tab === "result") {
+      this.disposeLivePreviewer();
+      const activeName = this.data.activeRoom?.roomName ?? "";
+      const hasForCurrent = activeName && this.allGallery.some(i => i.roomLabel === activeName);
+      const nextFilter = hasForCurrent
+        ? activeName
+        : (this.allGallery[0]?.roomLabel ?? "all");
+      this.setData({
+        activeTab: "result",
+        compareOn: false,
+        compareSliderPos: 50,
+        resultFilter: nextFilter,
+        showFloorplan: false,
+      });
+      this.syncResultView();
+      return;
+    }
+
+    this.setData({
+      activeTab: "3d",
+      compareOn: false,
+      showFloorplan: false,
+    });
+    this.refreshHero(this.data.currentIndex, false);
+  },
+
   handleSelectIndex(event: WechatMiniprogram.TouchEvent) {
     const index = Number(event.currentTarget.dataset.index ?? -1);
     if (Number.isNaN(index) || index < 0 || index >= this.data.rooms.length) return;
-    if (this.data.sheetOpen || this.data.showFloorplan) {
-      this.setData({ sheetOpen: false, showFloorplan: false });
+    if (this.data.activeTab !== "3d" || this.data.showFloorplan) {
+      this.setData({ activeTab: "3d", showFloorplan: false, compareOn: false });
     }
     this.applyIndex(index);
   },
 
-  handleToggleFloorplan() {
-    const showFloorplan = !this.data.showFloorplan;
-    this.setData({ showFloorplan, sheetOpen: false });
-    this.refreshHero(this.data.currentIndex, showFloorplan);
+  handleSelectResultFilter(event: WechatMiniprogram.TouchEvent) {
+    const filter = String(event.currentTarget.dataset.filter ?? "all");
+    this.setData({ resultFilter: filter, compareOn: false, compareSliderPos: 50 });
+    this.syncResultView();
   },
 
-  // ── 底部抽屉（对话 / 效果图宫格 + 空间筛选） ──
-
-  handleToggleSheet() {
-    const nextOpen = !this.data.sheetOpen;
-    if (nextOpen) this.disposeLivePreviewer();
-    this.setData({ sheetOpen: nextOpen });
-    if (!nextOpen) this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
-  },
-
-  handleCloseSheet() {
-    if (!this.data.sheetOpen) return;
-    this.setData({ sheetOpen: false });
-    this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
-  },
-
-  handleSwitchSheetTab(event: WechatMiniprogram.TouchEvent) {
-    const tab = event.currentTarget.dataset.tab;
-    if (tab !== "chat" && tab !== "gallery") return;
-    this.disposeLivePreviewer();
-    this.setData({ sheetOpen: true, sheetTab: tab });
-  },
-
-  handleToggleScopeFilter() {
-    const onlyCurrentRoom = !this.data.onlyCurrentRoom;
-    this.setData({ onlyCurrentRoom });
-    this.syncDrawerViews();
-  },
-
-  currentPlanStorageKey(): string {
-    return this.planDocument?.source.kujialePlanId
-      || this.data.job?.floor_plan_snapshot?.source_plan_id
-      || this.data.jobId
-      || "";
-  },
-
-  persistChat() {
-    const userId = getSession()?.user_id ?? "";
-    const planKey = this.currentPlanStorageKey();
-    if (userId && planKey) {
-      saveStudioChat(userId, planKey, this.chatMessages);
-    }
-  },
-
-  pushChatMessage(message: Omit<StudioChatMessage, "id" | "createdAt"> & { id?: string }) {
-    const entry: StudioChatMessage = {
-      ...message,
-      id: message.id ?? nextMessageId(message.role),
-      createdAt: Date.now(),
-    };
-    this.chatMessages = [...this.chatMessages, entry].slice(-60);
-    this.persistChat();
-    this.syncDrawerViews(entry.id);
-  },
-
-  updateChatMessageByJobId(jobId: string, updater: (msg: StudioChatMessage) => StudioChatMessage) {
-    let matched = false;
-    this.chatMessages = this.chatMessages.map(msg => {
-      if (msg.jobId !== jobId) return msg;
-      matched = true;
-      return updater(msg);
+  handleSelectGalleryCard(event: WechatMiniprogram.TouchEvent) {
+    const jobId = String(event.currentTarget.dataset.jobId ?? "");
+    const target = this.allGallery.find(item => item.jobId === jobId);
+    if (!target) return;
+    this.selectedResultJobId = target.jobId;
+    this.setData({
+      activeTab: "result",
+      resultFilter: target.roomLabel,
+      compareOn: false,
+      compareSliderPos: 50,
     });
-    if (matched) {
-      this.persistChat();
-      this.syncDrawerViews();
+    this.syncResultView();
+  },
+
+  handleSelectVersion(event: WechatMiniprogram.TouchEvent) {
+    const jobId = String(event.currentTarget.dataset.jobId ?? "");
+    if (!jobId) return;
+    this.selectedResultJobId = jobId;
+    this.setData({ compareOn: false, compareSliderPos: 50 });
+    this.syncResultView();
+  },
+
+  syncResultView() {
+    const roomFilters: string[] = [];
+    for (const item of this.allGallery) {
+      if (item.roomLabel && !roomFilters.includes(item.roomLabel)) {
+        roomFilters.push(item.roomLabel);
+      }
     }
+
+    let filter = this.data.resultFilter;
+    if (filter !== "all" && !roomFilters.includes(filter)) {
+      filter = roomFilters[0] ?? "all";
+    }
+
+    const sameRoom = filter === "all"
+      ? []
+      : this.allGallery
+        .filter(item => item.roomLabel === filter)
+        .sort((a, b) => a.version - b.version || a.updatedAt - b.updatedAt);
+
+    const activeResult = filter === "all"
+      ? null
+      : (sameRoom.find(i => i.jobId === this.selectedResultJobId) ?? sameRoom[sameRoom.length - 1] ?? null);
+
+    if (activeResult) {
+      this.selectedResultJobId = activeResult.jobId;
+    }
+
+    this.setData({
+      activeResult,
+      activeVersions: sameRoom,
+      galleryCount: this.allGallery.length,
+      galleryItems: this.allGallery,
+      resultFilter: filter,
+      resultRoomFilters: roomFilters,
+    });
   },
 
   upsertGalleryItem(item: StudioGalleryItem) {
     if (!item.jobId || !isHttpUrl(item.imageUrl)) return;
-    const next = this.galleryItems.filter(existing => existing.jobId !== item.jobId);
+    const next = this.allGallery.filter(existing => existing.jobId !== item.jobId);
     next.unshift(item);
     next.sort((a, b) => b.updatedAt - a.updatedAt || b.version - a.version);
-    this.galleryItems = next;
-    this.syncDrawerViews();
+    this.allGallery = next;
+    this.syncResultView();
   },
 
-  syncDrawerViews(scrollToId?: string) {
-    const activeRoom = this.data.activeRoom;
-    const activeRoomId = activeRoom?.roomId ?? activeRoom?.id.split(":")[0] ?? "";
-    const activeRoomName = activeRoom?.roomName ?? "";
-    const filterByRoom = this.data.onlyCurrentRoom && Boolean(activeRoomId || activeRoomName);
-
-    const visibleChatMessages = filterByRoom
-      ? this.chatMessages.filter(
-        msg => (msg.roomId && msg.roomId === activeRoomId)
-          || (msg.roomLabel && msg.roomLabel === activeRoomName),
-      )
-      : this.chatMessages;
-
-    const visibleGalleryItems = filterByRoom
-      ? this.galleryItems.filter(
-        item => (item.roomId && item.roomId === activeRoomId)
-          || (item.roomLabel && item.roomLabel === activeRoomName),
-      )
-      : this.galleryItems;
-
-    const count = this.galleryItems.length;
-    const hasRunning = Object.values(this.planTasks).some(t => planTaskState(t) === "running");
-    const sheetStatusText = hasRunning
-      ? `正在生成效果图 (${this.data.renderPercent}%) · 点击查看进度`
-      : count > 0
-        ? `已生成 ${count} 张效果图 · 点击展开对话/效果图`
-        : "对话与效果图 · 调好视角直接点下方「生成」";
-
-    const patch: Record<string, unknown> = {
-      galleryCount: count,
-      sheetStatusText,
-      visibleChatMessages,
-      visibleGalleryItems,
-    };
-    if (scrollToId) patch.chatScrollIntoView = scrollToId;
-    this.setData(patch);
-  },
-
-  // ── 风格与快捷提示词（底部常驻创作栏） ──
+  // ── 风格切换、偏好弹层与改一改微调弹层 ──
 
   handleSelectStyle(event: WechatMiniprogram.TouchEvent) {
     const styleId = String(event.currentTarget.dataset.id ?? "");
@@ -449,169 +387,118 @@ Page({
     this.setData({ selectedStyleId: target.id, styleName: target.name });
   },
 
-  updateDraftPrompt(next: string) {
-    const chips = this.data.refineTarget
+  handleOpenPrefSheet() {
+    this.disposeLivePreviewer();
+    const draft = this.data.prefPrompt;
+    this.setData({
+      sheetMode: "pref",
+      sheetDraft: draft,
+      activePromptMap: activeChipMap(draft, [...LIGHTING_PROMPTS, ...DETAIL_PROMPTS]),
+    });
+  },
+
+  handleOpenRefineSheet() {
+    if (!this.data.activeResult?.jobId || this.data.generating) return;
+    this.setData({
+      sheetMode: "refine",
+      sheetDraft: "",
+      activePromptMap: {},
+    });
+  },
+
+  handleCloseSheet() {
+    const wasPref = this.data.sheetMode === "pref";
+    this.setData({ sheetMode: "", sheetDraft: "", activePromptMap: {} });
+    if (wasPref && this.data.activeTab === "3d" && !this.data.showFloorplan) {
+      this.refreshHero(this.data.currentIndex, false);
+    }
+  },
+
+  updateSheetDraft(next: string) {
+    const chips = this.data.sheetMode === "refine"
       ? REFINE_PROMPTS
       : [...LIGHTING_PROMPTS, ...DETAIL_PROMPTS];
     this.setData({
-      draftPrompt: next,
+      sheetDraft: next,
       activePromptMap: activeChipMap(next, chips),
     });
   },
 
-  handleDraftInput(event: WechatMiniprogram.Input) {
-    this.updateDraftPrompt(String(event.detail.value ?? ""));
+  handleSheetInput(event: WechatMiniprogram.Input) {
+    this.updateSheetDraft(String(event.detail.value ?? ""));
   },
 
   handleToggleLightingPrompt(event: WechatMiniprogram.TouchEvent) {
     const id = String(event.currentTarget.dataset.id ?? "");
     const chip = LIGHTING_PROMPTS.find(c => c.id === id);
-    if (!chip || this.data.generating) return;
-    this.updateDraftPrompt(toggleExclusivePromptInDraft(this.data.draftPrompt, chip, LIGHTING_PROMPTS));
+    if (!chip) return;
+    this.updateSheetDraft(toggleExclusivePromptInDraft(this.data.sheetDraft, chip, LIGHTING_PROMPTS));
   },
 
   handleToggleDetailPrompt(event: WechatMiniprogram.TouchEvent) {
     const id = String(event.currentTarget.dataset.id ?? "");
     const chip = DETAIL_PROMPTS.find(c => c.id === id);
-    if (!chip || this.data.generating) return;
-    this.updateDraftPrompt(togglePromptInDraft(this.data.draftPrompt, chip));
+    if (!chip) return;
+    this.updateSheetDraft(togglePromptInDraft(this.data.sheetDraft, chip));
   },
 
   handleToggleRefinePrompt(event: WechatMiniprogram.TouchEvent) {
     const id = String(event.currentTarget.dataset.id ?? "");
     const chip = REFINE_PROMPTS.find(c => c.id === id);
-    if (!chip || this.data.generating) return;
-    this.updateDraftPrompt(togglePromptInDraft(this.data.draftPrompt, chip));
+    if (!chip) return;
+    this.updateSheetDraft(togglePromptInDraft(this.data.sheetDraft, chip));
   },
 
-  handleStartRefine(event: WechatMiniprogram.TouchEvent) {
-    const jobId = String(event.currentTarget.dataset.jobId ?? "");
-    if (!jobId) return;
-    const fromGallery = this.galleryItems.find(item => item.jobId === jobId);
-    const fromChat = this.chatMessages.find(msg => msg.jobId === jobId);
-    const active = this.data.activeRoom;
-    const target: RefineTarget = {
-      jobId,
-      roomId: fromGallery?.roomId || fromChat?.roomId || active?.roomId || active?.id.split(":")[0] || "",
-      roomLabel: fromGallery?.roomLabel || fromChat?.roomLabel || active?.roomName || "空间",
-      roomType: fromGallery?.roomType || active?.roomType || "",
-      focalZone: fromGallery?.focalZone || active?.focalZone || "default",
-      version: fromGallery?.version || fromChat?.version || active?.version || 1,
-      styleTemplateId: fromGallery?.styleTemplateId || fromChat?.styleTemplateId || this.data.selectedStyleId || "",
-    };
-    this.disposeLivePreviewer();
-    this.setData({
-      refineTarget: target,
-      draftPrompt: "",
-      activePromptMap: {},
-      viewerOpen: false,
-      sheetOpen: true,
-      sheetTab: "chat",
-    });
-  },
-
-  handleCancelRefine() {
-    this.setData({
-      refineTarget: null,
-      draftPrompt: "",
-      activePromptMap: {},
-    });
-  },
-
-  // ── 高清查看弹层 + 滑动拉杆「对比 3D」 + 左右翻页 ──
-
-  handleOpenViewer(event: WechatMiniprogram.TouchEvent) {
-    const jobId = String(event.currentTarget.dataset.jobId ?? "");
-    const sourceList = this.data.visibleGalleryItems.length > 0
-      ? this.data.visibleGalleryItems
-      : this.galleryItems;
-    if (sourceList.length === 0) return;
-    const idx = jobId ? sourceList.findIndex(item => item.jobId === jobId) : 0;
-    this.viewerItems = [...sourceList];
-    this.viewerIndex = idx >= 0 ? idx : 0;
-    this.syncViewerState(true);
-  },
-
-  syncViewerState(resetSlider = false) {
-    const item = this.viewerItems[this.viewerIndex] ?? null;
-    if (!item) {
-      this.setData({ viewerOpen: false, viewerItem: null });
+  async handleConfirmSheet() {
+    const mode = this.data.sheetMode;
+    const text = this.data.sheetDraft.trim();
+    if (mode === "pref") {
+      this.setData({
+        prefPrompt: text,
+        hasPrefPrompt: Boolean(text),
+        sheetMode: "",
+        sheetDraft: "",
+        activePromptMap: {},
+      });
+      if (this.data.activeTab === "3d" && !this.data.showFloorplan) {
+        this.refreshHero(this.data.currentIndex, false);
+      }
       return;
     }
-    const canCompare = Boolean(item.baseImageUrl);
-    this.disposeLivePreviewer();
-    this.setData({
-      viewerOpen: true,
-      viewerItem: item,
-      viewerCounterText: `${this.viewerIndex + 1}/${this.viewerItems.length}`,
-      viewerCompareOn: resetSlider ? canCompare : (canCompare && this.data.viewerCompareOn),
-      ...(resetSlider ? { viewerSliderPos: 50 } : {}),
-    });
-  },
 
-  handleCloseViewer() {
-    this.setData({ viewerOpen: false });
-    if (!this.data.sheetOpen) {
-      this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
+    if (mode === "refine") {
+      if (!text) {
+        wx.showToast({ title: "请输入修改要求", icon: "none" });
+        return;
+      }
+      this.setData({ sheetMode: "", sheetDraft: "", activePromptMap: {} });
+      await this.submitRefine(text);
     }
   },
 
-  handleViewerPrev() {
-    if (this.viewerItems.length < 2) return;
-    this.viewerIndex = (this.viewerIndex - 1 + this.viewerItems.length) % this.viewerItems.length;
-    this.syncViewerState(true);
-  },
+  // ── 成片对比 3D、保存相册与预约设计师 ──
 
-  handleViewerNext() {
-    if (this.viewerItems.length < 2) return;
-    this.viewerIndex = (this.viewerIndex + 1) % this.viewerItems.length;
-    this.syncViewerState(true);
-  },
-
-  handleViewerToggleCompare() {
-    if (!this.data.viewerItem?.baseImageUrl) {
-      wx.showToast({ title: "该效果图暂无 3D 原视角底图", icon: "none" });
+  handleToggleCompare() {
+    if (!this.data.activeResult?.baseImageUrl) {
+      wx.showToast({ title: "该成片暂无 3D 原视角底图", icon: "none" });
       return;
     }
-    this.setData({ viewerCompareOn: !this.data.viewerCompareOn });
+    this.setData({ compareOn: !this.data.compareOn, compareSliderPos: 50 });
   },
 
-  handleViewerSliderChange(event: WechatMiniprogram.SliderChange | WechatMiniprogram.SliderChanging) {
+  handleCompareSliderChange(event: WechatMiniprogram.SliderChange | WechatMiniprogram.SliderChanging) {
     const pos = Number(event.detail.value ?? 50);
     if (!Number.isNaN(pos)) {
-      this.setData({ viewerSliderPos: Math.max(0, Math.min(100, pos)) });
+      this.setData({ compareSliderPos: Math.max(0, Math.min(100, pos)) });
     }
   },
 
-  handleViewerRefine() {
-    const item = this.data.viewerItem;
-    if (!item) return;
-    this.setData({
-      viewerOpen: false,
-      refineTarget: {
-        jobId: item.jobId,
-        roomId: item.roomId,
-        roomLabel: item.roomLabel,
-        roomType: item.roomType,
-        focalZone: item.focalZone,
-        version: item.version,
-        styleTemplateId: item.styleTemplateId || this.data.selectedStyleId,
-      },
-      draftPrompt: "",
-      activePromptMap: {},
-      sheetOpen: true,
-      sheetTab: "chat",
-    });
-  },
-
-  async handleSaveImage(event?: WechatMiniprogram.TouchEvent) {
-    const urlFromData = event?.currentTarget?.dataset?.url as string | undefined;
-    const imageUrl = urlFromData || this.data.viewerItem?.imageUrl || this.data.activeRoom?.imageUrl;
+  async handleSaveImage() {
+    const imageUrl = this.data.activeResult?.imageUrl || this.data.activeRoom?.imageUrl;
     if (!imageUrl) {
       wx.showToast({ title: "暂无可保存的效果图", icon: "none" });
       return;
     }
-
     wx.showLoading({ title: "保存中..." });
     try {
       const downloadRes = await new Promise<{ tempFilePath: string }>((resolve, reject) => {
@@ -632,20 +519,13 @@ Page({
     }
   },
 
-  handleConsultLead(event?: WechatMiniprogram.TouchEvent) {
-    const jobIdFromBtn = event?.currentTarget?.dataset?.jobId as string | undefined;
-    const styleFromBtn = event?.currentTarget?.dataset?.styleId as string | undefined;
-    const renderJobId = jobIdFromBtn
-      || this.data.viewerItem?.jobId
-      || this.data.activeVersionJobId
-      || this.data.activeRoom?.jobId
-      || this.data.job?.id
-      || "";
+  handleConsultLead() {
+    const active = this.data.activeResult;
+    const renderJobId = active?.jobId || this.data.activeRoom?.jobId || this.data.job?.id || "";
     const snapshotId = this.planDocument?.source.structureSnapshotId
       || this.data.job?.floor_plan_snapshot?.id
       || "";
-    const styleTemplateId = styleFromBtn
-      || this.data.viewerItem?.styleTemplateId
+    const styleTemplateId = active?.styleTemplateId
       || this.data.selectedStyleId
       || getSelectedStyleTemplate()?.id
       || this.data.job?.style_template?.id
@@ -672,8 +552,6 @@ Page({
     this.planDocument = record.document;
     this.planEntries = planRooms(record.document);
     const savedStyle = getSelectedStyleTemplate();
-    this.chatMessages = owner ? loadStudioChat(owner, plan.plan_id) : [];
-
     this.setData({
       areaText: formatArea(plan.area_square_meters ?? 0),
       errorMessage: "",
@@ -682,9 +560,8 @@ Page({
       styleName: savedStyle?.name ?? this.data.styleName,
     });
     this.renderPlanRooms();
-    this.syncDrawerViews();
     void this.restorePlanTasks();
-    void this.loadPlanThumbnails();
+    void this.loadLocalCameras();
   },
 
   taskForEntry(entry: PlanRoomEntry): PlanRoomTask | undefined {
@@ -696,11 +573,7 @@ Page({
     if (!document) return;
     const entries = this.planEntries.length ? this.planEntries : planRooms(document);
     const prevId = this.data.activeRoom?.id;
-    const rooms = entries.map(entry => {
-      const task = this.taskForEntry(entry);
-      const view = planRoomView(entry, task, this.planThumbs[entry.id]);
-      return { ...view, thumbLoading: !view.thumbUrl && this.viewPending(entry.id) };
-    });
+    const rooms = entries.map(entry => planRoomView(entry, this.taskForEntry(entry)));
     const keptIdx = prevId ? rooms.findIndex(r => r.id === prevId) : -1;
     const nextIdx = keptIdx >= 0 ? keptIdx : Math.min(this.data.currentIndex, Math.max(rooms.length - 1, 0));
     this.setData({ rooms });
@@ -714,37 +587,23 @@ Page({
     try {
       if (styleId) {
         const summary = await getRenderSpaceTaskSummary(document.source.structureSnapshotId, styleId);
-        const fromSummary = planTasksFromSpaceSummary(summary);
-        this.planTasks = { ...this.planTasks, ...fromSummary };
+        this.planTasks = { ...this.planTasks, ...planTasksFromSpaceSummary(summary) };
       }
       this.renderPlanRooms();
       this.syncPlanPolling();
-      await this.hydratePlanHistory();
+      const list = await listUserRenderJobs();
+      this.allGallery = buildGalleryFromJobs(
+        list,
+        document.source.structureSnapshotId,
+        document.source.kujialePlanId,
+      );
+      this.syncResultView();
     } catch {
       // 历史恢复是非阻断兜底。
     }
   },
 
-  async hydratePlanHistory() {
-    const document = this.planDocument;
-    if (!document) return;
-    try {
-      const list = await listUserRenderJobs();
-      const gallery = buildGalleryFromJobs(
-        list,
-        document.source.structureSnapshotId,
-        document.source.kujialePlanId,
-      );
-      this.galleryItems = gallery;
-      this.chatMessages = mergeServerGalleryIntoChat(this.chatMessages, gallery);
-      this.persistChat();
-      this.syncDrawerViews();
-    } catch {
-      // 忽略非阻断历史加载失败。
-    }
-  },
-
-  async loadPlanThumbnails() {
+  async loadLocalCameras() {
     const document = this.planDocument;
     if (!document) return;
     const run = ++this.thumbRun;
@@ -767,9 +626,6 @@ Page({
         }
       }
       this.defaultCameras = defaults;
-      this.safePointCheckers = {};
-      this.thumbCapturing = {};
-      this.thumbFailed = {};
       this.camerasLoaded = true;
     } catch {
       if (run === this.thumbRun) {
@@ -786,28 +642,12 @@ Page({
     return this.customCameras[viewId] ?? this.defaultCameras[viewId];
   },
 
-  viewPending(viewId: string): boolean {
-    if (this.data.mode !== "plan") return false;
-    if (!this.camerasLoaded) return true;
-    if (!this.activeCameraFor(viewId)) return false;
-    return !this.planThumbs[viewId] && !this.thumbFailed[viewId];
-  },
-
-  // ── 统一提交入口：首图直出 或 多轮微调（原地触发，自动拉起对话抽屉） ──
-
-  async handleSubmitStudio() {
-    if (this.data.refineTarget) {
-      await this.handleSubmitRefine();
-      return;
-    }
-    await this.handleGenerateRoom();
-  },
+  // ── 首图生成与多轮微调 ──
 
   async handleGenerateRoom() {
     const room = this.data.activeRoom;
     const document = this.planDocument;
     const styleId = this.data.selectedStyleId || getSelectedStyleTemplate()?.id || "";
-    const styleLabel = this.data.styleName || getSelectedStyleTemplate()?.name || "默认风格";
     if (this.data.mode !== "plan" || !room || !document || this.data.generating) return;
     if (!styleId) {
       wx.showToast({ title: "请先选择装修风格", icon: "none" });
@@ -816,8 +656,7 @@ Page({
     const actualRoomId = room.roomId ?? room.id.split(":")[0];
     const task = this.planTasks[room.id] ?? this.planTasks[actualRoomId];
     if (planTaskState(task) === "running") {
-      this.setData({ sheetOpen: true, sheetTab: "chat" });
-      wx.showToast({ title: "该房间正在生成中，请稍候", icon: "none" });
+      wx.showToast({ title: "该空间正在生成中，请稍候", icon: "none" });
       return;
     }
     const camera = this.activeCameraFor(room.id);
@@ -826,39 +665,22 @@ Page({
       return;
     }
 
-    const userPrompt = this.data.draftPrompt.trim();
-    const pendingMsgId = nextMessageId("ai-pending");
-    this.pushChatMessage({
-      role: "user",
-      text: `${styleLabel} · ${room.roomName}${userPrompt ? ` · ${userPrompt}` : ""}`,
-      roomId: actualRoomId,
-      roomLabel: room.roomName,
-    });
-    this.pushChatMessage({
-      id: pendingMsgId,
-      role: "ai",
-      text: `正在绘制「${room.roomName}」4:3 效果图，预计 1～2 分钟…`,
-      roomId: actualRoomId,
-      roomLabel: room.roomName,
-      status: "QUEUED",
-    });
-
+    const userPrompt = this.data.prefPrompt.trim();
     this.progressStart[room.id] = Date.now();
     this.disposeLivePreviewer();
     this.setData({
       generating: true,
-      draftPrompt: "",
-      activePromptMap: {},
-      sheetOpen: true,
-      sheetTab: "chat",
+      rendering: true,
+      renderPercent: 2,
+      renderStage: "正在导出 4:3 3D 底图…",
       showFloorplan: false,
+      activeTab: "result",
+      resultFilter: room.roomName,
     });
 
     try {
       const renderer = await this.ensureThumbRenderer();
-      if (!renderer) {
-        throw new Error("3D 离屏渲染器初始化失败，请重试");
-      }
+      if (!renderer) throw new Error("3D 离屏渲染器初始化失败，请重试");
       const elevation = document.rooms[actualRoomId]?.floorElevation ?? 0;
       const capture = await renderer.captureAiBaseFrame(document, camera, elevation);
 
@@ -879,25 +701,12 @@ Page({
         },
         createIdempotencyKey(`plan-render-${room.id}`),
       );
-
-      this.chatMessages = this.chatMessages.map(msg =>
-        msg.id === pendingMsgId
-          ? { ...msg, jobId: nextJob.id, version: nextJob.version ?? 1, styleTemplateId: styleId }
-          : msg,
-      );
-      this.persistChat();
       this.attachPlanJob(nextJob, room.id);
       void this.refreshQuota();
     } catch (error) {
       console.error("[render-result] createPlanRenderJob failed", error);
       delete this.progressStart[room.id];
-      this.chatMessages = this.chatMessages.map(msg =>
-        msg.id === pendingMsgId
-          ? { ...msg, text: getErrorMessage(error, "生成失败，请稍后重试"), isError: true, status: "FAILED" }
-          : msg,
-      );
-      this.persistChat();
-      this.syncDrawerViews();
+      this.setData({ rendering: false });
       this.handleRenderApiError(error);
     } finally {
       this.setData({ generating: false });
@@ -905,14 +714,9 @@ Page({
     }
   },
 
-  async handleSubmitRefine() {
-    const target = this.data.refineTarget;
-    const prompt = this.data.draftPrompt.trim();
+  async submitRefine(prompt: string) {
+    const target = this.data.activeResult;
     if (!target || this.data.generating) return;
-    if (!prompt) {
-      wx.showToast({ title: "请输入具体微调要求", icon: "none" });
-      return;
-    }
     const styleTemplateId = target.styleTemplateId
       || this.data.selectedStyleId
       || getSelectedStyleTemplate()?.id
@@ -925,31 +729,14 @@ Page({
       || this.data.job?.floor_plan_snapshot?.id
       || undefined;
 
-    const pendingMsgId = nextMessageId("ai-refine");
-    this.pushChatMessage({
-      role: "user",
-      text: `微调 ${target.roomLabel} v${target.version}：${prompt}`,
-      roomId: target.roomId,
-      roomLabel: target.roomLabel,
-    });
-    this.pushChatMessage({
-      id: pendingMsgId,
-      role: "ai",
-      text: `正在基于 v${target.version} 生成新版本，预计 1 分钟…`,
-      roomId: target.roomId,
-      roomLabel: target.roomLabel,
-      status: "QUEUED",
-    });
-
     const viewKey = target.roomId ? `${target.roomId}:${target.focalZone}` : target.jobId;
     this.progressStart[viewKey] = Date.now();
     this.setData({
       generating: true,
-      refineTarget: null,
-      draftPrompt: "",
-      activePromptMap: {},
-      sheetOpen: true,
-      sheetTab: "chat",
+      rendering: true,
+      renderPercent: 5,
+      renderStage: `正在基于 v${target.version} 生成新版本…`,
+      compareOn: false,
     });
 
     try {
@@ -969,23 +756,11 @@ Page({
         },
         createIdempotencyKey(`plan-refine-${target.jobId}`),
       );
-      this.chatMessages = this.chatMessages.map(msg =>
-        msg.id === pendingMsgId
-          ? { ...msg, jobId: nextJob.id, version: nextJob.version ?? target.version + 1, styleTemplateId }
-          : msg,
-      );
-      this.persistChat();
       this.attachPlanJob(nextJob, viewKey);
       void this.refreshQuota();
     } catch (error) {
       delete this.progressStart[viewKey];
-      this.chatMessages = this.chatMessages.map(msg =>
-        msg.id === pendingMsgId
-          ? { ...msg, text: getErrorMessage(error, "微调失败，请稍后重试"), isError: true, status: "FAILED" }
-          : msg,
-      );
-      this.persistChat();
-      this.syncDrawerViews();
+      this.setData({ rendering: false });
       this.handleRenderApiError(error);
     } finally {
       this.setData({ generating: false });
@@ -1005,8 +780,8 @@ Page({
   handleRenderApiError(error: unknown) {
     const code = getApiErrorCode(error);
     if (code === "base_image_blank") {
-      this.setData({ sheetOpen: false });
-      this.refreshHero(this.data.currentIndex, this.data.showFloorplan);
+      this.setData({ activeTab: "3d" });
+      this.refreshHero(this.data.currentIndex, false);
       wx.showModal({
         title: "请调整 3D 视角",
         content: "当前镜头画面为空白，未消耗生成次数。请将 3D 视角对准房间内部后重拍。",
@@ -1050,53 +825,53 @@ Page({
     const task = tasks[focalKey] ?? tasks[roomId];
     if (!task) return;
     this.planTasks = { ...this.planTasks, ...tasks, ...(preferredViewKey ? { [preferredViewKey]: task } : {}) };
-    this.syncJobIntoChatAndGallery(job);
+    this.syncJobToGallery(job);
     this.renderPlanRooms();
     this.syncPlanPolling();
   },
 
-  syncJobIntoChatAndGallery(job: RenderJob) {
+  syncJobToGallery(job: RenderJob) {
     const imageUrl = getJobResultImageUrl(job);
-    const baseImageUrl = getJobBaseImageUrl(job);
-    const roomLabel = job.room_label || this.data.activeRoom?.roomName || "空间";
-    const version = job.version ?? 1;
-
     if (job.status === "SUCCEEDED" && isHttpUrl(imageUrl)) {
-      this.upsertGalleryItem({
+      const roomLabel = job.room_label || this.data.activeRoom?.roomName || "空间";
+      const item: StudioGalleryItem = {
         jobId: job.id,
         roomId: job.room_id || "",
         roomLabel,
         roomType: job.room_type || "",
         focalZone: job.focal_zone || "default",
-        version,
+        version: job.version ?? 1,
         imageUrl,
-        baseImageUrl,
+        baseImageUrl: getJobBaseImageUrl(job),
         styleTemplateId: job.style_template?.id || this.data.selectedStyleId || "",
+        styleName: job.style_template?.name || this.data.styleName || "",
         userPrompt: job.user_prompt || "",
         updatedAt: Date.parse(job.updated_at || job.created_at || "") || Date.now(),
-      });
-      this.updateChatMessageByJobId(job.id, msg => ({
-        ...msg,
-        text: `${roomLabel} · v${version} 已生成`,
-        imageUrl,
-        baseImageUrl: baseImageUrl || msg.baseImageUrl,
-        version,
-        status: "SUCCEEDED",
-        isError: false,
-      }));
+      };
+      this.selectedResultJobId = item.jobId;
+      this.setData({ resultFilter: roomLabel, compareOn: false });
+      this.upsertGalleryItem(item);
     } else if (job.status === "FAILED" || job.status === "EXPIRED") {
       const copy = getResultStatusCopy(job);
-      this.updateChatMessageByJobId(job.id, msg => ({
-        ...msg,
-        text: `${copy.title}：${copy.note}（已自动退还本次额度）`,
-        status: job.status,
-        isError: true,
-      }));
+      wx.showToast({ title: `${copy.title}（已自动退还额度）`, icon: "none", duration: 2600 });
       void this.refreshQuota();
     }
   },
 
-  // ── 满屏实时 3D 视角手势调节 ──
+  // ── 3D 实时取景手势与辅助操作 ──
+
+  handleToggleFloorplan() {
+    const showFloorplan = !this.data.showFloorplan;
+    this.setData({ showFloorplan });
+    this.refreshHero(this.data.currentIndex, showFloorplan);
+  },
+
+  handleResetCamera() {
+    const room = this.data.activeRoom;
+    const def = room ? this.defaultCameras[room.id] : undefined;
+    if (!room || !def || !this.customCameras[room.id] || this.data.generating) return;
+    this.applyRoomCamera(room.id, cloneCamera(def));
+  },
 
   ensureLivePreviewer() {
     if (this.livePreviewer) {
@@ -1112,7 +887,15 @@ Page({
 
   async mountLivePreviewer() {
     try {
-      if (!this.data.live3dActive || this.data.sheetOpen || this.data.viewerOpen || this.unloaded) return;
+      if (
+        !this.data.live3dActive
+        || this.data.activeTab !== "3d"
+        || this.data.showFloorplan
+        || Boolean(this.data.sheetMode)
+        || this.unloaded
+      ) {
+        return;
+      }
       const module = await this.loadThumbModule();
       this.loadedThumbModule = module;
       if (!module?.RoomCameraPreviewer) {
@@ -1121,7 +904,7 @@ Page({
         return;
       }
       const canvas = await this.canvasNode("#view3d");
-      if (!this.data.live3dActive || this.unloaded || !canvas) return;
+      if (!this.data.live3dActive || this.data.activeTab !== "3d" || this.unloaded || !canvas) return;
       this.disposeLivePreviewer();
       this.livePreviewer = new module.RoomCameraPreviewer(
         canvas.node,
@@ -1143,7 +926,7 @@ Page({
     const document = this.planDocument;
     const room = this.data.activeRoom;
     const camera = room ? this.activeCameraFor(room.id) : undefined;
-    if (!document || !room || !camera || !this.data.live3dActive) return;
+    if (!document || !room || !camera || !this.data.live3dActive || this.data.activeTab !== "3d") return;
     const actualRoomId = room.roomId ?? room.id.split(":")[0];
     const elevation = document.rooms[actualRoomId]?.floorElevation ?? 0;
     try {
@@ -1151,12 +934,10 @@ Page({
     } catch {
       // 忽略单帧绘制异常。
     }
-    const fovText = `${Math.round(camera.fov_horizontal_deg)}°`;
     const hasCustom = Boolean(this.customCameras[room.id]);
-    const patch: Record<string, unknown> = {};
-    if (fovText !== this.data.liveFovText) patch.liveFovText = fovText;
-    if (hasCustom !== this.data.hasCustomCamera) patch.hasCustomCamera = hasCustom;
-    if (Object.keys(patch).length) this.setData(patch);
+    if (hasCustom !== this.data.hasCustomCamera) {
+      this.setData({ hasCustomCamera: hasCustom });
+    }
   },
 
   applyRoomCamera(viewId: string, next: AdjustableCamera) {
@@ -1170,12 +951,8 @@ Page({
   },
 
   handleViewTouchStart(event: WechatMiniprogram.TouchEvent) {
-    if (this.data.sheetOpen || this.data.viewerOpen) {
-      this.handleCloseSheet();
-      return;
-    }
     const room = this.data.activeRoom;
-    if (!this.data.live3dActive || !room || !this.activeCameraFor(room.id) || this.data.generating) return;
+    if (!this.data.live3dActive || this.data.activeTab !== "3d" || !room || !this.activeCameraFor(room.id) || this.data.generating) return;
     const touches = event.touches ?? [];
     if (touches.length >= 2) {
       this.liveDrag = { x: 0, y: 0, pinchDist: touchDistance(touches) };
@@ -1187,7 +964,7 @@ Page({
   handleViewTouchMove(event: WechatMiniprogram.TouchEvent) {
     const room = this.data.activeRoom;
     const current = room ? this.activeCameraFor(room.id) : undefined;
-    if (!this.data.live3dActive || !room || !current || !this.liveDrag || this.data.generating) return;
+    if (!this.data.live3dActive || this.data.activeTab !== "3d" || !room || !current || !this.liveDrag || this.data.generating) return;
     const touches = event.touches ?? [];
     if (touches.length >= 2) {
       const dist = touchDistance(touches);
@@ -1201,29 +978,8 @@ Page({
       const dx = touches[0].clientX - this.liveDrag.x;
       const dy = touches[0].clientY - this.liveDrag.y;
       this.liveDrag = { x: touches[0].clientX, y: touches[0].clientY, pinchDist: 0 };
-      if (this.data.cameraMode === "move") {
-        const actualRoomId = room.roomId ?? room.id.split(":")[0];
-        this.applyRoomCamera(room.id, moveCameraPosition(current, -dy * 10, -dx * 10, this.roomSafeChecker(actualRoomId, room.id)));
-      } else {
-        this.applyRoomCamera(room.id, adjustCameraView(current, dx * 0.006, dy * 4, 0));
-      }
+      this.applyRoomCamera(room.id, adjustCameraView(current, dx * 0.006, dy * 4, 0));
     }
-  },
-
-  roomSafeChecker(roomId: string, viewId: string): PointSafeCheck | undefined {
-    if (this.safePointCheckers[viewId]) return this.safePointCheckers[viewId];
-    const document = this.planDocument;
-    const factory = this.loadedThumbModule?.createRoomSafePointChecker;
-    if (!document || !factory) return undefined;
-    const checker = factory(document, roomId, this.defaultCameras[viewId]?.eye);
-    this.safePointCheckers[viewId] = checker;
-    return checker;
-  },
-
-  handleCameraMode(event: WechatMiniprogram.TouchEvent) {
-    const mode = event.currentTarget.dataset.mode;
-    if (mode !== "rotate" && mode !== "move") return;
-    if (mode !== this.data.cameraMode) this.setData({ cameraMode: mode });
   },
 
   handleViewTouchEnd(event: WechatMiniprogram.TouchEvent) {
@@ -1233,22 +989,6 @@ Page({
       return;
     }
     this.liveDrag = null;
-  },
-
-  handleViewFovStep(event: WechatMiniprogram.TouchEvent) {
-    const room = this.data.activeRoom;
-    const current = room ? this.activeCameraFor(room.id) : undefined;
-    if (!this.data.live3dActive || !room || !current || this.data.generating) return;
-    const delta = Number(event.currentTarget.dataset.delta ?? 0);
-    if (!delta) return;
-    this.applyRoomCamera(room.id, adjustCameraView(current, 0, 0, delta));
-  },
-
-  handleResetCamera() {
-    const room = this.data.activeRoom;
-    const def = room ? this.defaultCameras[room.id] : undefined;
-    if (!room || !def || !this.customCameras[room.id] || this.data.generating) return;
-    this.applyRoomCamera(room.id, cloneCamera(def));
   },
 
   disposeLivePreviewer() {
@@ -1319,17 +1059,14 @@ Page({
     });
   },
 
-  // ── 轮询与估算进度 ──
+  // ── 轮询与进度估算 ──
 
   syncProgress() {
     const runningTask = Object.entries(this.planTasks).find(([, task]) => planTaskState(task) === "running");
     const rendering = Boolean(runningTask) || this.data.generating;
     if (!rendering) {
       this.stopProgress();
-      if (this.data.rendering) {
-        this.setData({ rendering: false });
-        this.syncDrawerViews();
-      }
+      if (this.data.rendering) this.setData({ rendering: false });
       return;
     }
     const key = runningTask?.[0] ?? this.data.activeRoom?.id ?? "current";
@@ -1337,7 +1074,6 @@ Page({
     this.progressStart[key] = startedAt;
     const { percent, stage } = estimateProgress(Date.now() - startedAt);
     this.setData({ rendering: true, renderPercent: percent, renderStage: stage });
-    this.syncDrawerViews();
     if (this.progressTimer === null && this.pageVisible) {
       this.progressTimer = setInterval(() => this.syncProgress(), 1000) as unknown as number;
     }
@@ -1391,7 +1127,7 @@ Page({
             }
           }
           this.planTasks = { ...this.planTasks, ...tasks };
-          this.syncJobIntoChatAndGallery(job);
+          this.syncJobToGallery(job);
           changed = true;
         }
       }
@@ -1414,7 +1150,16 @@ Page({
       const job = await getRenderJob(jobId);
       saveLatestRenderJob(job);
       this.renderJob(job);
-      void this.hydrateJobHistory(job);
+      const list = await listUserRenderJobs().catch(() => []);
+      const gallery = buildGalleryFromJobs(
+        list,
+        job.floor_plan_snapshot?.id,
+        job.floor_plan_snapshot?.source_plan_id,
+      );
+      if (gallery.length > 0) {
+        this.allGallery = gallery;
+        this.syncResultView();
+      }
     } catch (error) {
       this.setData({ errorMessage: getErrorMessage(error, "结果刷新失败") });
     } finally {
@@ -1422,30 +1167,11 @@ Page({
     }
   },
 
-  async hydrateJobHistory(job: RenderJob) {
-    try {
-      const list = await listUserRenderJobs();
-      const gallery = buildGalleryFromJobs(
-        list,
-        job.floor_plan_snapshot?.id,
-        job.floor_plan_snapshot?.source_plan_id,
-      );
-      if (gallery.length > 0) {
-        this.galleryItems = gallery;
-        this.chatMessages = mergeServerGalleryIntoChat(this.chatMessages, gallery);
-        this.syncDrawerViews();
-      }
-    } catch {
-      // 忽略非阻断历史任务加载。
-    }
-  },
-
   renderJob(job: RenderJob) {
     const rooms = toJobRooms(job);
     const area = job.floor_plan_snapshot?.area_square_meters ?? 0;
     const index = Math.min(this.data.currentIndex, Math.max(rooms.length - 1, 0));
-
-    this.syncJobIntoChatAndGallery(job);
+    this.syncJobToGallery(job);
     this.setData({
       areaText: formatArea(area),
       job,
@@ -1453,17 +1179,12 @@ Page({
       selectedStyleId: job.style_template?.id ?? this.data.selectedStyleId,
       styleName: job.style_template?.name ?? this.data.styleName,
     });
-
     this.applyIndex(index);
   },
 
   applyIndex(index: number) {
-    const rooms = this.data.rooms;
-    const total = rooms.length;
-    const counterText = total > 0 ? `${index + 1} / ${total}` : "";
-    this.setData({ currentIndex: index, counterText });
+    this.setData({ currentIndex: index });
     this.refreshHero(index, this.data.showFloorplan);
-    if (this.data.onlyCurrentRoom) this.syncDrawerViews();
   },
 
   refreshHero(index: number, showFloorplan: boolean) {
@@ -1475,9 +1196,7 @@ Page({
       const actualRoomId = activeRoom ? (activeRoom.roomId ?? activeRoom.id.split(":")[0]) : "";
       const floorplanUrl = actualRoomId ? this.floorplans[actualRoomId] ?? "" : "";
       if (this.data.mode === "plan" && floorplanUrl) {
-        this.setData({
-          activeRoom, heroMode: "floorplan", live3dActive: false, floorplanUrl, heroThumb: "", heroLoading: false,
-        });
+        this.setData({ activeRoom, heroMode: "floorplan", live3dActive: false, floorplanUrl, heroLoading: false });
         return;
       }
       if (this.data.mode === "plan" && actualRoomId) void this.loadFloorplan(actualRoomId);
@@ -1485,7 +1204,6 @@ Page({
         activeRoom,
         heroMode: "placeholder",
         live3dActive: false,
-        heroThumb: "",
         heroLoading: false,
         placeholderTitle: this.data.mode === "plan" ? "户型图绘制中" : "原始户型图",
         placeholderSub: (this.data.mode === "plan" ? this.data.planName : job?.floor_plan_snapshot?.name) || "户型结构图",
@@ -1493,30 +1211,17 @@ Page({
       return;
     }
 
-    // 方案模式：未展开抽屉/弹层时展示大视野 3D 实时取景；展开时卸载 canvas 避免原生层级遮挡。
     const liveCamera = this.data.mode === "plan" && activeRoom && !this.live3dUnsupported
       ? this.activeCameraFor(activeRoom.id)
       : undefined;
     if (activeRoom && liveCamera) {
-      if (this.data.sheetOpen || this.data.viewerOpen) {
+      if (this.data.activeTab !== "3d" || Boolean(this.data.sheetMode)) {
         this.disposeLivePreviewer();
         this.setData({ activeRoom, heroMode: "live3d", live3dActive: true, heroLoading: false });
         return;
       }
-      this.setData({
-        activeRoom,
-        heroMode: "live3d",
-        live3dActive: true,
-        heroLoading: false,
-      });
+      this.setData({ activeRoom, heroMode: "live3d", live3dActive: true, heroLoading: false });
       this.ensureLivePreviewer();
-      return;
-    }
-
-    // 历史任务模式（mode === "job"）且已出图时，直接展示成品效果图背景。
-    if (activeRoom?.isReady) {
-      this.disposeLivePreviewer();
-      this.setData({ activeRoom, heroMode: "image", live3dActive: false, heroLoading: false });
       return;
     }
 
@@ -1525,9 +1230,9 @@ Page({
       activeRoom,
       heroMode: "placeholder",
       live3dActive: false,
-      heroLoading: !!activeRoom && this.viewPending(activeRoom.id),
-      placeholderTitle: activeRoom?.placeholderTitle ?? (this.data.job ? getResultStatusCopy(this.data.job).title : "效果图准备中"),
-      placeholderSub: activeRoom?.statusText ?? (this.data.job ? getResultStatusCopy(this.data.job).note : "调好 3D 视角后点击下方「生成」"),
+      heroLoading: !this.camerasLoaded && this.data.mode === "plan",
+      placeholderTitle: activeRoom?.placeholderTitle ?? "正在准备 3D 视角…",
+      placeholderSub: activeRoom?.statusText ?? "拖动旋转视角 · 选风格直接生成",
     });
   },
 });

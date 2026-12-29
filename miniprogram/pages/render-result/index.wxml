@@ -1,18 +1,32 @@
 <view class="studio-page">
-  <!-- 顶部栏：位于 WebGL 画布上方（文档流不重叠，避免原生 canvas 遮挡） -->
+  <!-- 顶栏：独立文档流（与 WebGL 画布零重叠），左对齐「返回 + 3D 取景 | 成片 (N)」避开微信右上角胶囊 -->
   <view class="top-bar" style="padding-top: {{statusBarHeight}}px;">
     <view class="top-row" style="padding-right: {{navPaddingRight}}px;">
-      <view class="top-left">
-        <view class="nav-circle" bindtap="handleBack">
-          <view class="nav-arrow"></view>
+      <view class="nav-circle" bindtap="handleBack">
+        <view class="nav-arrow"></view>
+      </view>
+      <view class="seg-bar">
+        <view
+          wx:if="{{mode === 'plan'}}"
+          class="seg-btn {{activeTab === '3d' ? 'seg-btn-on' : ''}}"
+          data-tab="3d"
+          bindtap="handleSwitchTab"
+        >
+          3D 取景
         </view>
-        <text class="studio-title">AI 效果图</text>
-        <text wx:if="{{quota}}" class="quota-pill">剩余 {{quota.remaining}}/{{quota.daily_limit}}</text>
+        <view
+          class="seg-btn {{activeTab === 'result' ? 'seg-btn-on' : ''}}"
+          data-tab="result"
+          bindtap="handleSwitchTab"
+        >
+          成片 ({{galleryCount}})
+        </view>
       </view>
     </view>
 
-    <scroll-view wx:if="{{rooms.length > 0}}" class="room-strip tag-row" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="room-pill-track">
+    <!-- 3D 取景页签：房间焦点胶囊条 -->
+    <scroll-view wx:if="{{activeTab === '3d' && rooms.length > 0}}" class="room-strip tag-row" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="pill-track">
         <view
           wx:for="{{rooms}}"
           wx:key="id"
@@ -24,166 +38,221 @@
         </view>
       </view>
     </scroll-view>
-  </view>
 
-  <!-- 中间主区域：取景态展示 3D 画布，抽屉展开态展示对话/效果图（与 WebGL 互斥渲染，零原生遮挡） -->
-  <view class="hero-wrap">
-    <!-- 抽屉展开态：占据中间大视野展示「对话 | 效果图 (N)」 -->
-    <view wx:if="{{sheetOpen}}" class="drawer-stage">
-      <view class="sheet-header-expanded">
-        <view class="mini-seg">
-          <view class="mini-seg-btn {{sheetTab === 'chat' ? 'mini-seg-on' : ''}}" data-tab="chat" bindtap="handleSwitchSheetTab">对话</view>
-          <view class="mini-seg-btn {{sheetTab === 'gallery' ? 'mini-seg-on' : ''}}" data-tab="gallery" bindtap="handleSwitchSheetTab">效果图 ({{galleryCount}})</view>
+    <!-- 成片页签：全部宫格 / 各空间筛选胶囊 -->
+    <scroll-view wx:elif="{{activeTab === 'result' && galleryCount > 0}}" class="room-strip tag-row" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="pill-track">
+        <view
+          class="room-pill {{resultFilter === 'all' ? 'room-pill-on' : ''}}"
+          data-filter="all"
+          bindtap="handleSelectResultFilter"
+        >
+          全部宫格
         </view>
-
-        <view class="sheet-header-right">
-          <view class="scope-btn {{onlyCurrentRoom ? 'scope-btn-on' : ''}}" bindtap="handleToggleScopeFilter">
-            {{onlyCurrentRoom ? '仅当前空间' : '全部空间'}}
-          </view>
-          <view wx:if="{{mode === 'plan'}}" class="collapse-btn" bindtap="handleCloseSheet">⌄ 看 3D</view>
+        <view
+          wx:for="{{resultRoomFilters}}"
+          wx:key="*this"
+          class="room-pill {{resultFilter === item ? 'room-pill-on' : ''}}"
+          data-filter="{{item}}"
+          bindtap="handleSelectResultFilter"
+        >
+          {{item}}
         </view>
       </view>
-
-      <!-- 视图 1：连续对话流 -->
-      <scroll-view
-        wx:if="{{sheetTab === 'chat'}}"
-        class="chat-scroll"
-        scroll-y
-        scroll-with-animation
-        scroll-into-view="{{chatScrollIntoView}}"
-      >
-        <view class="chat-list">
-          <view wx:if="{{visibleChatMessages.length === 0}}" class="empty-tip">
-            <text class="empty-tip-text">{{onlyCurrentRoom ? '当前空间暂未生成效果图，点下方「生成」即可开始' : '调好 3D 视角，点下方「生成」即可开始创作'}}</text>
-          </view>
-
-          <view
-            wx:for="{{visibleChatMessages}}"
-            wx:key="id"
-            id="{{item.id}}"
-            class="bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-ai'}} {{item.isError ? 'bubble-error' : ''}}"
-          >
-            <text class="bubble-text">{{item.text}}</text>
-
-            <view wx:if="{{item.role === 'ai' && !item.imageUrl && !item.isError && (item.status === 'QUEUED' || item.status === 'RENDERING')}}" class="bubble-progress">
-              <view class="progress-track">
-                <view class="progress-fill" style="width: {{renderPercent}}%;"></view>
-              </view>
-              <text class="progress-caption">{{renderStage || 'AI 正在绘制效果图'}} {{renderPercent}}%</text>
-            </view>
-
-            <view wx:if="{{item.imageUrl}}" class="bubble-img-box" data-job-id="{{item.jobId}}" bindtap="handleOpenViewer">
-              <image class="bubble-img" src="{{item.imageUrl}}" mode="aspectFill" />
-              <text wx:if="{{item.version}}" class="bubble-ver-tag">v{{item.version}} · 点击对比 3D</text>
-              <text class="bubble-aigc-tag">AI 生成效果图，仅供参考</text>
-            </view>
-
-            <view wx:if="{{item.imageUrl && item.jobId}}" class="bubble-actions">
-              <view class="btn-ghost" data-job-id="{{item.jobId}}" bindtap="handleStartRefine">微调</view>
-              <view class="btn-primary" data-job-id="{{item.jobId}}" data-style-id="{{item.styleTemplateId}}" bindtap="handleConsultLead">预约设计师</view>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
-
-      <!-- 视图 2：效果图 2 列 4:3 宫格 -->
-      <scroll-view wx:else class="gallery-scroll" scroll-y>
-        <view wx:if="{{visibleGalleryItems.length === 0}}" class="empty-tip">
-          <text class="empty-tip-text">还没有已生成的效果图，点下方「生成」开始创作</text>
-        </view>
-        <view wx:else class="gallery-grid">
-          <view
-            wx:for="{{visibleGalleryItems}}"
-            wx:key="jobId"
-            class="gallery-card"
-            data-job-id="{{item.jobId}}"
-            bindtap="handleOpenViewer"
-          >
-            <view class="gallery-thumb-box">
-              <image class="gallery-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
-              <text class="gallery-ver">v{{item.version}}</text>
-            </view>
-            <view class="gallery-meta">
-              <text class="gallery-room">{{item.roomLabel}}</text>
-              <text class="gallery-cta">对比</text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
-    </view>
-
-    <!-- 取景态：大视野 3D 实时取景（弹层打开时隐藏 canvas 避免原生遮挡） -->
-    <canvas
-      wx:elif="{{live3dActive && !viewerOpen}}"
-      id="view3d"
-      type="webgl"
-      class="live-canvas"
-      catchtouchstart="handleViewTouchStart"
-      catchtouchmove="handleViewTouchMove"
-      catchtouchend="handleViewTouchEnd"
-    />
-    <view wx:elif="{{heroMode === 'floorplan'}}" class="hero-plan-wrap">
-      <image class="hero-plan" src="{{floorplanUrl}}" mode="aspectFit" />
-    </view>
-    <view wx:elif="{{heroMode === 'image' && activeRoom.imageUrl}}" class="hero-img-wrap" data-job-id="{{activeRoom.jobId}}" bindtap="handleOpenViewer">
-      <image class="hero-img" src="{{activeRoom.imageUrl}}" mode="aspectFit" />
-    </view>
-    <view wx:else class="hero-ph">
-      <view class="ph-card">
-        <text class="ph-title">{{heroLoading ? '正在准备 3D 视角…' : placeholderTitle}}</text>
-        <text class="ph-sub">{{placeholderSub}}</text>
-      </view>
-    </view>
+    </scroll-view>
   </view>
 
   <!-- 错误提示条 -->
   <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
 
-  <!-- 3D 视角微调栏：文档流位于画布下方，零重叠 -->
-  <view wx:if="{{mode === 'plan' && !sheetOpen}}" class="stage-bar">
-    <view class="stage-bar-left">
-      <view wx:if="{{live3dActive}}" class="mode-switch">
-        <view class="mode-tab {{cameraMode === 'rotate' ? 'mode-tab-on' : ''}}" data-mode="rotate" bindtap="handleCameraMode">旋转</view>
-        <view class="mode-tab {{cameraMode === 'move' ? 'mode-tab-on' : ''}}" data-mode="move" bindtap="handleCameraMode">移动</view>
+  <!-- ===== 页签 1：3D 取景（大视野 3D 画布 + 极简 2 行底部） ===== -->
+  <block wx:if="{{activeTab === '3d'}}">
+    <view class="hero-wrap">
+      <canvas
+        wx:if="{{live3dActive && !showFloorplan && !sheetMode}}"
+        id="view3d"
+        type="webgl"
+        class="live-canvas"
+        catchtouchstart="handleViewTouchStart"
+        catchtouchmove="handleViewTouchMove"
+        catchtouchend="handleViewTouchEnd"
+      />
+      <view wx:elif="{{heroMode === 'floorplan'}}" class="hero-plan-wrap">
+        <image class="hero-plan" src="{{floorplanUrl}}" mode="aspectFit" />
       </view>
-      <view wx:if="{{live3dActive}}" class="fov-pill">
-        <text class="fov-btn" data-delta="4" bindtap="handleViewFovStep">广角</text>
-        <text class="fov-val">{{liveFovText}}</text>
-        <text class="fov-btn" data-delta="-4" bindtap="handleViewFovStep">拉近</text>
-      </view>
-      <view wx:if="{{live3dActive && hasCustomCamera}}" class="stage-chip" bindtap="handleResetCamera">重置</view>
-    </view>
-    <view class="stage-chip {{showFloorplan ? 'stage-chip-on' : ''}}" bindtap="handleToggleFloorplan">我的户型图</view>
-  </view>
-
-  <!-- 对话/效果图收起态状态条：文档流位于画布下方，点此一键展开对话与效果图 -->
-  <view wx:if="{{!sheetOpen}}" class="sheet-bar" bindtap="handleToggleSheet">
-    <view class="sheet-status-left">
-      <view class="status-dot {{rendering ? 'status-dot-busy' : ''}}"></view>
-      <text class="sheet-status-text">{{sheetStatusText}}</text>
-    </view>
-    <text class="sheet-expand-hint">⌃ 展开</text>
-  </view>
-
-  <!-- 底部常驻创作栏（风格 + 快捷词 + 输入框 + 原地生成/微调按钮） -->
-  <view class="composer-dock">
-    <view wx:if="{{refineTarget}}" class="refine-banner">
-      <text class="refine-banner-text">正在微调：{{refineTarget.roomLabel}} v{{refineTarget.version}}</text>
-      <view class="refine-cancel" bindtap="handleCancelRefine">✕ 取消</view>
-    </view>
-
-    <scroll-view wx:if="{{!refineTarget}}" class="chip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="chip-track">
-        <view
-          wx:for="{{styles}}"
-          wx:key="id"
-          class="style-chip {{selectedStyleId === item.id ? 'style-chip-on' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="handleSelectStyle"
-        >
-          {{item.name}}
+      <view wx:else class="hero-ph">
+        <view class="ph-card">
+          <text class="ph-title">{{heroLoading ? '正在准备 3D 视角…' : placeholderTitle}}</text>
+          <text class="ph-sub">{{placeholderSub}}</text>
         </view>
-        <view wx:if="{{styles.length > 0}}" class="chip-divider"></view>
+      </view>
+    </view>
+
+    <!-- 极轻一行辅助提示（独立文档流，不遮挡 WebGL） -->
+    <view class="camera-hint-bar">
+      <text class="hint-text">拖动旋转视角 · 双指缩放</text>
+      <view class="hint-actions">
+        <text class="hint-link {{showFloorplan ? 'hint-link-on' : ''}}" bindtap="handleToggleFloorplan">我的户型图</text>
+        <text wx:if="{{hasCustomCamera}}" class="hint-link" bindtap="handleResetCamera">重置视角</text>
+      </view>
+    </view>
+
+    <!-- 底部极简 2 行：纯粹风格胶囊 +「偏好 / 生成效果图」 -->
+    <view class="bottom-dock">
+      <scroll-view wx:if="{{styles.length > 0}}" class="style-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="style-track">
+          <view
+            wx:for="{{styles}}"
+            wx:key="id"
+            class="style-pill {{selectedStyleId === item.id ? 'style-pill-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="handleSelectStyle"
+          >
+            {{item.name}}
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="camera-cta-row">
+        <view class="btn-ghost" bindtap="handleOpenPrefSheet">
+          <text>偏好</text>
+          <view wx:if="{{hasPrefPrompt}}" class="pref-dot"></view>
+        </view>
+        <view class="btn-primary generate-cta {{generating ? 'btn-disabled' : ''}}" bindtap="handleGenerateRoom">
+          {{generating ? '提交中…' : ('生成效果图' + (quota ? '（' + quota.remaining + '/' + quota.daily_limit + '）' : ''))}}
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- ===== 页签 2：成片（单张大图对比 3D 或 2 列全部宫格） ===== -->
+  <block wx:else>
+    <!-- 生成中进度视图 -->
+    <view wx:if="{{rendering && !activeResult}}" class="hero-wrap result-stage">
+      <view class="render-progress-card">
+        <text class="progress-percent">{{renderPercent}}%</text>
+        <text class="progress-stage">{{renderStage || 'AI 正在绘制效果图…'}}</text>
+        <view class="progress-track">
+          <view class="progress-fill" style="width: {{renderPercent}}%;"></view>
+        </view>
+        <text class="progress-note">预计 1～2 分钟，可切回 3D 浏览其他房间</text>
+      </view>
+    </view>
+
+    <!-- 全部宫格视图（2 列 4:3） -->
+    <scroll-view wx:elif="{{resultFilter === 'all' && galleryCount > 0}}" class="hero-wrap album-scroll" scroll-y>
+      <view class="album-grid">
+        <view
+          wx:for="{{galleryItems}}"
+          wx:key="jobId"
+          class="album-card"
+          data-job-id="{{item.jobId}}"
+          bindtap="handleSelectGalleryCard"
+        >
+          <view class="album-thumb-box">
+            <image class="album-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
+            <text class="album-ver">v{{item.version}}</text>
+          </view>
+          <view class="album-meta">
+            <text class="album-room">{{item.roomLabel}}</text>
+            <text class="album-style">{{item.styleName || 'AI 效果图'}}</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 单张成片大图视图 -->
+    <block wx:elif="{{activeResult}}">
+      <view class="result-top-bar">
+        <view class="version-pills">
+          <view
+            wx:for="{{activeVersions}}"
+            wx:key="jobId"
+            class="version-pill {{item.jobId === activeResult.jobId ? 'version-pill-on' : ''}}"
+            data-job-id="{{item.jobId}}"
+            bindtap="handleSelectVersion"
+          >
+            v{{item.version}}
+          </view>
+        </view>
+        <view class="save-chip" bindtap="handleSaveImage">保存相册</view>
+      </view>
+
+      <view class="hero-wrap result-stage">
+        <view wx:if="{{rendering}}" class="inline-rendering-pill">
+          正在生成新版本 · {{renderPercent}}%
+        </view>
+
+        <view class="result-card">
+          <view class="compare-frame">
+            <image class="compare-img" src="{{activeResult.imageUrl}}" mode="aspectFill" bindlongpress="handleSaveImage" />
+
+            <view
+              wx:if="{{compareOn && activeResult.baseImageUrl}}"
+              class="compare-before"
+              style="clip-path: inset(0 {{100 - compareSliderPos}}% 0 0);"
+            >
+              <image class="compare-img" src="{{activeResult.baseImageUrl}}" mode="aspectFill" />
+            </view>
+
+            <view wx:if="{{compareOn && activeResult.baseImageUrl}}" class="compare-overlay">
+              <text class="compare-tag compare-tag-left">3D 原视角</text>
+              <text class="compare-tag compare-tag-right">AI 效果图</text>
+              <view class="compare-divider" style="left: {{compareSliderPos}}%;">
+                <view class="compare-handle">⇆</view>
+              </view>
+            </view>
+
+            <text class="aigc-badge">AI 生成效果图，仅供参考</text>
+          </view>
+
+          <view wx:if="{{compareOn && activeResult.baseImageUrl}}" class="compare-slider-bar">
+            <text class="slider-hint">3D</text>
+            <slider
+              class="compare-slider"
+              min="0"
+              max="100"
+              value="{{compareSliderPos}}"
+              activeColor="#b5542c"
+              backgroundColor="#e4ddd2"
+              block-size="18"
+              block-color="#b5542c"
+              bindchanging="handleCompareSliderChange"
+              bindchange="handleCompareSliderChange"
+            />
+            <text class="slider-hint">AI</text>
+          </view>
+        </view>
+
+        <text class="result-caption">{{activeResult.styleName ? activeResult.styleName + ' · ' : ''}}{{activeResult.roomLabel}} · v{{activeResult.version}}</text>
+      </view>
+
+      <!-- 成片底部：严格单行 3 个核心动作 -->
+      <view class="result-dock">
+        <view class="btn-ghost {{compareOn ? 'btn-ghost-on' : ''}}" bindtap="handleToggleCompare">◧ 对比 3D</view>
+        <view class="btn-ghost" bindtap="handleOpenRefineSheet">改一改</view>
+        <view class="btn-primary result-consult-btn" bindtap="handleConsultLead">预约设计师</view>
+      </view>
+    </block>
+
+    <!-- 空状态 -->
+    <view wx:else class="hero-wrap result-stage">
+      <view class="ph-card">
+        <text class="ph-title">还没有生成效果图</text>
+        <text class="ph-sub">切回「3D 取景」选好风格即可生成</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 按需浮层：偏好设置 / 改一改微调（默认关闭，不占首屏） -->
+  <view wx:if="{{sheetMode}}" class="sheet-mask" catchtouchmove="noop">
+    <view class="sheet-card">
+      <view class="sheet-head">
+        <text class="sheet-title">{{sheetMode === 'pref' ? '补充出图偏好（可选）' : '改一改这张效果图'}}</text>
+        <view class="sheet-close" bindtap="handleCloseSheet">✕</view>
+      </view>
+
+      <view wx:if="{{sheetMode === 'pref'}}" class="sheet-chips">
         <view
           wx:for="{{lightingPrompts}}"
           wx:key="id"
@@ -203,10 +272,8 @@
           {{item.label}}
         </view>
       </view>
-    </scroll-view>
 
-    <scroll-view wx:else class="chip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="chip-track">
+      <view wx:else class="sheet-chips">
         <view
           wx:for="{{refinePrompts}}"
           wx:key="id"
@@ -217,85 +284,19 @@
           {{item.label}}
         </view>
       </view>
-    </scroll-view>
 
-    <view class="composer-row">
       <input
-        class="composer-input"
-        value="{{draftPrompt}}"
+        class="sheet-input"
+        value="{{sheetDraft}}"
         maxlength="500"
-        confirm-type="send"
-        placeholder="{{refineTarget ? '输入或点选微调要求…' : '调好 3D 视角直接生成，或补充想法…'}}"
-        bindinput="handleDraftInput"
-        bindconfirm="handleSubmitStudio"
+        confirm-type="done"
+        placeholder="{{sheetMode === 'pref' ? '可选：补充灯光、配色或软装要求…' : '输入修改要求，如：灯光调暖、窗帘换米白纱帘'}}"
+        bindinput="handleSheetInput"
+        bindconfirm="handleConfirmSheet"
       />
-      <view class="composer-submit {{generating ? 'composer-submit-disabled' : ''}}" bindtap="handleSubmitStudio">
-        {{generating ? '提交中' : (refineTarget ? '发送微调' : '生成')}}
-      </view>
-    </view>
-  </view>
 
-  <!-- 高清查看弹层 + 滑动拉杆「对比 3D」 + 左右翻页 -->
-  <view wx:if="{{viewerOpen && viewerItem}}" class="viewer-mask" catchtouchmove="noop">
-    <view class="viewer-card">
-      <view class="viewer-head">
-        <view class="viewer-head-left">
-          <text class="viewer-counter">{{viewerCounterText}}</text>
-          <text class="viewer-title">{{viewerItem.roomLabel}} · v{{viewerItem.version}}</text>
-        </view>
-        <view class="viewer-head-right">
-          <view class="btn-ghost" data-url="{{viewerItem.imageUrl}}" bindtap="handleSaveImage">保存</view>
-          <view class="viewer-close" bindtap="handleCloseViewer">✕</view>
-        </view>
-      </view>
-
-      <view class="compare-frame">
-        <image class="compare-img" src="{{viewerItem.imageUrl}}" mode="aspectFill" bindlongpress="handleSaveImage" />
-
-        <view
-          wx:if="{{viewerCompareOn && viewerItem.baseImageUrl}}"
-          class="compare-before"
-          style="clip-path: inset(0 {{100 - viewerSliderPos}}% 0 0);"
-        >
-          <image class="compare-img" src="{{viewerItem.baseImageUrl}}" mode="aspectFill" />
-        </view>
-
-        <view wx:if="{{viewerCompareOn && viewerItem.baseImageUrl}}" class="compare-overlay">
-          <text class="compare-tag compare-tag-left">3D 原视角</text>
-          <text class="compare-tag compare-tag-right">AI 效果图</text>
-          <view class="compare-divider" style="left: {{viewerSliderPos}}%;">
-            <view class="compare-handle">⇆</view>
-          </view>
-        </view>
-
-        <view wx:if="{{viewerItems.length > 1}}" class="viewer-arrow viewer-arrow-prev" bindtap="handleViewerPrev">‹</view>
-        <view wx:if="{{viewerItems.length > 1}}" class="viewer-arrow viewer-arrow-next" bindtap="handleViewerNext">›</view>
-      </view>
-
-      <view wx:if="{{viewerCompareOn && viewerItem.baseImageUrl}}" class="compare-slider-bar">
-        <text class="slider-hint">3D</text>
-        <slider
-          class="compare-slider"
-          min="0"
-          max="100"
-          value="{{viewerSliderPos}}"
-          activeColor="#b5542c"
-          backgroundColor="#e4ddd2"
-          block-size="18"
-          block-color="#b5542c"
-          bindchanging="handleViewerSliderChange"
-          bindchange="handleViewerSliderChange"
-        />
-        <text class="slider-hint">AI</text>
-      </view>
-
-      <view class="viewer-foot">
-        <text class="viewer-aigc-note">AI 生成效果图，仅供参考</text>
-        <view class="viewer-actions">
-          <view class="btn-ghost {{viewerCompareOn ? 'btn-ghost-on' : ''}}" bindtap="handleViewerToggleCompare">◧ 对比 3D</view>
-          <view class="btn-ghost" bindtap="handleViewerRefine">微调</view>
-          <view class="btn-primary viewer-consult-btn" data-job-id="{{viewerItem.jobId}}" data-style-id="{{viewerItem.styleTemplateId}}" bindtap="handleConsultLead">预约设计师</view>
-        </view>
+      <view class="btn-primary sheet-confirm" bindtap="handleConfirmSheet">
+        {{sheetMode === 'pref' ? '完成' : '生成新版'}}
       </view>
     </view>
   </view>

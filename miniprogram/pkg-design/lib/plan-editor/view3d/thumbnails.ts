@@ -1,7 +1,6 @@
-// 效果图结果页的房间视角缩略图与户型平面图：在页面隐藏的画布上按服务端出图机位逐个截图，
-// 平面图沿用编辑器的示意图样式并高亮当前房间。
-// 预览缩略图直接使用参数化 3D 立即出图，不阻塞等待远程 GLB 模型下载。
-// 结果页在主包，经 require.async 按需加载本模块，three.js 仍只留在设计分包。
+// 效果图结果页的房间视角缩略图、4:3 AI 离屏底图与户型平面图。
+// 结果页在主包，经 require.async 按需加载本模块，three.js 与 @tonycc/plan-editor 仍只留在设计分包。
+import { recommendRoomCameras, type RoomCameraPreset } from "@tonycc/plan-editor";
 import type { Document } from "../core/model";
 import { contains } from "../core/geometry";
 import { regions } from "../core/projection";
@@ -10,10 +9,70 @@ import { fit, render as drawPlan } from "../view2d/render";
 
 export type ThumbnailCamera = ShotCamera;
 
-// 同时用于底部空间栏和大图区，按大图区清晰度导出。
-const EXPORT_WIDTH = 720;
-const EXPORT_HEIGHT = 960;
+export interface RecommendedRoomCamera {
+  id: string;
+  roomId: string;
+  roomType: string;
+  roomName: string;
+  focalZone: "default" | "living" | "dining";
+  label: string;
+  camera: ShotCamera;
+}
+
+export interface AiBaseFrameCaptureResult {
+  filePath: string;
+  width: number;
+  height: number;
+  byteLength: number;
+  clayCategories: string[];
+}
+
+// 4:3 横幅缩略图尺寸。
+const EXPORT_WIDTH = 640;
+const EXPORT_HEIGHT = 480;
+// 0.65.0+ 直通出图离屏底图规范：固定 1280×960 JPEG，初始 quality=0.88，硬限 ≤ 1 MB。
+export const AI_BASE_FRAME_WIDTH = 1280;
+export const AI_BASE_FRAME_HEIGHT = 960;
+export const AI_BASE_FRAME_MAX_BYTES = 1_048_576;
+const AI_BASE_FRAME_QUALITIES = [0.88, 0.82, 0.74, 0.65];
+
 let fileSequence = 0;
+let baseFrameSequence = 0;
+
+function presetToShotCamera(preset: RoomCameraPreset): ShotCamera {
+  const aspect = preset.aspect > 0.2 ? preset.aspect : 4 / 3;
+  const halfVRad = ((preset.fovV / 2) * Math.PI) / 180;
+  const hDeg = (2 * Math.atan(Math.tan(halfVRad) * aspect) * 180) / Math.PI;
+  return {
+    eye: { x: Math.round(preset.eye.x * 1000), y: Math.round(-preset.eye.z * 1000) },
+    target: { x: Math.round(preset.target.x * 1000), y: Math.round(-preset.target.z * 1000) },
+    eye_height_mm: Math.round(preset.eye.y * 1000),
+    target_height_mm: Math.round(preset.target.y * 1000),
+    fov_horizontal_deg: Math.round(hDeg * 10) / 10,
+  };
+}
+
+/** 本地计算 4:3 室内焦点机位（零网络请求；living_dining 自动输出「看客厅 / 看餐厅」双焦点）。 */
+export function recommendRoomCameraViews(document: Document): RecommendedRoomCamera[] {
+  return recommendRoomCameras(document, undefined, 4 / 3).map(preset => ({
+    id: preset.id,
+    roomId: preset.roomId,
+    roomType: preset.roomType,
+    roomName: preset.roomName,
+    focalZone: preset.focalZone,
+    label: preset.label,
+    camera: presetToShotCamera(preset),
+  }));
+}
+
+function measureFileBytes(path: string): number {
+  try {
+    const stat = wx.getFileSystemManager().statSync(path) as { size?: number };
+    return typeof stat?.size === "number" ? stat.size : 0;
+  } catch {
+    return 0;
+  }
+}
 
 type ThumbnailCanvas = WechatMiniprogram.Canvas;
 
@@ -27,9 +86,22 @@ export class RoomThumbnailRenderer {
     this.view = new Plan3D(canvas, width, height, dpr);
   }
 
-  /** 串行截图，返回本地图片路径；房间地面标高叠加到机位高度上。 */
+  /** 串行截图，返回本地 4:3 缩略图路径；房间地面标高叠加到机位高度上。 */
   capture(document: Document, camera: ThumbnailCamera, elevation = 0): Promise<string> {
     const task = this.queue.then(() => this.shoot(document, camera, elevation));
+    this.queue = task.catch(() => undefined);
+    return task;
+  }
+
+  /**
+   * 离屏导出 1280×960（4:3）AI 直通出图底图：
+   * - 等待场景内所有真实 .glb 模型加载完成；
+   * - 临时隐藏选中高亮与辅助线，程序化占位家具切换为暖灰石膏素模（#d8d5ce, roughness: 0.85）；
+   * - 提取视锥内可见素模家具中文品类（clayCategories，去重 ≤ 20）；
+   * - JPEG quality=0.88 导出，体积 > 1MB 时自动降质量重试；完成后无痕恢复原材质与视口。
+   */
+  captureAiBaseFrame(document: Document, camera: ThumbnailCamera, elevation = 0): Promise<AiBaseFrameCaptureResult> {
+    const task = this.queue.then(() => this.shootAiBaseFrame(document, camera, elevation));
     this.queue = task.catch(() => undefined);
     return task;
   }
@@ -38,6 +110,67 @@ export class RoomThumbnailRenderer {
     if (this.disposed) return;
     this.disposed = true;
     this.view.dispose();
+  }
+
+  private async shootAiBaseFrame(document: Document, camera: ThumbnailCamera, elevation: number): Promise<AiBaseFrameCaptureResult> {
+    if (this.disposed) throw new Error("离屏画布已释放");
+    if (this.loaded !== document) {
+      this.view.update(document);
+      this.loaded = document;
+    }
+    await this.view.modelsSettled();
+    if (this.disposed) throw new Error("离屏画布已释放");
+
+    await new Promise<void>(resolve => {
+      if (typeof this.canvas.requestAnimationFrame === "function") {
+        this.canvas.requestAnimationFrame(() => this.canvas.requestAnimationFrame(() => resolve()));
+      } else {
+        setTimeout(resolve, 34);
+      }
+    });
+    if (this.disposed) throw new Error("离屏画布已释放");
+
+    const { clayCategories, redraw, restore } = this.view.shootClay(
+      camera,
+      elevation,
+      AI_BASE_FRAME_WIDTH,
+      AI_BASE_FRAME_HEIGHT,
+    );
+    try {
+      let lastPath = "";
+      let lastSize = 0;
+      for (const quality of AI_BASE_FRAME_QUALITIES) {
+        redraw();
+        lastPath = await this.exportFrame(
+          redraw,
+          AI_BASE_FRAME_WIDTH,
+          AI_BASE_FRAME_HEIGHT,
+          AI_BASE_FRAME_WIDTH,
+          AI_BASE_FRAME_HEIGHT,
+          quality,
+          true,
+        );
+        lastSize = measureFileBytes(lastPath);
+        if (lastSize <= AI_BASE_FRAME_MAX_BYTES) {
+          return {
+            filePath: lastPath,
+            width: AI_BASE_FRAME_WIDTH,
+            height: AI_BASE_FRAME_HEIGHT,
+            byteLength: lastSize,
+            clayCategories,
+          };
+        }
+      }
+      return {
+        filePath: lastPath,
+        width: AI_BASE_FRAME_WIDTH,
+        height: AI_BASE_FRAME_HEIGHT,
+        byteLength: lastSize,
+        clayCategories,
+      };
+    } finally {
+      restore();
+    }
   }
 
   private shoot(document: Document, camera: ThumbnailCamera, elevation: number): Promise<string> {
@@ -64,22 +197,34 @@ export class RoomThumbnailRenderer {
   }
 
   private export(redraw: () => void): Promise<string> {
+    return this.exportFrame(redraw, this.width, this.height, EXPORT_WIDTH, EXPORT_HEIGHT, 0.85, false);
+  }
+
+  private exportFrame(
+    redraw: () => void,
+    srcWidth: number,
+    srcHeight: number,
+    destWidth: number,
+    destHeight: number,
+    quality: number,
+    isBaseFrame: boolean,
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
       wx.canvasToTempFilePath({
         canvas: this.canvas,
         x: 0,
         y: 0,
-        width: this.width,
-        height: this.height,
-        destWidth: EXPORT_WIDTH,
-        destHeight: EXPORT_HEIGHT,
+        width: srcWidth,
+        height: srcHeight,
+        destWidth,
+        destHeight,
         fileType: "jpg",
-        quality: 0.85,
+        quality,
         success: result => resolve(result.tempFilePath),
         fail: error => {
           // 部分真机基础库对 WebGL canvasToTempFilePath 会失败，改读画布数据写入本地文件。
           // 失败回调已不在绘制那一帧，先重绘再同步读取。
-          try { redraw(); resolve(this.writeDataUrl()); } catch (fallback) {
+          try { redraw(); resolve(this.writeDataUrl(quality, isBaseFrame)); } catch (fallback) {
             reject(new Error(`${error.errMsg}; ${fallback instanceof Error ? fallback.message : String(fallback)}`));
           }
         },
@@ -87,13 +232,13 @@ export class RoomThumbnailRenderer {
     });
   }
 
-  private writeDataUrl(): string {
-    const dataUrl = this.canvas.toDataURL("image/jpeg", 0.85);
+  private writeDataUrl(quality = 0.85, isBaseFrame = false): string {
+    const dataUrl = this.canvas.toDataURL("image/jpeg", quality);
     const marker = dataUrl.indexOf(";base64,");
     if (marker < 0) throw new Error("画布未返回图片数据");
-    // 循环覆盖有限数量的文件，避免反复进入页面占满本地存储。
-    fileSequence = (fileSequence + 1) % 32;
-    const path = `${wx.env.USER_DATA_PATH}/room-thumb-${fileSequence}.jpg`;
+    const prefix = isBaseFrame ? "ai-base-frame" : "room-thumb";
+    const seq = isBaseFrame ? (baseFrameSequence = (baseFrameSequence + 1) % 8) : (fileSequence = (fileSequence + 1) % 32);
+    const path = `${wx.env.USER_DATA_PATH}/${prefix}-${seq}.jpg`;
     wx.getFileSystemManager().writeFileSync(path, dataUrl.slice(marker + 8), "base64");
     return path;
   }

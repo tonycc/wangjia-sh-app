@@ -100,9 +100,6 @@ export function getSceneResultKind(
 ): RenderResultKind {
   if (getSelectedSceneAsset(scene)) return "ai_result";
   if (recentAsset) return "recent_result";
-  if (scene.result_state === "preview_only" || scene.camera_viewport?.preview_asset_id) {
-    return "camera_preview";
-  }
   if (scene.status === "FAILED" || scene.result_state === "failed") return "failed";
   return "pending";
 }
@@ -118,24 +115,42 @@ export function getResultSourceLabel(kind: RenderResultKind): string {
   return labels[kind];
 }
 
-export function getShadowQualityText(scene: RenderScene): string {
-  const quality = scene.shadow_quality;
-  if (!quality || quality.status === "not_applicable") return "尚无质量报告";
-  if (quality.status === "pending") return "质量检查排队中";
-  if (quality.status === "partial") return "质量检查进行中";
-  if (quality.decision === "FAIL") return "质量观察：发现待复核问题";
-  if (quality.decision === "UNKNOWN") return "质量观察：证据不足";
-  return "质量观察完成";
-}
-
 export function getSelectedRenderAssets(job: RenderJob): RenderAsset[] {
   return (job.scenes ?? [])
     .map((scene) => getSelectedSceneAsset(scene))
     .filter((asset): asset is RenderAsset => Boolean(asset));
 }
 
+export function getJobResultImageUrl(job: Pick<RenderJob, "result_image_url" | "scenes">): string {
+  if (typeof job.result_image_url === "string" && job.result_image_url) {
+    return job.result_image_url;
+  }
+  return (job.scenes ?? [])
+    .map((scene) => getSelectedSceneAsset(scene)?.image_url)
+    .find((url): url is string => Boolean(url)) ?? "";
+}
+
+export function getJobBaseImageUrl(job: Pick<RenderJob, "base_image_url" | "preview_image_url">): string {
+  if (typeof job.preview_image_url === "string" && job.preview_image_url) {
+    return job.preview_image_url;
+  }
+  if (typeof job.base_image_url === "string" && job.base_image_url) {
+    return job.base_image_url;
+  }
+  return "";
+}
+
 export function getResultImageUrls(job: RenderJob): string[] {
-  return getSelectedRenderAssets(job).map((asset) => asset.image_url);
+  const urls: string[] = [];
+  if (typeof job.result_image_url === "string" && job.result_image_url) {
+    urls.push(job.result_image_url);
+  }
+  for (const asset of getSelectedRenderAssets(job)) {
+    if (asset.image_url && !urls.includes(asset.image_url)) {
+      urls.push(asset.image_url);
+    }
+  }
+  return urls;
 }
 
 function getFailureCategory(
@@ -263,6 +278,11 @@ export function getSceneFailureCopy(
 }
 
 export function getRenderFailureCopy(job: RenderJob): RenderFailureCopy {
+  if (job.failure_code || job.failure_origin) {
+    return copyForFailureCategory(
+      getFailureCategory(job.failure_code, job.failure_origin, job.status),
+    );
+  }
   const failedScene = (job.scenes ?? []).find(
     (scene) => scene.status === "FAILED" && Boolean(scene.failure_code),
   ) ?? (job.scenes ?? []).find((scene) => scene.status === "FAILED");
@@ -274,6 +294,12 @@ export function getSceneProgressText(job: RenderJob): string {
   const total = job.scenes?.length ?? 0;
 
   if (total === 0) {
+    if (job.status === "SUCCEEDED" && job.result_image_url) {
+      return "效果图已生成";
+    }
+    if (isRenderJobInProgress(job.status)) {
+      return "效果图生成中";
+    }
     return "等待生成场景";
   }
 
@@ -289,7 +315,7 @@ export function getRenderJobStatusText(status: RenderJobStatus): string {
 }
 
 export function getResultStatusCopy(job: RenderJob): RenderStatusCopy {
-  const assetCount = getSelectedRenderAssets(job).length;
+  const assetCount = getResultImageUrls(job).length;
 
   if (isRenderJobInProgress(job.status)) {
     return {

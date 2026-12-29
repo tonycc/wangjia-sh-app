@@ -7,25 +7,26 @@ import type {
   RenderScene,
 } from "../miniprogram/models/render";
 import {
-  getResultSourceLabel,
+  getJobBaseImageUrl,
+  getJobResultImageUrl,
   getRenderFailureCopy,
   getResultImageUrls,
+  getResultSourceLabel,
   getResultStatusCopy,
   getSceneResultKind,
-  getShadowQualityText,
   getSelectedRenderAssets,
   getSelectedSceneAsset,
 } from "../miniprogram/models/render";
 
 function buildAsset(id: string, status: string): RenderAsset {
   return {
-    height: 768,
+    height: 1152,
     id,
     image_url: `https://assets.example.com/${id}.png`,
     scene_id: "scene-1",
     status,
     variant: status === "selected" ? "ai_primary" : "ai_repaired",
-    width: 1024,
+    width: 1536,
   };
 }
 
@@ -55,11 +56,30 @@ function buildJob(
     scenes,
     status,
     user_id: "user-1",
+    version: 1,
     ...overrides,
   };
 }
 
 describe("render result asset policy", () => {
+  it("reads top-level result_image_url and base_image_url for 0.65.0+ direct render jobs", () => {
+    const job = buildJob("SUCCEEDED", [], {
+      result_image_url: "https://assets.example.com/direct-43.jpg",
+      base_image_url: "https://assets.example.com/base-43.jpg",
+      room_id: "room-1",
+      room_label: "客餐厅 · 看客厅",
+      focal_zone: "living",
+      version: 2,
+      parent_job_id: "job-0",
+      root_job_id: "job-0",
+    });
+
+    expect(getJobResultImageUrl(job)).toBe("https://assets.example.com/direct-43.jpg");
+    expect(getJobBaseImageUrl(job)).toBe("https://assets.example.com/base-43.jpg");
+    expect(getResultImageUrls(job)).toEqual(["https://assets.example.com/direct-43.jpg"]);
+    expect(getResultStatusCopy(job).tone).toBe("success");
+  });
+
   it("returns only the selected asset and never falls back to candidates", () => {
     const candidate = buildAsset("candidate", "candidate");
     const rejected = buildAsset("rejected", "rejected");
@@ -84,64 +104,15 @@ describe("render result asset policy", () => {
     expect(getSceneResultKind(scene)).toBe("ai_result");
   });
 
-  it("labels recent results and camera previews without treating them as current AI output", () => {
+  it("labels recent results without treating them as current AI output", () => {
     const recent = buildAsset("recent", "selected");
     const waitingScene = buildScene({ result_state: "pending", status: "FAILED" });
-    const previewScene = buildScene({
-      camera_viewport: {
-        camera_hash: "a".repeat(64),
-        camera_preset_id: "preset-1",
-        crop_policy: "none",
-        display_size: { height: 667, width: 375 },
-        eye_mm: { x: 100, y: 100, z: 1600 },
-        far_mm: 20000,
-        fov_horizontal_deg: 70,
-        hash_version: "camera-viewport-hash-v1",
-        layout_revision: 1,
-        logical_viewport: { height: 667, width: 375 },
-        near_mm: 100,
-        preview_asset_id: "client-preview:hash",
-        preview_content_hash: "b".repeat(64),
-        provider_input: { height: 1024, width: 1024 },
-        requested_output: { height: 1024, width: 1024 },
-        resize_policy_version: "resize-v1",
-        structure_hash: "c".repeat(64),
-        target_mm: { x: 200, y: 200, z: 1200 },
-        up: { x: 0, y: 1, z: 0 },
-        version: "camera-viewport-v2",
-      },
-      result_state: "preview_only",
-      status: "PENDING",
-    });
 
     expect(getSceneResultKind(waitingScene, recent)).toBe("recent_result");
     expect(getResultSourceLabel("recent_result")).toBe("最近一次 AI 效果图");
-    expect(getSceneResultKind(previewScene)).toBe("camera_preview");
-    expect(getResultSourceLabel("camera_preview")).toBe("机位预览");
   });
 
-  it("shows shadow quality progress without hiding the selected result", () => {
-    const selected = buildAsset("selected", "selected");
-    const scene = buildScene({
-      assets: [selected],
-      selected_asset_id: selected.id,
-      shadow_quality: {
-        decision: "FAIL",
-        issue_codes: ["unexpected_opening"],
-        manual_review_status: "not_configured",
-        mode: "shadow",
-        report_count: 2,
-        report_types: ["deterministic", "semantic"],
-        status: "completed",
-      },
-      status: "SUCCEEDED",
-    });
-
-    expect(getSelectedSceneAsset(scene)).toEqual(selected);
-    expect(getShadowQualityText(scene)).toBe("质量观察：发现待复核问题");
-  });
-
-  it("treats a succeeded job without selected assets as having no deliverable", () => {
+  it("treats a succeeded job without result_image_url or selected assets as having no deliverable", () => {
     const scene = buildScene(
       { status: "SUCCEEDED" },
       [buildAsset("candidate", "candidate")],
@@ -180,26 +151,22 @@ describe("render failure copy policy", () => {
   ])(
     "maps %s to stable %s copy",
     (failureCode, failureOrigin, category, title) => {
-      const scene = buildScene({
+      const job = buildJob("FAILED", [], {
         failure_code: failureCode,
         failure_origin: failureOrigin,
-        failure_reason: "provider internal detail must not reach users",
-      });
-      const job = buildJob("FAILED", [scene], {
         failure_summary: "raw backend summary must not reach users",
       });
       const copy = getRenderFailureCopy(job);
 
       expect(copy.category).toBe(category);
       expect(copy.title).toBe(title);
-      expect(copy.note).not.toContain("provider internal");
       expect(copy.note).not.toContain("raw backend");
     },
   );
 
-  it("maps expired jobs to the deadline copy even without a scene error code", () => {
+  it("maps expired jobs to the deadline copy even without an error code", () => {
     const copy = getRenderFailureCopy(
-      buildJob("EXPIRED", [buildScene({ failure_code: null })]),
+      buildJob("EXPIRED", [], { failure_code: null }),
     );
 
     expect(copy.category).toBe("deadline");

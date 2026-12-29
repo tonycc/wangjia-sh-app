@@ -90,14 +90,21 @@ function matchesFilter(job: RenderJobListItem, filter: TaskFilter): boolean {
 }
 
 function toTaskView(job: RenderJobListItem): TaskListItemView {
-  const title = job.floor_plan_snapshot?.name ?? "未命名户型";
+  const planName = job.floor_plan_snapshot?.name ?? "未命名户型";
+  const roomSuffix = job.room_label ? ` · ${job.room_label}` : "";
+  const versionSuffix = (job.version ?? 1) > 1 ? ` v${job.version}` : "";
+  const title = `${planName}${roomSuffix}${versionSuffix}`;
   const communityName = job.floor_plan_snapshot?.community_name ?? "未知小区";
   const roomSummary = job.floor_plan_snapshot?.room_summary ?? "户型信息待同步";
   const styleName = job.style_template?.name ?? "装修风格待同步";
   const progressText =
     job.status === "SUCCEEDED" || job.status === "PARTIAL_READY"
-      ? `${job.completed_scene_count} 个空间已完成`
-      : `${job.completed_scene_count} 个完成，${job.failed_scene_count} 个待处理`;
+      ? (job.result_image_url
+        ? `${job.room_label || "空间"}效果图已完成`
+        : `${job.completed_scene_count} 个空间已完成`)
+      : job.status === "FAILED" || job.status === "EXPIRED"
+        ? "生成失败（额度已自动退还）"
+        : "效果图生成中";
 
   return {
     id: job.id,

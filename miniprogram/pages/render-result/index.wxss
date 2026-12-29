@@ -148,16 +148,109 @@
 .ico-grid-sm::before { top: 0; left: 0; }
 .ico-grid-sm::after { bottom: 0; left: 0; }
 
-/* ── Main Viewport ── */
+/* ── Main Viewport (4:3 landscape stage) ── */
 .hero-wrap {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: 20rpx 24rpx;
+  box-sizing: border-box;
   background: linear-gradient(180deg, #E2DCD2 0%, #D1C8BA 100%);
+}
+
+.hero-stage-43 {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 100%;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background: #221E1A;
+  box-shadow: 0 12rpx 32rpx rgba(40, 32, 24, 0.14);
+}
+
+.aigc-badge {
+  position: absolute;
+  left: 16rpx;
+  bottom: 16rpx;
+  z-index: 4;
+  padding: 6rpx 14rpx;
+  border-radius: 16rpx;
+  background: rgba(24, 20, 16, 0.56);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 20rpx;
+  line-height: 1.2;
+}
+
+.aigc-badge-base {
+  background: rgba(83, 76, 64, 0.72);
+}
+
+.version-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.version-pill {
+  padding: 6rpx 20rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1rpx solid #D9CFC1;
+  color: #534C40;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.version-pill-on {
+  background: #2C2620;
+  border-color: #2C2620;
+  color: #FFFFFF;
+}
+
+.refine-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx 24rpx;
+  background: #FAF7F2;
+  border-top: 1rpx solid #E6DFD2;
+}
+
+.refine-input {
+  flex: 1;
+  height: 68rpx;
+  padding: 0 20rpx;
+  border-radius: 34rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #DED5C7;
+  color: #2C2620;
+  font-size: 24rpx;
+}
+
+.refine-submit {
+  flex-shrink: 0;
+  height: 68rpx;
+  line-height: 68rpx;
+  padding: 0 28rpx;
+  margin: 0;
+  border-radius: 34rpx;
+  background: #D06E44;
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.refine-submit::after {
+  border: none;
 }
 
 .live-canvas {
@@ -553,7 +646,7 @@
   flex-direction: column;
   align-items: center;
   gap: 8rpx;
-  width: 116rpx;
+  width: 128rpx;
 }
 
 .strip-source {
@@ -565,9 +658,9 @@
 
 .strip-thumb {
   position: relative;
-  width: 116rpx;
+  width: 128rpx;
   height: 96rpx;
-  border-radius: 16rpx;
+  border-radius: 14rpx;
   overflow: hidden;
   background: #E2DACE;
   border: 3rpx solid transparent;
@@ -628,19 +721,19 @@
   animation: render-spin .9s linear infinite;
 }
 
-/* 视角缩略图截图画布：移出可视区域，尺寸为 3:4 竖幅与出图一致 */
+/* 视角缩略图与 AI 离屏底图画布：移出可视区域，尺寸为 4:3 横幅与出图一致 */
 .thumb-canvas {
   position: fixed;
-  left: -1000px;
+  left: -1600px;
   top: 0;
-  width: 360px;
-  height: 480px;
+  width: 480px;
+  height: 360px;
   pointer-events: none;
 }
 
 .plan-canvas {
-  width: 375px;
-  height: 500px;
+  width: 480px;
+  height: 360px;
 }
 
 /* ── 视角缩略图加载中 ── */

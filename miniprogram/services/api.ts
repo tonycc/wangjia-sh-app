@@ -30,13 +30,28 @@ export type RenderJob = components["schemas"]["RenderJob"];
 export type RenderJobListItem = components["schemas"]["RenderJobListItem"];
 export type RenderJobStatusFilter = components["schemas"]["RenderJobStatus"];
 export type RenderSpaceTaskSummary = components["schemas"]["RenderSpaceTaskSummary"];
+export type RenderSpaceTaskSummaryItem = components["schemas"]["RenderSpaceTaskSummaryItem"];
 export type CreateConsultLeadRequest = components["schemas"]["CreateConsultLeadRequest"];
-export type CreatePlanRenderJobRequest = components["schemas"]["CreatePlanRenderJobRequest"];
-export type PlanRenderCamera = components["schemas"]["PlanRenderCamera"];
-export type PlanRenderCameraPreviewRequest = components["schemas"]["PlanRenderCameraPreviewRequest"];
-export type PlanRenderCameraPreview = components["schemas"]["PlanRenderCameraPreview"];
-export type PlanFurnitureModelRequest = components["schemas"]["PlanFurnitureModelRequest"];
-export type PlanFurnitureModelResponse = components["schemas"]["PlanFurnitureModelResponse"];
+
+/** POST /api/v1/plan-render-jobs 表单中的 payload JSON 结构（0.65.0+ 直通出图与多轮微调）。 */
+export interface PlanRenderJobPayload {
+  plan_id: string;
+  structure_snapshot_id?: string | null;
+  room_id?: string | null;
+  room_type?: string | null;
+  room_label?: string | null;
+  focal_zone?: string | null;
+  style_template_id: string;
+  clay_categories?: string[];
+  user_prompt?: string | null;
+  parent_job_id?: string | null;
+}
+
+export interface CreatePlanRenderJobParams {
+  payload: PlanRenderJobPayload;
+  /** 首图生成时必传的本地 1280×960 JPEG 路径；传 parent_job_id 做多轮微调时可省略。 */
+  baseImagePath?: string;
+}
 
 export type FloorPlanSearchQuery =
   paths["/api/v1/floorplans/search"]["get"]["parameters"]["query"];
@@ -57,8 +72,6 @@ type GetRenderJobResponse =
   paths["/api/v1/render-jobs/{job_id}"]["get"]["responses"][200]["content"]["application/json"];
 type ListUserRenderJobsResponse =
   paths["/api/v1/users/me/render-jobs"]["get"]["responses"][200]["content"]["application/json"];
-type RetryRenderSceneResponse =
-  paths["/api/v1/render-jobs/{job_id}/scenes/{scene_id}/retry"]["post"]["responses"][200]["content"]["application/json"];
 type GetStructureSnapshotResponse =
   paths["/api/v1/structure-snapshots/{snapshot_id}"]["get"]["responses"][200]["content"]["application/json"];
 type CreatePlanRenderJobResponse =
@@ -722,52 +735,115 @@ export function getRenderJob(jobId: string): Promise<GetRenderJobResponse> {
   });
 }
 
-/** 按本机户型方案为单个房间建效果图任务；服务端自动取景，一次扣 1 次生成额度。 */
-export function createPlanRenderJob(
-  body: CreatePlanRenderJobRequest,
+function parseUploadResponseData(raw: string): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function performUpload<TResponse>(options: {
+  path: string;
+  filePath: string;
+  name: string;
+  formData: Record<string, string>;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}): Promise<TResponse> {
+  const session = requireSession();
+  const header: Record<string, string> = {
+    Authorization: `Bearer ${session.session_token}`,
+    ...(options.headers ?? {}),
+  };
+
+  return new Promise<TResponse>((resolve, reject) => {
+    wx.uploadFile({
+      url: buildUrl(options.path),
+      filePath: options.filePath,
+      name: options.name,
+      formData: options.formData,
+      header,
+      timeout: options.timeoutMs ?? env.requestTimeoutMs,
+      fail(error) {
+        const message = error.errMsg || "网络请求失败";
+        if (/CONNECTION_REFUSED|fail connect/i.test(message)) {
+          reject(new Error("无法连接服务器，请稍后重试"));
+          return;
+        }
+        reject(new Error(message));
+      },
+      success(response) {
+        const parsed = parseUploadResponseData(response.data);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          resolve(parsed as TResponse);
+          return;
+        }
+        const responseDetail =
+          typeof parsed === "object" && parsed !== null
+            ? (parsed as { detail?: unknown }).detail
+            : undefined;
+        reject(
+          new ApiError(
+            formatApiError(response.statusCode, parsed),
+            response.statusCode,
+            responseDetail,
+          ),
+        );
+      },
+    });
+  });
+}
+
+function buildMultipartPayloadBody(payloadJson: string): { contentType: string; body: string } {
+  const boundary = `----MiniappFormBoundary${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const body =
+    `--${boundary}\r\n` +
+    `Content-Disposition: form-data; name="payload"\r\n` +
+    `Content-Type: application/json; charset=utf-8\r\n\r\n` +
+    `${payloadJson}\r\n` +
+    `--${boundary}--\r\n`;
+  return { contentType: `multipart/form-data; boundary=${boundary}`, body };
+}
+
+/** 单请求 multipart/form-data 直通建单（首图上传 4:3 底图，或基于 parent_job_id 多轮微调），扣 1 次额度。 */
+export async function createPlanRenderJob(
+  params: CreatePlanRenderJobParams,
   idempotencyKey: string,
 ): Promise<CreatePlanRenderJobResponse> {
+  const payloadJson = JSON.stringify(params.payload);
+  const headers = { "Idempotency-Key": idempotencyKey };
+
+  if (params.baseImagePath) {
+    const upload = () =>
+      performUpload<CreatePlanRenderJobResponse>({
+        path: "/api/v1/plan-render-jobs",
+        filePath: params.baseImagePath!,
+        name: "base_image",
+        formData: { payload: payloadJson },
+        headers,
+      });
+    try {
+      return await upload();
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 401 && (await silentRelogin())) {
+        return upload();
+      }
+      throw error;
+    }
+  }
+
+  const { contentType, body } = buildMultipartPayloadBody(payloadJson);
   return request<CreatePlanRenderJobResponse>({
     auth: true,
     method: "POST",
     path: "/api/v1/plan-render-jobs",
     body,
-    headers: { "Idempotency-Key": idempotencyKey },
-  });
-}
-
-/** 预览方案各房间的服务端自动机位（与建单不传机位时一致），用于绘制视角缩略图；不建单、不扣额。 */
-export function previewPlanRenderCameras(
-  body: PlanRenderCameraPreviewRequest,
-): Promise<PlanRenderCameraPreview> {
-  return request<PlanRenderCameraPreview>({
-    auth: true,
-    method: "POST",
-    path: "/api/v1/plan-render-cameras",
-    body,
-  });
-}
-
-/** 结果页视角缩略图的家具模型（按所选风格、类别与真实尺寸选型，与出图绑定一致；签名 URL 短时有效）；只读、不扣额。 */
-export function resolvePlanFurnitureModels(
-  body: PlanFurnitureModelRequest,
-): Promise<PlanFurnitureModelResponse> {
-  return request<PlanFurnitureModelResponse>({
-    auth: true,
-    method: "POST",
-    path: "/api/v1/plan-furniture-models",
-    body,
-  });
-}
-
-export function retryRenderScene(
-  jobId: string,
-  sceneId: string,
-): Promise<RetryRenderSceneResponse> {
-  return request<RetryRenderSceneResponse>({
-    auth: true,
-    method: "POST",
-    path: `/api/v1/render-jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}/retry`,
+    headers: {
+      ...headers,
+      "content-type": contentType,
+    },
   });
 }
 

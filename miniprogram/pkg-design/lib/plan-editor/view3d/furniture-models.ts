@@ -1,7 +1,6 @@
 // 效果图结果页视角缩略图的家具模型：按所选风格、类别与真实尺寸向服务端批量换取 preview_lod2 模型
 // （选型与该风格出图绑定一致）。户型编辑器的 3D 视图不加载真实模型。
 // 拿到前、未登录、无合格资产或加载失败时都保留参数化家具。
-import type { components } from "@tonycc/api-client";
 import type { ThreeNamespace, ThreeObject } from "threejs-miniprogram";
 import type { Document, Furniture } from "../core/model";
 import { contains } from "../core/geometry";
@@ -9,8 +8,27 @@ import type { Region } from "../core/projection";
 import { isOpenShower } from "../core/shower";
 import { ModelTemplates } from "./model-loader";
 
-export type ModelRequestItem = components["schemas"]["PlanFurnitureModelItem"];
-export type ModelResponse = components["schemas"]["PlanFurnitureModelResponse"];
+export interface ModelRequestItem {
+  key: string;
+  category_id: string;
+  width_mm: number;
+  depth_mm: number;
+  height_mm: number;
+  room_type?: string | null;
+}
+
+export interface ModelResponseItem {
+  key: string;
+  status: string;
+  url?: string | null;
+  content_hash?: string | null;
+  default_orientation_deg?: number | null;
+}
+
+export interface ModelResponse {
+  url_expires_in_seconds: number;
+  models?: ModelResponseItem[];
+}
 export type FetchModels = (items: ModelRequestItem[]) => Promise<ModelResponse>;
 export interface ResolvedModel { contentHash: string; url: string; expiresAt: number; defaultOrientationDeg: number }
 export interface ReadyModel { template: ThreeObject; contentHash: string; defaultOrientationDeg: number }

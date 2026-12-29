@@ -1,9 +1,11 @@
 import type { RenderJob, RenderScene } from "../../models/render";
 import {
+  getRenderFailureCopy,
   getRenderJobStatusText,
   getSceneFailureCopy,
   getSceneProgressText,
   getSceneStatusText,
+  isRenderJobFailed,
   isRenderJobReadyOrTerminal,
 } from "../../models/render";
 import {
@@ -33,7 +35,18 @@ function getRoomName(scene: RenderScene, index: number): string {
 }
 
 function toSceneViews(job: RenderJob): SceneView[] {
-  return (job.scenes ?? []).map((scene, index) => ({
+  const scenes = job.scenes ?? [];
+  if (scenes.length === 0) {
+    const name = job.room_label || (job.room_type && ROOM_TYPE_TEXT[job.room_type]) || "效果图";
+    const versionSuffix = (job.version ?? 1) > 1 ? ` (v${job.version})` : "";
+    return [{
+      id: job.room_id || job.id,
+      name: `${name}${versionSuffix}`,
+      statusText: getRenderJobStatusText(job.status),
+      failureReason: isRenderJobFailed(job.status) ? getRenderFailureCopy(job).note : "",
+    }];
+  }
+  return scenes.map((scene, index) => ({
     id: scene.id,
     name: getRoomName(scene, index),
     statusText: getSceneStatusText(scene),

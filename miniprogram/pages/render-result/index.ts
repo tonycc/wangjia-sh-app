@@ -313,6 +313,9 @@ Page({
   handleSelectIndex(event: WechatMiniprogram.TouchEvent) {
     const index = Number(event.currentTarget.dataset.index ?? -1);
     if (Number.isNaN(index) || index < 0 || index >= this.data.rooms.length) return;
+    if (this.data.sheetOpen || this.data.showFloorplan) {
+      this.setData({ sheetOpen: false, showFloorplan: false });
+    }
     this.applyIndex(index);
   },
 

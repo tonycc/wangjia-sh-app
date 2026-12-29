@@ -193,7 +193,8 @@ it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫�
   const recommendRoomCameraViews = vi.fn(() => [
     { id: "a:living", roomId: "a", roomType: "living_dining", roomName: "客餐厅", focalZone: "living", label: "客餐厅 · 看客厅", camera: baseCam },
   ]);
-  loader.loadThumbnailModule.mockResolvedValue({ RoomThumbnailRenderer: Renderer, recommendRoomCameraViews } as never);
+  const Previewer = class { render = vi.fn(); dispose = vi.fn(); };
+  loader.loadThumbnailModule.mockResolvedValue({ RoomThumbnailRenderer: Renderer, RoomCameraPreviewer: Previewer, recommendRoomCameraViews } as never);
 
   h.onLoad({ mode: "plan" });
   h.onShow();
@@ -236,6 +237,11 @@ it("原地直通生成：拉起对话抽屉展示效果图，支持效果图宫�
   // 切到「效果图」宫格视图并点击打开高清拉杆对比弹层
   h.handleSwitchSheetTab({ currentTarget: { dataset: { tab: "gallery" } } });
   expect(h.data.sheetTab).toBe("gallery");
+  // 点击上方空间胶囊自动收缩对话抽屉并回到 3D 取景区域
+  h.handleSelectIndex({ currentTarget: { dataset: { index: 0 } } });
+  expect(h.data.sheetOpen).toBe(false);
+  expect(h.data.heroMode).toBe("live3d");
+  h.handleSwitchSheetTab({ currentTarget: { dataset: { tab: "gallery" } } });
   h.handleOpenViewer({ currentTarget: { dataset: { jobId: "j1" } } });
   expect(h.data.viewerOpen).toBe(true);
   expect(h.data.viewerCompareOn).toBe(true);
